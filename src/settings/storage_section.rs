@@ -5,9 +5,9 @@ use crate::widgets::button::secondary;
 impl Launcher {
     pub(super) fn settings_storage(&mut self, cx: &mut Context<Self>) -> Div {
         let game = backend::game_home();
-        let files = row(
+        let files = row_with(
             tr("Game files and worlds"),
-            short(&game),
+            Some(path_line("alt-game-path", &game)),
             div().child({
                 let dir = game.clone();
                 secondary("alt-open-game", tr("Open folder"))

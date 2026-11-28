@@ -84,7 +84,17 @@ impl Launcher {
         let name = self.servers.value(Field::InstanceName).trim().to_owned();
         // An edit saves only once something in it changed, as its Save says.
         let picked = d.import.as_ref().is_none_or(|i| i.picked.is_some());
-        let ready = !name.is_empty() && !busy && picked && (!editing || self.sheet_changed());
+        let why_not = (if name.is_empty() {
+            Some(tr("Give the profile a name").to_owned())
+        } else if !picked {
+            Some(tr("Choose a profile to import").to_owned())
+        } else if editing && !self.sheet_changed() {
+            Some(tr("Nothing changed").to_owned())
+        } else {
+            self.profile_lock().map(str::to_owned)
+        })
+        .filter(|_| !busy);
+        let ready = !busy && why_not.is_none();
         let title = if editing {
             tr("Edit profile")
         } else if copying {
@@ -111,6 +121,7 @@ impl Launcher {
             body = body.children(self.import_prompt(cx));
             body = body.children(self.copy_box(cx));
             body = body.children(self.import_body(cx));
+            body = body.children(self.import_progress(cx));
         }
         // A new profile or a copy keeps one height whatever is chosen: tall enough for the copy
         // box, so the dialog doesn't jump as the choices change. The footer stays at the bottom.
@@ -137,7 +148,7 @@ impl Launcher {
                     .child(e)
             }))
             .child(div().flex_1())
-            .child(self.profile_dialog_foot(editing, busy, ready, cx));
+            .child(self.profile_dialog_foot(editing, busy, ready, why_not, cx));
         let naming = self
             .instances
             .dialog
@@ -361,7 +372,10 @@ impl Launcher {
                     )
                     .child(
                         primary("new-group-create", tr("Create group"))
-                            .when(!ready, |d| d.opacity(0.5))
+                            .when(!ready, |d| {
+                                d.opacity(0.5)
+                                    .tooltip(crate::glass_ui::tip(tr("Give the group a name")))
+                            })
                             .on_click(cx.listener(|this, _, _, cx| {
                                 this.commit_new_group();
                                 cx.notify();
@@ -382,16 +396,13 @@ impl Launcher {
     /// The question a close asks once it found edits not saved: Keep editing goes back to the
     /// form, Discard closes it.
     fn discard_profile_sheet(&self, cx: &mut Context<Self>) -> Stateful<Div> {
+        let message = self.discard_message();
         let body = div()
             .flex()
             .flex_col()
             .gap(px(8.))
             .child(crate::sheets::title(tr("Discard your changes?").into()))
-            .child(
-                div()
-                    .text_color(rgb(palette().muted))
-                    .child(tr("The name and icon you changed won't be saved.")),
-            )
+            .child(div().text_color(rgb(palette().muted)).child(message))
             .child(
                 div()
                     .flex()
@@ -427,12 +438,34 @@ impl Launcher {
         )
     }
 
+    /// What the discard question says is lost: the profile that would not be made, or what of the
+    /// profile's settings was changed.
+    fn discard_message(&self) -> String {
+        let editing = self
+            .instances
+            .dialog
+            .as_ref()
+            .is_some_and(|d| d.editing.is_some());
+        if !editing {
+            return tr("This profile won't be created.").to_owned();
+        }
+        let parts = self.sheet_change_parts();
+        if parts.is_empty() {
+            return tr("Your changes won't be saved.").to_owned();
+        }
+        trf(
+            "Your changes to the {parts} won't be saved.",
+            &[("parts", &parts.join(", "))],
+        )
+    }
+
     /// A rule, then Cancel and Create (or Save).
     fn profile_dialog_foot(
         &self,
         editing: bool,
         busy: bool,
         ready: bool,
+        why_not: Option<String>,
         cx: &mut Context<Self>,
     ) -> Div {
         let row = div()
@@ -462,6 +495,9 @@ impl Launcher {
                 },
             )
             .when(!ready, |d| d.opacity(0.45).tab_stop(false))
+            .when_some(why_not.filter(|_| !ready), |d, why| {
+                d.tooltip(crate::glass_ui::tip(why))
+            })
             .when(ready, |d| {
                 d.on_click(cx.listener(|this, _, _, cx| {
                     this.save_instance(cx);

@@ -37,6 +37,9 @@ const NAV_WIDTH: f32 = 180.;
 const COLUMN_GAP: f32 = 28.;
 const PANE_WIDTH: f32 = 760.;
 const COLUMNS: f32 = NAV_WIDTH + COLUMN_GAP + PANE_WIDTH;
+/// Below this much room for the block, the section list folds into a row of chips above the
+/// section, so the section keeps the width instead of sharing it with a list.
+const FOLD_BELOW: f32 = 720.;
 /// The Settings section the window opens on, when what the last start left needs one: a data
 /// folder that did not open or a move that failed or finished (Storage has its recoveries).
 pub(super) fn startup_section(location_error: bool, location_note: bool) -> Option<Section> {
@@ -104,6 +107,10 @@ pub(super) struct SettingsView {
     /// UUID of the account whose 3-dots menu is open in Settings › Account.
     account_menu: Option<String>,
     note: Option<String>,
+    /// Whether the proxy box had the keyboard when last drawn: leaving it saves what is typed.
+    proxy_was_focused: bool,
+    /// Why the proxy last typed was not saved; said under the box until it is edited or saved.
+    proxy_error: Option<String>,
     pub(crate) appearance: appearance::State,
 }
 
@@ -132,6 +139,22 @@ pub(crate) fn hint(text: impl Into<SharedString>) -> Div {
         .text_color(rgb(palette().muted))
         .text_size(px(tokens::SMALL))
         .child(crate::selectable::selectable(text))
+}
+
+/// A folder's path as one quiet line under a row's title: the home folder as `~`, cut with "…"
+/// where it runs out, the whole path in its tooltip.
+pub(crate) fn path_line(id: &'static str, path: &std::path::Path) -> Div {
+    let full = path.display().to_string();
+    div().min_w_0().child(
+        div()
+            .id(id)
+            .max_w_full()
+            .truncate()
+            .text_color(rgb(palette().muted))
+            .text_size(px(tokens::SMALL))
+            .tooltip(crate::glass_ui::tip(full))
+            .child(crate::toast::tilde(path)),
+    )
 }
 
 pub(crate) fn row(
@@ -165,11 +188,41 @@ pub(crate) fn hint_of(lines: Vec<SharedString>, current: usize) -> Div {
     cell
 }
 
+thread_local! {
+    /// The row Ctrl K asked for (`ui.settings_target`), by its title as drawn, until it is drawn.
+    static WANTED: std::cell::RefCell<Option<SharedString>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+/// Once the asked-for row is laid out, the page scrolls so it stands near the top of the pane.
+fn scroll_here() -> impl IntoElement {
+    gpui::canvas(
+        |bounds, window, _| {
+            if WANTED.with(|w| w.borrow_mut().take()).is_none() {
+                return;
+            }
+            let handle = crate::frame::scrolls("settings");
+            let offset = handle.offset();
+            let in_content = bounds.origin.y - handle.bounds().origin.y - offset.y;
+            let top = (in_content - px(16.)).max(px(0.));
+            handle.set_offset(gpui::point(offset.x, -top));
+            window.refresh();
+        },
+        |_, _, _, _| {},
+    )
+    .absolute()
+    .size_0()
+}
+
 /// [`row`] with its words under the title already made.
 pub(crate) fn row_with(title: impl Into<SharedString>, about: Option<Div>, actions: Div) -> Div {
+    let title: SharedString = title.into();
+    let wanted = WANTED.with(|w| w.borrow().as_ref() == Some(&title));
     // When the words would get narrower than a short line, the controls go under them instead:
     // the words never squeeze to a word a line beside them.
     div()
+        .relative()
+        .when(wanted, |d| d.child(scroll_here()))
         .flex()
         .flex_wrap()
         .items_center()
@@ -244,7 +297,7 @@ pub(crate) fn log_launcher_check_failure(error: &str, log: impl FnOnce(&str)) {
 
 /// What the launcher's own update row says when no update is found: a plain line for a failure
 /// (a retry is offered beside it, and the detail is in the log), "checked just now" for a
-/// minute after an explicit check, or just "up to date" once any check has run.
+/// minute after an explicit check, or just "Up to date" once any check has run.
 fn launcher_check_line(
     error: Option<&str>,
     checked_now: Option<Instant>,
@@ -256,9 +309,9 @@ fn launcher_check_line(
             true,
         ),
         None if checked_now.is_some_and(|at| at.elapsed() < Duration::from_secs(60)) => {
-            (tr("up to date · checked just now").to_string(), false)
+            (tr("Up to date · checked just now").to_string(), false)
         }
-        None if checked_before => (tr("up to date").to_string(), false),
+        None if checked_before => (tr("Up to date").to_string(), false),
         None => (String::new(), false),
     }
 }
@@ -305,22 +358,38 @@ fn corner_px(value: f32) -> u8 {
 
 impl Launcher {
     pub(super) fn settings(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+        // Ctrl K asked for a row: its row scrolls itself into view when it is drawn.
+        if let Some(key) = self.ui.settings_target.take() {
+            WANTED.with(|w| *w.borrow_mut() = Some(SharedString::from(tr(key))));
+        }
         self.args_focused = self.args_focus.is_focused(window);
         self.proxy_focused = self.proxy_focus.is_focused(window);
+        // The proxy is taken when the box is left (Enter blurs it), not on every key: a
+        // half-typed address would drop the downloads' connections while it is typed.
+        let was_in_proxy =
+            std::mem::replace(&mut self.ui.settings.proxy_was_focused, self.proxy_focused);
+        if was_in_proxy && !self.proxy_focused {
+            self.save_proxy();
+        }
         self.corners_focused = self.corners_focus.is_focused(window);
         let section = self.ui.settings.section;
+        let folded = self.settings_folded();
         let scroll = crate::frame::scrolls("settings");
         // The title and the section list stay in view as the section scrolls (`Sticky`, which
         // reads the columns row as the scroll's item 0).
-        let column = div()
-            .relative()
-            .top(px(self.settings_sticky.shift(&scroll, 0, 0)))
-            .flex()
-            .flex_col()
-            .gap(px(16.))
-            .w(px(NAV_WIDTH))
-            .flex_none()
-            .child(self.settings_nav(section, cx));
+        let column = if folded {
+            self.settings_chips(section, cx)
+        } else {
+            div()
+                .relative()
+                .top(px(self.settings_sticky.shift(&scroll, 0, 0)))
+                .flex()
+                .flex_col()
+                .gap(px(16.))
+                .w(px(NAV_WIDTH))
+                .flex_none()
+                .child(self.settings_nav(section, cx))
+        };
         let body = match section {
             Section::Account => self.settings_account(cx),
             Section::Game => self.settings_game(cx),
@@ -329,7 +398,7 @@ impl Launcher {
             Section::Privacy => self.settings_privacy(cx),
             Section::Launcher => self.settings_launcher(cx),
         };
-        let pane = self.settings_pane(section, body);
+        let pane = self.settings_pane(section, body, folded);
         div()
             .size_full()
             .flex()
@@ -354,8 +423,8 @@ impl Launcher {
                             .max_w(px(COLUMNS))
                             .mx_auto()
                             .flex()
-                            .items_start()
-                            .gap(px(COLUMN_GAP))
+                            .when(folded, |d| d.flex_col().gap(px(16.)))
+                            .when(!folded, |d| d.items_start().gap(px(COLUMN_GAP)))
                             .child(column)
                             .child(pane),
                     ),
@@ -378,9 +447,10 @@ impl Launcher {
 
     /// The open section on the right: its title and what it is for, the warning about a data
     /// folder that did not open, then its groups.
-    fn settings_pane(&self, section: Section, body: Div) -> Div {
+    fn settings_pane(&self, section: Section, body: Div, folded: bool) -> Div {
         div()
-            .flex_1()
+            .when(!folded, |d| d.flex_1())
+            .when(folded, |d| d.w_full())
             .min_w_0()
             .max_w(px(PANE_WIDTH))
             .flex()
@@ -399,9 +469,11 @@ impl Launcher {
                     )
                     .child(hint(tr(section.about()))),
             )
+            // Storage says it beside the data folder it is about.
             .children(
                 self.location_error
                     .clone()
+                    .filter(|_| section != Section::Storage)
                     .map(|why| banner(Tone::Danger, why, None)),
             )
             .child(body)
@@ -414,16 +486,68 @@ impl Launcher {
         for (n, s) in Section::ALL.into_iter().enumerate() {
             let on = s == section;
             let label = tr(s.label());
-            nav = nav.child(
-                nav_row(format!("alt-settings-nav-{n}"), s.icon(), label, on).on_click(
-                    cx.listener(move |this, _: &ClickEvent, _, cx| {
-                        this.settings_open(s);
-                        cx.notify();
-                    }),
-                ),
-            );
+            let id = format!("alt-settings-nav-{n}");
+            let row = nav_row(id.clone(), s.icon(), label, on).on_click(cx.listener(
+                move |this, _: &ClickEvent, _, cx| {
+                    this.settings_open(s);
+                    cx.notify();
+                },
+            ));
+            // The open row draws no hover layer, so `nav_row` doesn't follow the pointer on it;
+            // without this its "lit" mark stayed set when the pointer left, and the row lit up
+            // again, stuck, as soon as another section was opened.
+            let row = if on {
+                crate::widgets::track_hover(row, id.into())
+            } else {
+                row
+            };
+            nav = nav.child(row);
         }
         nav
+    }
+
+    /// Whether the section list is folded into [`Launcher::settings_chips`]: the room for the
+    /// list and a section side by side is short.
+    pub(super) fn settings_folded(&self) -> bool {
+        self.content_width() - 16. < FOLD_BELOW
+    }
+
+    /// The folded section list: a wrapping row of chips (icon and name) above the section, the
+    /// open one filled.
+    fn settings_chips(&self, section: Section, cx: &mut Context<Self>) -> Div {
+        let p = palette();
+        let (hover, text) = (p.hover, p.text);
+        let mut chips = div().flex().flex_wrap().gap(px(6.)).w_full();
+        for (n, s) in Section::ALL.into_iter().enumerate() {
+            let on = s == section;
+            let ink = rgb(if on { p.text } else { p.muted });
+            chips = chips.child(
+                div()
+                    .id(("alt-settings-chip", n))
+                    .reach()
+                    .flex_none()
+                    .flex()
+                    .items_center()
+                    .gap(px(8.))
+                    .h(px(34.))
+                    .px(px(12.))
+                    .rounded(tokens::r(tokens::R_CONTROL))
+                    .cursor_pointer()
+                    .text_size(px(tokens::LABEL))
+                    .text_color(ink)
+                    .when(on, |d| d.bg(rgb(p.selected)))
+                    .when(!on, |d| {
+                        d.hover(move |s| s.bg(rgb(hover)).text_color(rgb(text)))
+                    })
+                    .child(crate::glass_ui::icon(s.icon(), 18., ink.into()))
+                    .child(tr(s.label()))
+                    .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+                        this.settings_open(s);
+                        cx.notify();
+                    })),
+            );
+        }
+        chips
     }
 
     /// The width of the section pane at the current window and sidebar, before anything has been
@@ -431,6 +555,9 @@ impl Launcher {
     /// the page's own are 24) and the section list beside it, up to the pane's widest.
     pub(super) fn settings_pane_width(&self) -> f32 {
         let room = (self.content_width() - 16.).min(COLUMNS);
+        if self.settings_folded() {
+            return room.clamp(0., PANE_WIDTH);
+        }
         (room - NAV_WIDTH - COLUMN_GAP).clamp(0., PANE_WIDTH)
     }
 
@@ -460,6 +587,8 @@ impl Launcher {
     }
 
     pub(super) fn settings_open(&mut self, section: Section) {
+        // A row asked for on another visit and never drawn is not asked for now.
+        WANTED.with(|w| w.borrow_mut().take());
         // Another section starts at its top, with its list of sections back in place: the old
         // section's scroll would cut the new one's title off, and the list would hold on to
         // where the old one had pushed it.
@@ -576,8 +705,7 @@ impl Launcher {
     ) -> Div {
         let theme = crate::mods::field_theme(self.theme);
         let to_focus = focus.clone();
-        // A box taller than one line keeps its text at the top and room on the right for a
-        // button laid over its top-right corner.
+        // A box taller than one line keeps its text at the top.
         let tall = height > tokens::FIELD;
         let field = crate::widgets::field::field_box(focused, false)
             .id(id)
@@ -586,7 +714,7 @@ impl Launcher {
             .w_full()
             .h(px(height))
             .px(px(12.))
-            .when(tall, |d| d.items_start().pt(px(10.)).pr(px(96.)))
+            .when(tall, |d| d.items_start().pt(px(10.)))
             .font_family(theme::MONO)
             .text_size(px(tokens::LABEL))
             .text_color(rgb(palette().text))

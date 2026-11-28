@@ -2,8 +2,9 @@
 //! world's are (`join::cards`): a picture, its name over a status line (Survival · Stopped, or
 //! Running with its address and how many play), a Start or Stop icon button and a "…" menu
 //! (`menu.rs`). Pressing a card opens the server's own page.
+use super::widgets::start_off_reason;
 use super::*;
-use crate::join::{more_button, no_tick, section, server_row, RowParts};
+use crate::join::{group_digits, more_button, no_tick, section, server_row, RowParts};
 use crate::widgets::button::{button, icon_button, icon_only, Look, Size, Style};
 use crate::widgets::label::name_over;
 
@@ -109,8 +110,8 @@ impl Launcher {
             parts.push(trf(
                 "{online} of {max} playing",
                 &[
-                    ("online", &status.players.len().to_string()),
-                    ("max", &status.max_players.unwrap_or(0).to_string()),
+                    ("online", &group_digits(status.players.len() as u64)),
+                    ("max", &group_digits(status.max_players.unwrap_or(0))),
                 ],
             ));
             return (parts.join(" · "), p.success);
@@ -135,18 +136,20 @@ impl Launcher {
         let running = status.running();
         // Start only for a server the engine reported stopped: an unknown status may be a server
         // started elsewhere, which Start would claim as this launcher's.
-        let (icon, label, enabled) = if running {
-            ("stop", tr("Stop"), idle)
+        let off = if running {
+            (!idle).then(|| crate::i18n::tr_key("Wait for the current operation to finish."))
         } else {
-            ("play", tr("Start"), idle && status.phase == "stopped")
+            start_off_reason(status, idle)
         };
+        let (icon, label) = if running {
+            ("stop", tr("Stop"))
+        } else {
+            ("play", tr("Start"))
+        };
+        let enabled = off.is_none();
         let id = format!("host-card-power-{i}");
         if !enabled {
-            let why = if idle {
-                label
-            } else {
-                tr("Wait for the current operation to finish.")
-            };
+            let why = off.map_or(label, |why| tr(why));
             return icon_only(id, Look::new(Style::Secondary, Size::Medium).icon(icon))
                 .opacity(0.4)
                 .cursor_default()

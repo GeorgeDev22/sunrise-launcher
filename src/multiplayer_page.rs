@@ -18,10 +18,9 @@ pub(super) struct Multiplayer {
     pub(super) list: Vec<(Server, Option<Arc<Image>>)>,
     fresh: bool,
     pub(super) error: Option<String>,
-    /// What each address answered to the status ping, asked once per list.
+    /// What each address answered to the status ping, asked once per list, and how long the
+    /// answer took (it travels with the answer, so a card never has one without the other).
     pub(super) reach: HashMap<String, Reach>,
-    /// How long each answer took, in milliseconds.
-    pub(super) latency: HashMap<String, u128>,
     /// The picture each address sent with that answer, for a server the game hasn't saved one
     /// for.
     pub(super) icons: HashMap<String, Arc<Image>>,
@@ -62,7 +61,12 @@ pub(super) struct ServerMenu {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) enum Reach {
     Asking,
-    Online { players: u64, max: u64 },
+    Online {
+        players: u64,
+        max: u64,
+        /// How long the answer took, in milliseconds.
+        ms: u128,
+    },
     Offline,
 }
 
@@ -105,12 +109,7 @@ impl Launcher {
         cx.spawn(async move |this, cx| {
             let (answer, took) = task.await;
             let _ = this.update(cx, |this, cx| {
-                if answer.is_some() {
-                    this.multiplayer
-                        .latency
-                        .insert(address.clone(), took.as_millis());
-                }
-                this.server_answered(address, answer);
+                this.server_answered(address, answer, took.as_millis());
                 cx.notify();
             });
         })
@@ -120,14 +119,12 @@ impl Launcher {
     /// Asks `address` again, whatever it answered before.
     pub(super) fn refresh_server(&mut self, address: &str, cx: &mut Context<Self>) {
         self.multiplayer.reach.remove(address);
-        self.multiplayer.latency.remove(address);
         self.ask_server(address.to_string(), cx);
     }
 
     /// Forgets every answer, so the next frame asks each server again.
     pub(super) fn refresh_servers(&mut self) {
         self.multiplayer.reach.clear();
-        self.multiplayer.latency.clear();
     }
 
     /// Records what `address` answered to the status ping: its players and its picture.
@@ -138,6 +135,7 @@ impl Launcher {
             sunrise_launcher_telemetry::server_status::Players,
             Option<Vec<u8>>,
         )>,
+        ms: u128,
     ) {
         let reach = match answer {
             Some((players, icon)) => {
@@ -148,6 +146,7 @@ impl Launcher {
                 Reach::Online {
                     players: players.online,
                     max: players.max,
+                    ms,
                 }
             }
             None => Reach::Offline,
@@ -195,6 +194,13 @@ impl Launcher {
         };
         let mut list = server_list::List::load(&home);
         self.multiplayer.error = edit(&mut list).and_then(|()| list.save(&home)).err();
+        // The form shows its own error; a removal or a move has no form, so a failure to save
+        // is said here instead of leaving the list as it was without a word.
+        if let Some(error) = &self.multiplayer.error {
+            if !matches!(self.multiplayer.dialog, Some(ServerDialog::Form { .. })) {
+                crate::toast::fail(error.clone());
+            }
+        }
         // The places the ticks hold have moved.
         self.multiplayer.picks.clear();
         self.multiplayer.stale();
@@ -216,20 +222,28 @@ impl Launcher {
         if !self.multiplayer.hidden.contains(&key) {
             self.multiplayer.hidden.push(key);
         }
-        self.save_hidden();
+        if let Err(error) = self.save_hidden() {
+            crate::toast::fail(error);
+        }
     }
 
-    /// Puts every featured server back on this profile's Servers tab.
+    /// Puts every featured server back on this profile's Servers tab. The toast says so only
+    /// when the choice was saved; otherwise it says why not.
     pub(super) fn show_featured_again(&mut self) {
         self.multiplayer.hidden.clear();
-        self.save_hidden();
+        match self.save_hidden() {
+            Ok(()) => crate::toast::say(tr("Featured servers are showing again")),
+            Err(error) => crate::toast::fail(error),
+        }
     }
 
-    fn save_hidden(&mut self) {
+    fn save_hidden(&mut self) -> Result<(), String> {
         let Some(home) = self.multiplayer.home.clone() else {
-            return;
+            return Ok(());
         };
-        self.multiplayer.error = crate::join::hidden::save(&home, &self.multiplayer.hidden).err();
+        let saved = crate::join::hidden::save(&home, &self.multiplayer.hidden);
+        self.multiplayer.error = saved.clone().err();
+        saved
     }
 
     /// Closes the dialog over the Servers tab, and what was typed in it.

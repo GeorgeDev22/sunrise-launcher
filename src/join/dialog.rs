@@ -39,6 +39,8 @@ impl Launcher {
             Page::Home if self.home_on_servers() => self
                 .host_sheet(window, cx)
                 .or_else(|| self.saved_servers_sheet(window, cx)),
+            // A hosted server's own page asks the same question its card's menu does.
+            Page::Hosting => self.host_sheet(window, cx),
             _ => None,
         }
     }
@@ -125,16 +127,11 @@ impl Launcher {
         }
     }
 
-    /// Enter in either field: Save for an address, and join for an invite code (a new server's
-    /// form only).
+    /// Enter in either field: Save for an address, and join for an invite code.
     fn submit_server_form(&mut self) {
-        let editing = matches!(
-            self.multiplayer.dialog,
-            Some(ServerDialog::Form { edit: Some(_) })
-        );
         match entry(self.friend_code.text()) {
             Entry::Address(_) => self.save_server_form(),
-            Entry::Invite if !editing => self.join_typed(),
+            Entry::Invite => self.join_typed(),
             _ => {}
         }
     }
@@ -204,6 +201,11 @@ impl Launcher {
                 tr("That isn't an address or an invite code.").to_string(),
                 palette().muted,
             )),
+            (None, Entry::Invite) if edit.is_some() => Some((
+                tr("An invite code joins your friend. It can't be saved as this server's address.")
+                    .to_string(),
+                palette().muted,
+            )),
             (None, Entry::Invite) => Some((
                 tr("An invite code joins your friend. It isn't saved.").to_string(),
                 palette().muted,
@@ -242,8 +244,9 @@ impl Launcher {
                 cx.notify();
             },
         ));
-        // A one-off join belongs to a new server: an edit has nothing to join.
-        let join_now = edit.is_none().then(|| {
+        // A one-off join belongs to a new server. An edit has nothing to join unless its address
+        // box holds an invite code: Save is off for that, so Join is the way on.
+        let join_now = (edit.is_none() || matches!(typed, Entry::Invite)).then(|| {
             let join = secondary("server-form-join", tr("Join now"));
             if joins {
                 join.on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
@@ -295,7 +298,6 @@ impl Launcher {
                 )
                 .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
                     this.show_featured_again();
-                    crate::toast::say(tr("Featured servers are showing again"));
                     cx.notify();
                 })),
             )

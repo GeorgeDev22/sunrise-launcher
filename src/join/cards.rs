@@ -19,7 +19,7 @@ const CHECK_SLOT: f32 = 18.;
 /// it doesn't, and `asking` (its address, or a note) until it has.
 fn reach_line(reach: Option<Reach>, asking: String) -> (SharedString, u32) {
     match reach {
-        Some(Reach::Online { players, max }) => (
+        Some(Reach::Online { players, max, .. }) => (
             trf(
                 "{online} of {max} playing",
                 &[
@@ -36,7 +36,7 @@ fn reach_line(reach: Option<Reach>, asking: String) -> (SharedString, u32) {
 }
 
 /// `n` with a comma between each group of three digits: 30494 reads "30,494".
-pub(super) fn group_digits(n: u64) -> String {
+pub(crate) fn group_digits(n: u64) -> String {
     let digits = n.to_string();
     let mut out = String::with_capacity(digits.len() + digits.len() / 3);
     for (i, digit) in digits.chars().enumerate() {
@@ -56,8 +56,10 @@ pub(crate) fn twin_shown(address: &str, hidden: &[String]) -> bool {
 }
 
 /// The grey line after a card's name: how long the server took to answer, while it did.
-fn answer_time(reach: Option<Reach>, ms: Option<u128>) -> Option<Div> {
-    let ms = ms.filter(|_| matches!(reach, Some(Reach::Online { .. })))?;
+fn answer_time(reach: Option<Reach>) -> Option<Div> {
+    let Some(Reach::Online { ms, .. }) = reach else {
+        return None;
+    };
     Some(
         div()
             .flex_none()
@@ -276,7 +278,7 @@ impl Launcher {
         let reach = self.multiplayer.reach.get(&server.ip).copied();
         let offline = reach == Some(Reach::Offline);
         let (words, ink) = reach_line(reach, server.ip.clone());
-        let answer = answer_time(reach, self.multiplayer.latency.get(&server.ip).copied());
+        let answer = answer_time(reach);
         // The picture the game saved, else the one the server just sent.
         let picture = server_picture(
             icon.or_else(|| self.multiplayer.icons.get(&server.ip).cloned()),
@@ -338,9 +340,7 @@ impl Launcher {
             tr(server.inert).to_string()
         };
         let (words, ink) = reach_line(reach, asking);
-        let answer = server
-            .address
-            .and_then(|address| answer_time(reach, self.multiplayer.latency.get(address).copied()));
+        let answer = answer_time(reach);
         let blocked = self.play_blocked_reason();
         let join = server.address.map(|address| {
             join_button(

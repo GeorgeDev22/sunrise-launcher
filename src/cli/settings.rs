@@ -2,13 +2,12 @@
 use super::*;
 
 /// The keys `settings` sets.
-pub(super) const SETTING_KEYS: [&str; 18] = [
+pub(super) const SETTING_KEYS: [&str; 17] = [
     "selected-version",
     "minecraft-dir",
     "server-dir",
     "prune-old-versions",
     "keep-versions",
-    "opening-animation",
     "cat",
     "game-architecture",
     "proxy",
@@ -49,7 +48,6 @@ pub(super) fn set_setting(s: &mut backend::Settings, key: &str, value: &str) -> 
                 ),
             }
         }
-        "opening-animation" => s.skip_opening = !on_off(value)?,
         "cat" => s.cat = Some(on_off(value)?),
         "game-architecture" => {
             let choice = backend::GameArchitecture::parse(value).ok_or_else(|| {

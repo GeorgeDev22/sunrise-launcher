@@ -48,6 +48,20 @@ impl Launcher {
                 .child(spinning)
                 .tooltip(crate::glass_ui::tip(tr("Checking…")));
         }
+        if check.is_checking() {
+            // Another tab's check is under way: one at a time.
+            return icon_only(id, look.icon("refresh").disabled(true)).tooltip(
+                crate::glass_ui::tip(tr("Another tab is checking for updates")),
+            );
+        }
+        if check.has_results(scope) {
+            return icon_only(id, look.icon("refresh"))
+                .tooltip(crate::glass_ui::tip(tr("Show the update results")))
+                .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
+                    this.open_sheet(crate::sheets::Sheet::ModUpdates);
+                    cx.notify();
+                }));
+        }
         if let Some(why) = self.mods_locked() {
             return icon_only(id, look.icon("refresh").disabled(true))
                 .tooltip(crate::glass_ui::tip(why));
@@ -160,12 +174,14 @@ impl Launcher {
                 ))
             }))
             .child(
-                link(("home-update-skip", n), tr("Skip this version")).on_click(cx.listener(
-                    move |this, _: &ClickEvent, _, cx| {
+                link(("home-update-skip", n), tr("Skip this version"))
+                    .tooltip(crate::glass_ui::tip(tr(
+                        "Skipped for every profile, until you offer skipped updates again.",
+                    )))
+                    .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
                         this.skip_checked_update(&skip_id);
                         cx.notify();
-                    },
-                )),
+                    })),
             );
         let text = div()
             .flex()
@@ -321,12 +337,14 @@ impl Launcher {
                     .then(|| muted(trf("{count} skipped", &[("count", &hidden.to_string())]))),
             )
             .children((hidden > 0).then(|| {
-                link("home-update-clear", tr("Offer skipped again")).on_click(cx.listener(
-                    |this, _: &ClickEvent, _, cx| {
-                        this.clear_skipped_updates();
-                        cx.notify();
-                    },
-                ))
+                link(
+                    "home-update-clear",
+                    tr("Offer skipped updates again (all profiles)"),
+                )
+                .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
+                    this.clear_skipped_updates();
+                    cx.notify();
+                }))
             }))
             .child(div().flex_1())
             .child(
@@ -335,6 +353,7 @@ impl Launcher {
                     if empty { tr("OK") } else { tr("Cancel") },
                 )
                 .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
+                    this.mods_state.update_check.dismiss();
                     this.close_sheet();
                     cx.notify();
                 })),

@@ -113,9 +113,9 @@ impl Launcher {
         if full.is_empty() {
             return Content {
                 count: Some(0),
-                // The empty state has its own Add file.
-                manage: None,
-                items: self.home_installed_empty(collection, cx),
+                // Install and Add file stay in the tab row, as on a tab with rows.
+                manage: Some(add),
+                items: self.home_installed_empty(collection),
             };
         }
         // The rows as the screen has them: a switch just flipped is already in its new place.

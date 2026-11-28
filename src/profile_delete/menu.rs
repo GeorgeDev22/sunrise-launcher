@@ -311,6 +311,14 @@ impl Launcher {
         .detach();
     }
 
+    /// Why `profile` can't be deleted now: its game is running, or other work holds the profiles.
+    fn delete_lock_for(&self, profile: &Instance) -> Option<&'static str> {
+        if self.client_home.as_ref() == Some(&profile.home) && self.client.is_some() {
+            return Some(tr("Stop the game before deleting the profile it is using."));
+        }
+        self.profile_lock()
+    }
+
     /// The New profile dialog, set to copy `profile`.
     fn duplicate_profile(&mut self, profile: &Instance, cx: &mut Context<Self>) {
         self.new_profile(cx);
@@ -326,7 +334,7 @@ impl Launcher {
 
     fn move_profile(&mut self, id: &str, up: bool) {
         if let Err(error) = instances::move_profile(id, up) {
-            crate::toast::say(error);
+            crate::toast::fail(error);
         }
         self.refresh_instances_list();
     }
@@ -346,6 +354,7 @@ impl Launcher {
         let mut count = rows.len();
         if own {
             let doomed = target.clone();
+            let locked = self.delete_lock_for(target);
             rows.push(divider_row());
             rows.push(
                 Row::new(
@@ -354,6 +363,7 @@ impl Launcher {
                     tr("Delete profile…"),
                     p.danger,
                 )
+                .unless(locked.is_some(), locked.unwrap_or_default())
                 .on_hover(cx.listener(|this, hovered: &bool, _, cx| {
                     if *hovered {
                         this.group_sub_close_now(cx);

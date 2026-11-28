@@ -98,6 +98,10 @@ pub(crate) struct State {
     pub sheet: Option<Sheet>,
     pub sheets: crate::sheets::SheetsState,
     pub settings: crate::settings::SettingsView,
+    /// A row of Settings that Search sent the player to: the row's key (its English title, as
+    /// `command_search` lists it). Settings scrolls to it and lights it, then takes it
+    /// (`Option::take`) so it happens once.
+    pub settings_target: Option<&'static str>,
     pub cat: crate::cat::CatState,
     /// When Play was last pressed, for the double-click debounce (`launch_state::debounced`).
     pub play_pressed: Option<std::time::Instant>,

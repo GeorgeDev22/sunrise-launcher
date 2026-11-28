@@ -193,7 +193,8 @@ impl Launcher {
             ItemAction::Update => self.home_mod_update(key),
             ItemAction::ShowFile(path) => cx.reveal_path(&path),
             ItemAction::CopyName(name) => {
-                cx.write_to_clipboard(gpui::ClipboardItem::new_string(name));
+                cx.write_to_clipboard(gpui::ClipboardItem::new_string(name.clone()));
+                crate::toast::copied(&name);
             }
             ItemAction::OpenPage(url) => Launcher::open_url(&url, cx),
             ItemAction::Remove if collection.is_packs() => self.home_pack_remove(collection, key),
@@ -201,13 +202,13 @@ impl Launcher {
         }
     }
 
-    /// Remove… on a pack: ticks it alone and asks once, so the selection bar offers "Confirm:
-    /// remove 1", as it does for ticked packs.
+    /// Remove… on a pack: asks once in a sheet of its own, whatever the player has ticked. The
+    /// ticks and the selection bar stay as they were: the bar's Remove is for the ticked rows.
     pub(super) fn home_pack_remove(&mut self, collection: Collection, key: &str) {
-        let order = self.home_list_ids(collection);
-        let picks = self.home_pick(collection);
-        picks.clear();
-        picks.click(&order, key, false);
-        picks.confirm_removal();
+        let Some(item) = self.home_item(collection, key) else {
+            return;
+        };
+        self.ui.home.mods.remove_pack = Some((collection, item));
+        self.open_sheet(crate::sheets::Sheet::PackRemove);
     }
 }

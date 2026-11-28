@@ -188,7 +188,8 @@ pub struct Settings {
     /// How many of the newest release versions pruning keeps. Unset means [`version_storage::KEEP_NEWEST`].
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub keep_versions: Option<usize>,
-    /// Off by default, so the opening animation shows unless the player turns it off.
+    /// No longer read: the launcher has no opening animation. Kept so a settings file that has it
+    /// still loads and saves unchanged.
     #[serde(default)]
     pub skip_opening: bool,
     /// Whether the corner cat shows (`cat`). Unset means yes; only a player who switched it off

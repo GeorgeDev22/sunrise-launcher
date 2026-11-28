@@ -663,13 +663,15 @@ impl Launcher {
 
     /// What [`Self::check_mod_update`] found, said once.
     pub(super) fn checked(&mut self, title: String, found: Result<Option<String>, String>) {
-        crate::toast::say(match found {
-            Ok(Some(version)) => trf(
+        match found {
+            Ok(Some(version)) => crate::toast::say(trf(
                 "{mod} {version} is out. Update it under Mods.",
                 &[("mod", &title), ("version", &version)],
-            ),
-            Ok(None) => trf("No newer version of {mod} yet.", &[("mod", &title)]),
-            Err(error) => error,
-        });
+            )),
+            Ok(None) => {
+                crate::toast::say(trf("No newer version of {mod} yet.", &[("mod", &title)]))
+            }
+            Err(error) => crate::toast::fail(error),
+        }
     }
 }

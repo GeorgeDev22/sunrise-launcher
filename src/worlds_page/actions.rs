@@ -145,16 +145,67 @@ impl Launcher {
         }
     }
 
+    /// The rows that make something from the world: its seed copied, a duplicate beside it, a
+    /// zipped backup. The seed shows only when level.dat has one.
+    fn world_copy_rows(&self, world: &World, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        let p = palette();
+        let locked = self.world_lock();
+        let mut rows: Vec<AnyElement> = Vec::new();
+        // The seed: copied, and said, so the player knows it worked.
+        if let Some(seed) = worlds::seed(&world.path) {
+            rows.push(menu_row(
+                "world-menu-seed",
+                "copy-01",
+                tr("Copy seed").into(),
+                p.text,
+                None,
+                cx.listener(move |this, _, _, cx| {
+                    this.worlds.action = None;
+                    let text = seed.to_string();
+                    cx.write_to_clipboard(gpui::ClipboardItem::new_string(text.clone()));
+                    crate::toast::say(trf("Copied the seed {seed}", &[("seed", &text)]));
+                    cx.notify();
+                }),
+            ));
+        }
+        let copied = world.clone();
+        rows.push(menu_row(
+            "world-menu-copy",
+            "plus-sign",
+            tr("Duplicate").into(),
+            p.text,
+            locked,
+            cx.listener(move |this, _, _, cx| {
+                this.worlds.action = None;
+                this.copy_world(copied.clone(), cx);
+                cx.notify();
+            }),
+        ));
+        let saved = world.clone();
+        rows.push(menu_row(
+            "world-menu-backup",
+            "shield-check",
+            tr("Back up").into(),
+            p.text,
+            None,
+            cx.listener(move |this, _, _, cx| {
+                this.worlds.action = None;
+                this.backup_world(saved.clone(), cx);
+                cx.notify();
+            }),
+        ));
+        rows
+    }
+
     /// The menu's rows, the divider and Delete last.
     fn world_menu_rows(&self, world: &World, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let p = palette();
         let locked = self.world_lock();
         let off = |on: bool| on.then(|| locked.clone().unwrap_or_default());
         let mut rows: Vec<AnyElement> = Vec::new();
-        let (packs, folder, copied, renamed, doomed) = (
+        let (packs, folder, renamed, doomed) = (
             world.clone(),
             world.path.clone(),
-            world.clone(),
             world.clone(),
             world.clone(),
         );
@@ -183,35 +234,7 @@ impl Launcher {
                 cx.notify();
             }),
         ));
-        // The seed, when level.dat has one: copied, and said, so the player knows it worked.
-        if let Some(seed) = worlds::seed(&world.path) {
-            rows.push(menu_row(
-                "world-menu-seed",
-                "copy-01",
-                tr("Copy seed").into(),
-                p.text,
-                None,
-                cx.listener(move |this, _, _, cx| {
-                    this.worlds.action = None;
-                    let text = seed.to_string();
-                    cx.write_to_clipboard(gpui::ClipboardItem::new_string(text.clone()));
-                    crate::toast::say(trf("Copied the seed {seed}", &[("seed", &text)]));
-                    cx.notify();
-                }),
-            ));
-        }
-        rows.push(menu_row(
-            "world-menu-copy",
-            "copy-01",
-            tr("Duplicate").into(),
-            p.text,
-            off(locked.is_some()),
-            cx.listener(move |this, _, _, cx| {
-                this.worlds.action = None;
-                this.copy_world(copied.clone(), cx);
-                cx.notify();
-            }),
-        ));
+        rows.extend(self.world_copy_rows(world, cx));
         rows.push(menu_row(
             "world-menu-rename",
             "pencil-edit-02",
@@ -254,8 +277,9 @@ impl Launcher {
         const EDGE: f32 = 8.;
         let p = palette();
         let rows = self.world_menu_rows(world, cx);
-        // Five rows, the divider (9), 8 padding each side and the 1 px border.
-        let height = 5. * tokens::CONTROL + 9. + 18.;
+        // Every row but the divider is a control tall; the divider is 9, with 8 padding each
+        // side and the 1 px border.
+        let height = (rows.len().saturating_sub(1)) as f32 * tokens::CONTROL + 9. + 18.;
         let left = (f32::from(button.right()) - WIDTH)
             .min(self.window_width - WIDTH - EDGE)
             .max(EDGE);
@@ -499,6 +523,27 @@ impl Launcher {
         self.world_job(cx, move || worlds::copy(&instance, &world.folder), |_| None);
     }
 
+    /// Zips the world into the profile's backups folder, then says where the zip went.
+    fn backup_world(&mut self, world: World, cx: &mut Context<Self>) {
+        let Some(instance) = self.world_profile() else {
+            return;
+        };
+        let name = world.name.clone();
+        self.world_job(
+            cx,
+            move || worlds::backup(&instance.home, &world),
+            move |zip| {
+                let file = zip
+                    .file_name()
+                    .map_or_else(String::new, |f| f.to_string_lossy().into_owned());
+                Some(trf(
+                    "Backed up {world} to backups/{file}",
+                    &[("world", &name), ("file", &file)],
+                ))
+            },
+        );
+    }
+
     /// Moves the world to the system's trash.
     fn delete_world(&mut self, world: World, cx: &mut Context<Self>) {
         let Some(instance) = self.world_profile() else {
@@ -665,11 +710,13 @@ impl Launcher {
         cx.spawn(async move |this, cx| {
             let result = task.await;
             let _ = this.update(cx, |this, cx| {
-                if let Some(line) = match result {
-                    Ok(done) => said(done),
-                    Err(error) => Some(error),
-                } {
-                    crate::toast::say(line);
+                match result {
+                    Ok(done) => {
+                        if let Some(line) = said(done) {
+                            crate::toast::say(line);
+                        }
+                    }
+                    Err(error) => crate::toast::fail(error),
                 }
                 this.worlds.stale();
                 cx.notify();

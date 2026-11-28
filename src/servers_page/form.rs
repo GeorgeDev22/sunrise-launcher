@@ -153,10 +153,13 @@ impl Launcher {
                         this.save_instance(cx)
                     }
                     Key::Enter => this.field_enter(f),
+                    // The hosted server's message and port save as they are typed, as every
+                    // other setting does.
+                    Key::Edited if matches!(f, Field::Motd | Field::Port) => this.save_as_typed(f),
                     Key::Escape if f == Field::NewGroup => this.close_new_group(),
                     Key::Escape => {
                         this.servers.confirm_delete = false;
-                        if this.servers.create.is_some() && !this.servers.creating {
+                        if this.servers.create.is_some() {
                             this.servers.create = None;
                         }
                         this.instance_escape();
@@ -207,6 +210,22 @@ impl Launcher {
             Field::PreLaunch | Field::Wrapper | Field::LaunchEnv | Field::PostExit => {
                 self.save_launch()
             }
+        }
+    }
+
+    /// The message or the port was edited: a value the server can take is saved at once. An
+    /// empty message waits for the next key, and a port that isn't one says so under the field
+    /// and isn't saved.
+    fn save_as_typed(&mut self, f: Field) {
+        match f {
+            Field::Motd => {
+                let motd = self.servers.value(Field::Motd).trim().to_string();
+                if !motd.is_empty() {
+                    self.set_setting("server.motd", motd);
+                }
+            }
+            Field::Port => self.save_port(),
+            _ => {}
         }
     }
 

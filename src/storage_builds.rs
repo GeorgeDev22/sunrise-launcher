@@ -352,11 +352,6 @@ impl Launcher {
         });
         let heading = builds_heading(on_disk, cleanup);
         let mut card = Vec::new();
-        if self.storage_builds.rows.as_ref().is_some_and(Vec::is_empty) {
-            card.push(hint(tr(
-                "Choose a version beside Play on Home to install a build.",
-            )));
-        }
         if let Some(Confirm::Old(tags)) = &self.storage_builds.confirm {
             let bytes = rows
                 .iter()
@@ -505,7 +500,41 @@ impl Launcher {
                 )),
             ),
         ));
+        rows.push(self.keep_builds_row(cx));
         group(rows)
+    }
+
+    /// How many of the newest release builds the automatic clean-up keeps (`settings
+    /// keep-versions`): a count with a step either way. Off while the clean-up itself is off.
+    fn keep_builds_row(&self, cx: &mut Context<Self>) -> Div {
+        const MOST: usize = 20;
+        let keep = self.settings.keep_newest();
+        let on = self.settings.auto_prune();
+        let step = |id: &'static str, label: &'static str, next: Option<usize>| {
+            let button = secondary(id, label);
+            match next.filter(|_| on) {
+                Some(next) => button.on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+                    this.settings.keep_versions = Some(next);
+                    this.save_settings();
+                    cx.notify();
+                })),
+                None => off(button),
+            }
+        };
+        row(
+            tr("Newest builds to keep"),
+            tr("The automatic clean-up never removes this many of the newest release builds."),
+            div()
+                .child(step("alt-keep-less", "−", (keep > 1).then(|| keep - 1)))
+                .child(
+                    div()
+                        .min_w(px(28.))
+                        .text_center()
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .child(keep.to_string()),
+                )
+                .child(step("alt-keep-more", "+", (keep < MOST).then(|| keep + 1))),
+        )
     }
 }
 

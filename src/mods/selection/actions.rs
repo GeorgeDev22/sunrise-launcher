@@ -136,7 +136,8 @@ impl Launcher {
         let quiet = std::mem::take(&mut self.ui.home.tabs.quiet);
         match notice {
             Ok(_) if quiet => {}
-            Ok(text) | Err(text) => crate::toast::say(text),
+            Ok(text) => crate::toast::say(text),
+            Err(text) => crate::toast::fail(text),
         }
         true
     }
@@ -199,7 +200,8 @@ impl Launcher {
                 this.home_inventory_changed();
                 match said {
                     Ok(_) if !say_done => {}
-                    Ok(text) | Err(text) => crate::toast::say(text),
+                    Ok(text) => crate::toast::say(text),
+                    Err(text) => crate::toast::fail(text),
                 }
                 cx.notify();
             });
@@ -258,7 +260,10 @@ impl Launcher {
                 this.mods_state.busy = None;
                 this.game_packs.stale();
                 this.home_inventory_changed();
-                crate::toast::say(said.unwrap_or_else(|text| text));
+                match said {
+                    Ok(text) => crate::toast::say(text),
+                    Err(text) => crate::toast::fail(text),
+                }
                 cx.notify();
             });
         })

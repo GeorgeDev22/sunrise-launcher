@@ -150,6 +150,20 @@ impl Check {
         self.scope == scope
     }
 
+    /// Whether a finished check of `scope` left a list to look at: updates found, or only
+    /// skipped ones. It stays until the sheet's Cancel, OK or Update, so leaving the sheet for a
+    /// mod's page loses nothing.
+    pub(crate) fn has_results(&self, scope: Option<Kind>) -> bool {
+        self.is_for(scope) && !self.is_checking() && (!self.items.is_empty() || self.hidden > 0)
+    }
+
+    /// Lets go of the list: the sheet was answered, so the button asks the registry again.
+    pub(crate) fn dismiss(&mut self) {
+        self.items.clear();
+        self.picks.clear();
+        self.hidden = 0;
+    }
+
     /// Whether the button still says "Up to date" at `now`.
     pub(crate) fn up_to_date(&self, now: Instant) -> bool {
         matches!(self.phase, Phase::UpToDate(at) if now.saturating_duration_since(at) < UP_TO_DATE_FOR)
@@ -238,6 +252,16 @@ pub(crate) fn pack_scope(collection: Collection) -> Option<Kind> {
         Collection::Mods => None,
         Collection::Resource => Some(Kind::ResourcePack),
         Collection::Shader => Some(Kind::Shader),
+    }
+}
+
+/// The Home tab that lists what a check of `scope` is about.
+pub(crate) fn scope_collection(scope: Option<Kind>) -> Option<Collection> {
+    match scope {
+        None => Some(Collection::Mods),
+        Some(Kind::ResourcePack) => Some(Collection::Resource),
+        Some(Kind::Shader) => Some(Collection::Shader),
+        Some(_) => None,
     }
 }
 
@@ -367,9 +391,22 @@ impl Launcher {
                 let _ = this.update(cx, |_, cx| cx.notify());
             })
             .detach();
-        } else {
+        } else if self.update_tab_shown() {
             self.open_sheet(crate::sheets::Sheet::ModUpdates);
+        } else {
+            // The player went elsewhere while it asked: the list waits on the tab that asked,
+            // behind its check button, rather than opening over another tab.
+            crate::toast::say(tr(
+                "Updates were found. They wait on the tab you checked from.",
+            ));
         }
+    }
+
+    /// Whether the Home tab the last check was asked from is the one on screen.
+    fn update_tab_shown(&self) -> bool {
+        self.ui.page == crate::frame::Page::Home
+            && scope_collection(self.mods_state.update_check.scope)
+                .is_some_and(|collection| self.ui.home.tabs.shows(collection))
     }
 
     /// The check couldn't tell: the button's tooltip and a toast say why, and no tick is shown.
@@ -377,7 +414,7 @@ impl Launcher {
         let check = &mut self.mods_state.update_check;
         check.phase = Phase::Idle;
         check.failure = Some(why.clone());
-        crate::toast::say(why);
+        crate::toast::fail(why);
     }
 
     /// How many packs the tab of the last check lists.
@@ -396,6 +433,7 @@ impl Launcher {
     pub(crate) fn install_checked_updates(&mut self, cx: &mut Context<Self>) {
         let ids: BTreeSet<String> = self.mods_state.update_check.picks.clone();
         let scope = self.mods_state.update_check.scope;
+        self.mods_state.update_check.dismiss();
         self.close_sheet();
         if ids.is_empty() {
             return;
@@ -451,7 +489,7 @@ impl Launcher {
         let mut skips = Skips::load(&dir);
         skips.skip(&item.id, &item.next);
         if let Err(why) = skips.save(&dir) {
-            crate::toast::say(why);
+            crate::toast::fail(why);
             return;
         }
         self.mods_state.update_check.drop_item(id);
@@ -463,7 +501,7 @@ impl Launcher {
         let mut skips = Skips::load(&dir);
         skips.clear();
         if let Err(why) = skips.save(&dir) {
-            crate::toast::say(why);
+            crate::toast::fail(why);
             return;
         }
         let check = &self.mods_state.update_check;

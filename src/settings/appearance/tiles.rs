@@ -19,10 +19,12 @@ const PREVIEW_H: f32 = 110.;
 /// The ring around a tile: its edge and the gap inside it, and so the frame's corner radius.
 const RING: f32 = 2.;
 const FRAME_R: f32 = 14.;
-/// The settings pane at least this wide has four tiles across; narrower has two, and a tile
-/// is never drawn narrower than [`MIN_TILE`].
-const FOUR_ACROSS: f32 = 640.;
-const MIN_TILE: f32 = 140.;
+/// A tile is never drawn narrower than [`MIN_TILE`] or wider than [`MAX_TILE`]: as many fit
+/// across the pane as there is room for (up to four), and the grid stands at the left.
+const MIN_TILE: f32 = 160.;
+const MAX_TILE: f32 = 280.;
+/// A tile's name line is this tall, with or without its Customize button.
+const NAME_H: f32 = 22.;
 
 /// One tile of the gallery.
 struct Tile {
@@ -104,17 +106,19 @@ pub(super) fn picture(roles: &Roles, scale: f32) -> Div {
 }
 
 impl Launcher {
-    /// How many tiles stand across: four, two when the pane is narrow, one when two would be
-    /// squashed.
-    fn tile_columns(&self) -> u16 {
+    /// The gallery's grid: as many tiles across as fit at [`MIN_TILE`] (one to four), each as
+    /// wide as the pane allows up to [`MAX_TILE`], the whole grid no wider than that.
+    fn tile_grid(&self) -> Div {
         let width = self.settings_pane_width();
-        if width >= FOUR_ACROSS {
-            4
-        } else if (width - GAP) / 2. >= MIN_TILE {
-            2
-        } else {
-            1
-        }
+        let columns = (((width + GAP) / (MIN_TILE + GAP)).floor() as u16).clamp(1, 4);
+        let n = f32::from(columns);
+        let tile = ((width - GAP * (n - 1.)) / n).clamp(MIN_TILE, MAX_TILE);
+        div()
+            .grid()
+            .grid_cols(columns)
+            .gap(px(GAP))
+            .w(px(tile * n + GAP * (n - 1.)))
+            .max_w_full()
     }
 
     /// A section's heading, with its controls at the right.
@@ -142,7 +146,7 @@ impl Launcher {
     /// "Themes": the built-in themes, in the gallery's order.
     pub(super) fn themes_section(&mut self, cx: &mut Context<Self>) -> Div {
         let current = appearance::effective_id(&self.settings);
-        let mut grid = div().grid().grid_cols(self.tile_columns()).gap(px(GAP));
+        let mut grid = self.tile_grid();
         for theme in themes::GALLERY {
             let Some(night) = theme.palette else {
                 continue;
@@ -176,7 +180,7 @@ impl Launcher {
             .filter(|local| self.ui.settings.appearance.ticked.contains(&local.slug))
             .map(|local| local.slug.clone())
             .collect();
-        let mut grid = div().grid().grid_cols(self.tile_columns()).gap(px(GAP));
+        let mut grid = self.tile_grid();
         for (n, local) in saved.iter().enumerate() {
             let selected = self.settings.theme.as_deref() == Some(local.id().as_str());
             grid = grid.child(self.theme_tile(
@@ -199,17 +203,47 @@ impl Launcher {
             },
         ));
         let mut actions = div();
-        if !ticked.is_empty() {
+        if ticked.is_empty() {
+            self.ui.settings.appearance.confirm_delete = false;
+        } else {
             let count = ticked.len().to_string();
+            let confirming = self.ui.settings.appearance.confirm_delete;
+            let to_share = ticked.clone();
             actions = actions.child(
                 secondary(
                     "alt-library-share",
                     trf("Share {count}…", &[("count", count.as_str())]),
                 )
                 .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
-                    this.export_open(&ticked);
+                    this.export_open(&to_share);
                     cx.notify();
                 })),
+            );
+            if confirming {
+                actions =
+                    actions.child(secondary("alt-library-delete-keep", tr("Cancel")).on_click(
+                        cx.listener(|this, _: &ClickEvent, _, cx| {
+                            this.ui.settings.appearance.confirm_delete = false;
+                            cx.notify();
+                        }),
+                    ));
+            }
+            let label = if confirming {
+                trf("Move {count} to the Trash?", &[("count", count.as_str())])
+            } else {
+                trf("Delete {count}…", &[("count", count.as_str())])
+            };
+            actions = actions.child(
+                crate::widgets::button::danger("alt-library-delete", label).on_click(cx.listener(
+                    move |this, _: &ClickEvent, window, cx| {
+                        if std::mem::take(&mut this.ui.settings.appearance.confirm_delete) {
+                            this.theme_delete(&ticked, window);
+                        } else {
+                            this.ui.settings.appearance.confirm_delete = true;
+                        }
+                        cx.notify();
+                    },
+                )),
             );
         }
         let actions = actions.child(import);
@@ -242,6 +276,7 @@ impl Launcher {
             .justify_between()
             .gap(px(8.))
             .px(px(4.))
+            .h(px(NAME_H))
             .child(
                 div()
                     .min_w_0()
@@ -281,6 +316,10 @@ impl Launcher {
             saved,
         } = tile;
         let accent = c(p.accent);
+        // The chosen tile is marked in colours that stand out from the page whatever the accent
+        // is (a grey accent on a grey theme): the ring in the accent's ink and a badge in the
+        // text colour with a page-coloured edge.
+        let mark = c(p.accent_ink);
         let ring = hover_fade(
             &key,
             || div().absolute().inset_0().rounded(px(FRAME_R)),
@@ -292,7 +331,7 @@ impl Launcher {
             .rounded(px(FRAME_R))
             .border_2()
             .border_color(if selected {
-                accent
+                mark
             } else {
                 gpui::hsla(0., 0., 0., 0.)
             })
@@ -304,20 +343,25 @@ impl Launcher {
                     .absolute()
                     .top(px(-6.))
                     .right(px(-6.))
-                    .size(px(20.))
+                    .size(px(22.))
                     .flex()
                     .items_center()
                     .justify_center()
                     .rounded_full()
-                    .bg(accent)
-                    .child(blocks::icon("check", 12., c(p.accent_on))),
+                    .border_2()
+                    .border_color(c(p.background))
+                    .bg(c(p.text))
+                    .child(blocks::icon("check", 12., c(p.background))),
             );
         }
         let group = key.clone();
-        match saved {
-            Some((n, slug)) => frame = frame.children(self.saved_overlays(n, slug, &group, cx)),
-            None => frame = frame.child(self.customize_overlay(&key, &name, &roles, cx)),
-        }
+        let customize = match saved {
+            Some((n, slug)) => {
+                frame = frame.children(self.saved_overlays(n, slug, &group, cx));
+                None
+            }
+            None => Some(self.customize_button(&key, &name, &roles, cx)),
+        };
         let look = if roles.light { "Light" } else { "Dark" };
         let label = div()
             .flex()
@@ -325,6 +369,7 @@ impl Launcher {
             .justify_between()
             .gap(px(8.))
             .px(px(4.))
+            .h(px(NAME_H))
             .child(
                 div()
                     .min_w_0()
@@ -336,9 +381,17 @@ impl Launcher {
             .child(
                 div()
                     .flex_none()
-                    .text_size(px(tokens::SMALL))
-                    .text_color(rgb(p.muted))
-                    .child(tr(look)),
+                    .flex()
+                    .items_center()
+                    .gap(px(6.))
+                    .child(
+                        div()
+                            .text_size(px(tokens::SMALL))
+                            .text_color(rgb(p.muted))
+                            .child(tr(look)),
+                    )
+                    // In the UI's own colours, beside the name: the picture is the theme's.
+                    .children(customize),
             );
         let el = div()
             .id(key.clone())
@@ -357,9 +410,9 @@ impl Launcher {
         track_hover(el, key)
     }
 
-    /// A built-in tile's Customize button: a copy of it, opened to edit. Faint at rest like a
-    /// saved tile's "…".
-    fn customize_overlay(
+    /// A built-in tile's Customize button, on its name line: a copy of it, opened to edit. It
+    /// is as tall as a name's line, so a row of tiles keeps one height.
+    fn customize_button(
         &mut self,
         key: &SharedString,
         name: &SharedString,
@@ -378,12 +431,7 @@ impl Launcher {
             this.theme_copy(&name, &roles, window);
             cx.notify();
         }));
-        div()
-            .absolute()
-            .top(px(14.))
-            .right(px(14.))
-            .opacity(0.55)
-            .child(button)
+        div().flex_none().my(px(-5.)).child(button)
     }
 
     /// A saved theme's tick (to share several at once) and "…" menu, shown while the pointer is
@@ -406,6 +454,7 @@ impl Launcher {
             let slug = slug.clone();
             cx.listener(move |this, _: &ClickEvent, _, cx| {
                 cx.stop_propagation();
+                this.ui.settings.appearance.confirm_delete = false;
                 let ticked = &mut this.ui.settings.appearance.ticked;
                 if !ticked.remove(&slug) {
                     ticked.insert(slug.clone());

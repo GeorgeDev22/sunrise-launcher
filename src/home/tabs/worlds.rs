@@ -6,6 +6,12 @@ use std::{cell::Cell, rc::Rc};
 use sunrise_launcher::worlds::World;
 
 impl Launcher {
+    /// Goes to Home with the Worlds tab showing, whichever tab was open last.
+    pub(crate) fn show_worlds_tab(&mut self) {
+        self.ui.home.tabs.selected = Tab::Worlds;
+        self.navigate(Page::Home);
+    }
+
     pub(super) fn home_worlds(
         &mut self,
         instance: &instances::Instance,
@@ -66,7 +72,7 @@ impl Launcher {
                 .on_click(move |_, _, cx| {
                     match std::fs::create_dir_all(&saves) {
                         Ok(()) => crate::toast::open(cx, &saves),
-                        Err(e) => crate::toast::say(format!("{}: {e}", saves.display())),
+                        Err(e) => crate::toast::fail(format!("{}: {e}", saves.display())),
                     }
                 });
             // Add world beside Open worlds folder.

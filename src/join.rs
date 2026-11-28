@@ -24,7 +24,7 @@ pub(crate) mod glides;
 pub(crate) mod hidden;
 
 pub(crate) use cards::{
-    ghost_card, more_button, no_tick, section, server_row, twin_shown, RowParts, ROW,
+    ghost_card, group_digits, more_button, no_tick, section, server_row, twin_shown, RowParts, ROW,
 };
 
 /// Horizon Minecraft's address, passed to the game as written. Empty: the row has no Join.

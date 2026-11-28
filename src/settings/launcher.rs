@@ -61,9 +61,8 @@ impl Launcher {
             .build();
         let language = row(tr("Language"), "", dropdown);
         fit_field(&mut self.proxy_input, self.window_width);
-        let refused = (!self.proxy_focused)
-            .then(|| sunrise_launcher::proxy::refuse(self.proxy_input.text()))
-            .flatten();
+        // The reason the last address wasn't taken, while the box still holds that address.
+        let refused = self.ui.settings.proxy_error.clone();
         let field = self.settings_field(
             "alt-proxy",
             self.proxy_focus.clone(),
@@ -72,7 +71,8 @@ impl Launcher {
             "For example http://127.0.0.1:7890",
             tokens::FIELD,
             |this| &mut this.proxy_input,
-            |this| this.save_proxy(),
+            // Saved when the box is left, not per key (see `settings`).
+            |this| this.ui.settings.proxy_error = None,
             cx,
         );
         let proxy = self.wide_row(

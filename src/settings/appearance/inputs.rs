@@ -10,6 +10,8 @@ pub(super) struct Field {
     pub(super) edit: fn(&mut Launcher) -> &mut line_edit::LineEdit,
     pub(super) focus: fn(&mut Launcher) -> &mut Option<FocusHandle>,
     pub(super) hint: &'static str,
+    /// Set in the code font: a hex or a pasted code. A name is words, in the UI's font.
+    pub(super) mono: bool,
 }
 
 pub(super) const HEX: Field = Field {
@@ -17,6 +19,7 @@ pub(super) const HEX: Field = Field {
     edit: |this| &mut this.ui.settings.appearance.hex,
     focus: |this| &mut this.ui.settings.appearance.hex_focus,
     hint: crate::i18n::tr_key("#rrggbb"),
+    mono: true,
 };
 
 pub(super) const NAME: Field = Field {
@@ -24,6 +27,7 @@ pub(super) const NAME: Field = Field {
     edit: |this| &mut this.ui.settings.appearance.name,
     focus: |this| &mut this.ui.settings.appearance.name_focus,
     hint: crate::i18n::tr_key("Theme name"),
+    mono: false,
 };
 
 pub(super) const CODE: Field = Field {
@@ -31,6 +35,7 @@ pub(super) const CODE: Field = Field {
     edit: |this| &mut this.ui.settings.appearance.code,
     focus: |this| &mut this.ui.settings.appearance.code_focus,
     hint: crate::i18n::tr_key("Paste a theme code"),
+    mono: true,
 };
 
 /// What Enter does in a text box.
@@ -59,7 +64,7 @@ impl Launcher {
             .track_focus(&focus)
             .seen()
             .px(px(12.))
-            .font_family(theme::MONO)
+            .when(field.mono, |d| d.font_family(theme::MONO))
             .text_size(px(tokens::LABEL))
             .text_color(rgb(palette().text))
             .cursor_text()

@@ -26,7 +26,6 @@ fn settings_json_with_paths(
         "server_dir": backend::server_dir(None),
         "prune_old_versions": s.auto_prune(),
         "keep_versions": s.keep_newest(),
-        "opening_animation": !s.skip_opening,
         "cat": s.show_cat(),
         "game_args": s.game_args,
         "proxy": s.proxy,

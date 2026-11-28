@@ -206,7 +206,14 @@ impl Launcher {
                             self.navigate(crate::frame::Page::Hosting);
                         }
                     }
-                    Err(p) => s.problem = Some(p),
+                    Err(p) => {
+                        // The dialog was closed while it ran: the page shows the problem, and a
+                        // toast says it where the player is.
+                        if s.create.is_none() {
+                            crate::toast::fail(p.message.to_string());
+                        }
+                        s.problem = Some(p);
+                    }
                 }
                 true
             }

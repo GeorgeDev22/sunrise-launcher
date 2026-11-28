@@ -276,7 +276,7 @@ impl Launcher {
     }
 
     /// Deletes the themes in the folders `slugs` at once: their folders go to the system's
-    /// trash, where they can be got back, and a toast says so.
+    /// trash, where they can be got back, and a toast says so (the toasts have no Undo button).
     pub(super) fn theme_delete(&mut self, slugs: &[String], window: &Window) {
         let root = theme_files::dir();
         let names: Vec<String> = library::listed(&theme_files::loaded())
@@ -295,9 +295,9 @@ impl Launcher {
         }
         state.ticked.retain(|slug| !slugs.contains(slug));
         crate::toast::say(match names.as_slice() {
-            [one] => trf("Deleted {name}", &[("name", one.as_str())]),
+            [one] => trf("Moved {name} to the Trash", &[("name", one.as_str())]),
             _ => trf(
-                "Deleted {count} themes",
+                "Moved {count} themes to the Trash",
                 &[("count", &slugs.len().to_string())],
             ),
         });

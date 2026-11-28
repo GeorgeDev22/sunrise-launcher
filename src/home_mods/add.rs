@@ -23,38 +23,9 @@ impl Launcher {
         ))
     }
 
-    /// A tab with nothing in it: what it is for, with Add file and Find beside each other.
-    pub(super) fn home_installed_empty(
-        &mut self,
-        collection: Collection,
-        cx: &mut Context<Self>,
-    ) -> Div {
-        let add = self.add_file_button(
-            collection,
-            match collection {
-                Collection::Mods => "home-mods-empty-add",
-                Collection::Resource => "home-packs-empty-add",
-                Collection::Shader => "home-shaders-empty-add",
-            },
-            false,
-            cx,
-        );
-        let find = secondary(
-            match collection {
-                Collection::Resource => "home-find-packs",
-                Collection::Shader => "home-find-shaders",
-                Collection::Mods => "home-browse-mods",
-            },
-            match collection {
-                Collection::Resource => tr("Find packs"),
-                Collection::Shader => tr("Find shader packs"),
-                Collection::Mods => tr("Find mods"),
-            },
-        )
-        .on_click(cx.listener(move |this, _, _, cx| {
-            this.home_open_discover(collection);
-            cx.notify();
-        }));
+    /// A tab with nothing in it: what it is for. Install and Add file stay in the tab row, so
+    /// the body holds no second copy of them.
+    pub(super) fn home_installed_empty(&mut self, collection: Collection) -> Div {
         let (title, line) = match collection {
             Collection::Resource => (
                 tr("No resource packs yet"),
@@ -69,19 +40,6 @@ impl Launcher {
                 tr("Mods you add to this profile show up here."),
             ),
         };
-        crate::widgets::feedback::empty_state(
-            title,
-            line,
-            Some(
-                div()
-                    .id("home-installed-empty-actions")
-                    .flex()
-                    .items_center()
-                    .gap(px(8.))
-                    .child(add)
-                    .child(find)
-                    .into_any_element(),
-            ),
-        )
+        crate::widgets::feedback::empty_state(title, line, None)
     }
 }

@@ -156,12 +156,20 @@ impl Launcher {
                     .into_iter()
                     .flatten(),
             );
+        // A hex value as a small field of its own, not a word in the row.
         let hex = div()
             .flex_none()
-            .w(px(66.))
+            .flex()
+            .items_center()
+            .h(px(24.))
+            .px(px(8.))
+            .rounded(crate::tokens::r(crate::tokens::R_SMALL))
+            .bg(rgb(p.field))
+            .border_1()
+            .border_color(rgb(p.line))
             .font_family(theme::MONO)
             .text_size(px(tokens::LABEL))
-            .text_color(rgb(p.muted))
+            .text_color(rgb(p.text))
             .child(format!("#{shown:06x}"));
         div()
             .id(("alt-colour-row", i))

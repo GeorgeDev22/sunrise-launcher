@@ -178,4 +178,66 @@ impl Launcher {
             );
         actions
     }
+
+    /// "Remove {name}?" for one pack, from its menu or its sheet: what happens, Cancel and
+    /// Remove. None when nothing is pending, or the pack is gone.
+    pub(crate) fn pack_remove_sheet(&mut self, cx: &mut Context<Self>) -> Option<Stateful<Div>> {
+        let (collection, shown) = self.ui.home.mods.remove_pack.clone()?;
+        let item = self.home_item(collection, &shown.id)?;
+        let kind = collection.pack_kind()?;
+        let locked = self.mods_locked();
+        let key = item.id.clone();
+        let remove = danger("home-pack-remove-confirm", tr("Remove"));
+        let remove = match locked {
+            Some(why) => crate::widgets::disabled(remove).tooltip(crate::glass_ui::tip(why)),
+            None => remove.on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+                this.home_pack_removed(kind, &key, cx);
+                cx.notify();
+            })),
+        };
+        let body = div()
+            .flex()
+            .flex_col()
+            .child(crate::sheets::title(trf(
+                "Remove {name}?",
+                &[("name", &item.name)],
+            )))
+            .child(
+                div()
+                    .text_color(gpui::rgb(crate::paint::palette().muted))
+                    .child(tr(
+                        "This pack will move to the Trash. You can restore it from there.",
+                    )),
+            )
+            .child(
+                div()
+                    .flex()
+                    .justify_end()
+                    .gap(px(8.))
+                    .child(secondary("home-pack-remove-cancel", tr("Cancel")).on_click(
+                        cx.listener(|this, _: &ClickEvent, _, cx| {
+                            this.close_sheet();
+                            cx.notify();
+                        }),
+                    ))
+                    .child(remove),
+            );
+        Some(crate::sheets::frame("home-pack-remove", 450., body, cx))
+    }
+
+    /// The question's Remove: closes it and removes the pack, leaving the ticks alone.
+    fn home_pack_removed(&mut self, kind: PackKind, key: &str, cx: &mut Context<Self>) {
+        self.ui.home.mods.remove_pack = None;
+        self.close_sheet();
+        if let Some(home) = self.home_item_home() {
+            self.run_pack_change(
+                home,
+                kind,
+                vec![key.to_owned()],
+                crate::mods::selection::PackOp::Remove,
+                true,
+                cx,
+            );
+        }
+    }
 }

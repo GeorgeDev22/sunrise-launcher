@@ -183,6 +183,15 @@ impl Launcher {
     /// Escape closes the dialog, or answers the question about the edits with "Keep editing".
     /// Whether it did anything.
     pub(super) fn instance_escape(&mut self) -> bool {
+        // Escape in the group name box (it shares the group field) cancels that box in one press
+        // instead of only leaving the field.
+        if matches!(
+            self.ui.sheets.profile_action,
+            Some(crate::profile_delete::Action::GroupName { .. })
+        ) {
+            self.close_profile_action();
+            return true;
+        }
         match self.instances.dialog.as_mut() {
             Some(d) if d.busy => false,
             Some(d) if d.discarding => {

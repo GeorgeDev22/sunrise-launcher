@@ -44,14 +44,25 @@ impl Launcher {
             },
             short,
         );
-        let source = row(
-            tr("Minecraft folder"),
-            minecraft,
-            div().child(
-                secondary("alt-minecraft-folder", tr("Choose…"))
-                    .on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.choose_folder(cx))),
-            ),
-        );
+        let source =
+            row(
+                tr("Minecraft folder"),
+                minecraft,
+                div()
+                    .flex_wrap()
+                    .children(self.settings.minecraft_dir.is_some().then(|| {
+                        secondary("alt-minecraft-folder-reset", tr("Use the detected folder"))
+                            .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
+                                // The same reset as `settings minecraft-dir default`.
+                                this.settings.minecraft_dir = None;
+                                this.save_settings();
+                                cx.notify();
+                            }))
+                    }))
+                    .child(secondary("alt-minecraft-folder", tr("Choose…")).on_click(
+                        cx.listener(|this, _: &ClickEvent, _, cx| this.choose_folder(cx)),
+                    )),
+            );
         let args = self.settings_field(
             "alt-game-args",
             self.args_focus.clone(),
@@ -66,7 +77,8 @@ impl Launcher {
             },
             cx,
         );
-        // The arguments get the row's whole width under its words, with a copy button inside.
+        // The arguments get the row's width under its words, with the copy button beside the
+        // box: laid over it, the button covered the placeholder and the text.
         let copy = crate::widgets::motion_bits::copy_button(
             "alt-game-args-copy",
             tr("Copy"),
@@ -75,12 +87,13 @@ impl Launcher {
         let args = stacked(
             tr("Game arguments"),
             tr("Extra arguments for the game, passed through as they are. They apply the next time it starts."),
-            // The copy button sits over the box's top-right corner, inside it.
             div()
                 .w_full()
-                .relative()
-                .child(args)
-                .child(div().absolute().top(px(6.)).right(px(6.)).child(copy)),
+                .flex()
+                .items_start()
+                .gap(px(8.))
+                .child(args.flex_1().min_w_0())
+                .child(div().flex_none().child(copy)),
         );
         div()
             .flex()

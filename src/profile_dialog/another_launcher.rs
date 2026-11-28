@@ -569,6 +569,53 @@ impl Launcher {
             .into_any_element()
     }
 
+    /// While the copy runs: its name, a bar that moves with it, and Stop. The dialog keeps its
+    /// choices around it, so a failure can be retried.
+    pub(super) fn import_progress(&mut self, cx: &mut Context<Self>) -> Option<Div> {
+        let job = self.instances.importing.as_ref()?;
+        self.instances.dialog.as_ref().filter(|d| d.busy)?;
+        let stopping = job.cancel.is_stopped();
+        let head = div()
+            .flex()
+            .items_center()
+            .gap(px(8.))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .truncate()
+                    .child(trf("Importing {name}", &[("name", &job.name)])),
+            )
+            .child(
+                secondary(
+                    "new-import-stop",
+                    if stopping {
+                        tr("Stopping…")
+                    } else {
+                        tr("Stop")
+                    },
+                )
+                .when(stopping, |d| d.opacity(0.45))
+                .on_click(cx.listener(|this, _, _, cx| {
+                    if let Some(job) = &this.instances.importing {
+                        job.cancel.stop();
+                    }
+                    cx.notify();
+                })),
+            );
+        Some(
+            div()
+                .flex()
+                .flex_col()
+                .gap(px(8.))
+                .text_size(px(tokens::LABEL))
+                .child(head)
+                .child(crate::widgets::feedback::progress_bar(
+                    job.progress.fraction(),
+                )),
+        )
+    }
+
     /// Create with a launcher as the start: Create profile copies the pick in the background.
     /// Whether the dialog was one (so the ordinary save is not to run).
     pub(crate) fn save_import(&mut self, cx: &mut Context<Self>) -> bool {
@@ -623,8 +670,11 @@ impl Launcher {
             cancel: cancel.clone(),
             progress: progress.clone(),
         });
-        // The strip carries it from here: the dialog is done.
-        self.instances.dialog = None;
+        // The dialog stays, showing the copy, until it ends: a failure leaves the choices in it.
+        if let Some(d) = self.instances.dialog.as_mut() {
+            d.busy = true;
+            d.error = None;
+        }
         let called = name.clone();
         let task = cx.background_executor().spawn(async move {
             instances::create_importing(
@@ -679,21 +729,46 @@ impl Launcher {
                     .importing
                     .take()
                     .is_some_and(|job| job.cancel.is_stopped());
+                // The dialog that started it, if it is still up, ends with it; another page the
+                // player went to meanwhile is left where it is.
+                let in_dialog = this
+                    .instances
+                    .dialog
+                    .as_ref()
+                    .is_some_and(|d| d.import.is_some() && d.editing.is_none());
+                let on_home = this.ui.page == crate::frame::Page::Home;
                 match result {
                     Ok(instance) => {
-                        crate::toast::say(trf("Created {name}", &[("name", &instance.name)]));
+                        if in_dialog {
+                            this.instances.dialog = None;
+                        }
                         this.select_instance(&instance);
                         this.reload_instances();
                         this.refresh_installed();
-                        if matches!(
+                        let opens = matches!(
                             instance.kind,
                             instances::Kind::Default | instances::Kind::Own
-                        ) {
+                        );
+                        if opens && (in_dialog || on_home) {
+                            crate::toast::say(trf("Created {name}", &[("name", &instance.name)]));
                             this.navigate(crate::frame::Page::Home);
+                        } else {
+                            crate::toast::say(trf("Imported {name}", &[("name", &instance.name)]));
                         }
                     }
-                    Err(_) if stopped => crate::toast::say(tr("The import was stopped.")),
-                    Err(error) => crate::toast::say(error),
+                    Err(_) if stopped => {
+                        if let Some(d) = this.instances.dialog.as_mut() {
+                            d.busy = false;
+                        }
+                        crate::toast::say(tr("The import was stopped."));
+                    }
+                    Err(error) => match this.instances.dialog.as_mut() {
+                        Some(d) => {
+                            d.busy = false;
+                            d.error = Some(error);
+                        }
+                        None => crate::toast::fail(error),
+                    },
                 }
                 cx.notify();
             });

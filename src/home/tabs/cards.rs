@@ -101,6 +101,13 @@ fn menu_row(
     }
 }
 
+impl Tabs {
+    /// Whether the tab of `collection` is the one selected.
+    pub(crate) fn shows(&self, collection: Collection) -> bool {
+        self.selected == collection.tab()
+    }
+}
+
 impl Launcher {
     /// Opens the "…" menu of the card `key`, hung from `button`.
     pub(crate) fn open_item_menu(

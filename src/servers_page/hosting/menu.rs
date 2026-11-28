@@ -1,6 +1,7 @@
 //! What opens over the hosted servers on Home's Servers tab: a card's "…" menu (Start or Stop,
 //! Open, Open console, Settings, Open folder, Copy address, Rename…, Delete…), the name field
 //! Rename… opens and the question before Delete… moves a server to the trash.
+use super::widgets::start_off_reason;
 use super::*;
 use crate::servers_page::state::{HostDialog, HostMenu};
 use crate::sheets::{modal_frame, title};
@@ -67,14 +68,10 @@ impl Launcher {
         let running = status.running();
         let idle = self.servers.busy.is_none();
         // Start only for a server the engine reported stopped (see `host_power_button`).
-        let off = if running {
+        let off: Option<SharedString> = if running {
             (!idle).then(|| SharedString::from(tr("Wait for the current operation to finish.")))
-        } else if idle && status.phase == "stopped" {
-            None
-        } else if idle {
-            Some(SharedString::default())
         } else {
-            Some(tr("Wait for the current operation to finish.").into())
+            start_off_reason(status, idle).map(|why| SharedString::from(tr(why)))
         };
         let power = if running {
             Row::new("host-menu-power", "stop", tr("Stop"))
@@ -117,6 +114,13 @@ impl Launcher {
                 cx.listener(move |this, _, _, cx| {
                     this.servers.menu = None;
                     this.show_server(console_dir.clone(), Tab::Overview);
+                    // Open is the overview as it stands; this one lands in the console: its
+                    // newest line, and the command field when the server runs to take one.
+                    this.servers.console_scroll.handle.scroll_to_bottom();
+                    if running {
+                        let _ = this.focus_handle(Field::Command, cx);
+                        this.servers.focus_soon = Some(Field::Command);
+                    }
                     cx.notify();
                 }),
             ),
@@ -307,7 +311,7 @@ impl Launcher {
         let body = div()
             .flex()
             .flex_col()
-            .child(title(trf("Delete {name}?", &[("name", name)])))
+            .child(title(trf("Move {name} to the Trash?", &[("name", name)])))
             .child(div().text_color(rgb(palette().muted)).child(tr(
                 "Remove this server from Sunrise and move its worlds, settings and backups to the trash.",
             )))

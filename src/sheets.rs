@@ -67,6 +67,8 @@ pub(crate) enum Sheet {
     ModUpdates,
     /// A pack's details, opened from its card on Home's Packs tab (`home_mods::details`).
     PackDetails,
+    /// "Remove {name}?" for one pack (`home_mods::details`).
+    PackRemove,
     /// The theme library's dialog: edit a theme, import or export themes
     /// (`settings::appearance`).
     ThemeDialog,
@@ -209,6 +211,7 @@ impl Launcher {
                 && (self.multiplayer.dialog.is_some()
                     || self.servers.create.is_some()
                     || self.servers.dialog_open()))
+            || (self.ui.page == crate::frame::Page::Hosting && self.servers.dialog_open())
     }
 
     /// Opens `sheet`. A pending question opens its own sheet.
@@ -502,6 +505,13 @@ impl Launcher {
             }
             Some(Sheet::ModUpdates) => Some(self.updates_sheet(cx)),
             Some(Sheet::PackDetails) => match self.pack_details_sheet(cx) {
+                Some(sheet) => Some(sheet),
+                None => {
+                    self.ui.sheet = None;
+                    None
+                }
+            },
+            Some(Sheet::PackRemove) => match self.pack_remove_sheet(cx) {
                 Some(sheet) => Some(sheet),
                 None => {
                     self.ui.sheet = None;

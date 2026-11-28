@@ -2,6 +2,7 @@
 //! laid out as the New profile dialog is: small labels over fields in two columns, and a
 //! dropdown wherever there is a choice.
 use super::*;
+use crate::i18n::tr_key;
 use crate::sheets::{modal_frame, title};
 use crate::widgets::button::link;
 use crate::widgets::check::{checkbox, Tick};
@@ -9,12 +10,11 @@ use crate::widgets::dropdown::{Dropdown, Item};
 use crate::widgets::feedback::{banner, Tone};
 use crate::widgets::field::field_box;
 
-/// Closes the dialog, unless the server is being made.
+/// Closes the dialog. A server being made carries on in the background (the status bar shows
+/// it), and says how it went when it is done.
 fn close_create(this: &mut Launcher) {
-    if !this.servers.creating {
-        this.servers.create = None;
-        this.servers.problem = None;
-    }
+    this.servers.create = None;
+    this.servers.problem = None;
 }
 
 /// A small muted label over a control.
@@ -296,7 +296,8 @@ impl Launcher {
             .children(under)
     }
 
-    /// The names of the friends let in, as chips with the field that adds one.
+    /// The field that adds a friend, under its label and as wide as the dialog, and the names
+    /// let in so far as chips under it.
     fn create_friends(&mut self, friends: Vec<String>, cx: &mut Context<Self>) -> Div {
         let mut names = div().flex().flex_wrap().items_center().gap(px(6.));
         for (i, friend) in friends.into_iter().enumerate() {
@@ -326,34 +327,54 @@ impl Launcher {
                     })),
             );
         }
-        let field = self
-            .create_field(Field::Players, tr("A player's name, then Enter"), 240., cx)
-            .w(px(240.));
+        let field = self.create_field(
+            Field::Players,
+            tr("A player's name, then Enter"),
+            FIELD_WIDTH,
+            cx,
+        );
         div()
             .flex()
             .flex_col()
             .gap(px(8.))
-            .child(names.child(field))
+            .child(part(tr_key("Players allowed"), field))
+            .child(names)
             .child(hint(tr(
                 "The first one becomes an operator. Add more later under Players.",
             )))
     }
 
     /// What the dialog says (the job's last line, a problem, the EULA reminder), then the foot:
-    /// the existing-folder link, and Cancel and Create.
-    fn create_footer(&mut self, eula_missing: bool, cx: &mut Context<Self>) -> Div {
+    /// the existing-folder link, and Cancel and Create. Create is dimmed, with the reason as its
+    /// tooltip, while the EULA is unticked or there is no build to make the server with.
+    fn create_footer(&mut self, eula: bool, eula_missing: bool, cx: &mut Context<Self>) -> Div {
         let creating = self.servers.creating;
+        // Only without a selected build can there be nothing to make a server with.
+        let blocked = self
+            .selected()
+            .is_none()
+            .then(|| servers::create_blocked(None))
+            .flatten();
         let said = if creating {
             let last = self.servers.job_log.back().cloned().unwrap_or_default();
-            Some(hint(format!("{} {last}", tr("Creating…"))))
+            Some(
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap(px(4.))
+                    .child(hint(format!("{} {last}", tr("Creating…"))))
+                    .child(hint(tr(
+                        "You can close this window: the server keeps being made in the background.",
+                    ))),
+            )
         } else if let Some(p) = &self.servers.problem {
-            Some(banner(Tone::Danger, p.message.clone(), None))
+            Some(div().child(banner(Tone::Danger, p.message.clone(), None)))
         } else if eula_missing {
-            Some(banner(
+            Some(div().child(banner(
                 Tone::Danger,
                 tr("Tick the EULA box to create the server."),
                 None,
-            ))
+            )))
         } else {
             None
         };
@@ -372,6 +393,20 @@ impl Launcher {
                     move |this, cx| this.host_fix(fix.clone(), cx),
                 )
             });
+        // No build installed: the chooser is the way on, so it is one press away.
+        let choose = blocked.is_some().then(|| {
+            self.host_button(
+                "host-create-build",
+                tr("Choose a build"),
+                !creating,
+                cx,
+                |this, _| {
+                    close_create(this);
+                    this.navigate(crate::frame::Page::Home);
+                    this.open_sheet(crate::sheets::Sheet::Build);
+                },
+            )
+        });
         // An existing folder is the other way in: a quiet link, left of the buttons.
         let existing = link("host-create-folder", tr("Use an existing folder…")).on_click(
             cx.listener(move |this, _: &ClickEvent, _, cx| {
@@ -381,23 +416,40 @@ impl Launcher {
                 cx.notify();
             }),
         );
+        let why_not: Option<String> = if creating {
+            None
+        } else if let Some(p) = &blocked {
+            Some(p.message.to_string())
+        } else if !eula {
+            Some(tr("Tick the EULA box to create the server.").to_string())
+        } else {
+            None
+        };
+        let go = self.host_primary(
+            "host-create-go",
+            tr("Create"),
+            !creating && blocked.is_none() && eula,
+            cx,
+            |this, _| this.create_server(),
+        );
+        let go = match why_not {
+            Some(why) => go.tooltip(crate::glass_ui::tip(why)),
+            None => go,
+        };
         let buttons = div()
             .flex()
             .items_center()
             .gap(px(8.))
             .children(prepare)
+            .children(choose)
             .child(self.host_button(
                 "host-create-cancel",
-                tr("Cancel"),
-                !creating,
+                if creating { tr("Close") } else { tr("Cancel") },
+                true,
                 cx,
                 |this, _| close_create(this),
             ))
-            .child(
-                self.host_primary("host-create-go", tr("Create"), !creating, cx, |this, _| {
-                    this.create_server()
-                }),
-            );
+            .child(go);
         div().flex().flex_col().gap(px(16.)).children(said).child(
             div()
                 .flex()
@@ -449,9 +501,17 @@ impl Launcher {
             cx,
         );
         let eula_line = create_eula_line(eula, eula_missing, cx);
-        let body = div()
+        // The form scrolls and the buttons stay: in a short window the EULA and Create are
+        // never pushed off the bottom.
+        let form = div()
+            .id("host-create-body")
             .flex()
             .flex_col()
+            .gap(px(16.))
+            .flex_1()
+            .min_h_0()
+            .overflow_y_scroll()
+            .track_scroll(&crate::frame::scrolls("host-create-body"))
             .child(title(tr("Create a server").to_string()))
             .child(hint(tr(
                 "Everything has a default: accept Minecraft's terms and Create makes a friends-only survival world. You can change all of it later.",
@@ -465,7 +525,11 @@ impl Launcher {
             ))
             .children(friends_only.then(|| self.create_friends(friends, cx)))
             .child(eula_line);
-        let body = body.child(self.create_footer(eula_missing, cx));
+        let body = div()
+            .flex()
+            .flex_col()
+            .child(form)
+            .child(self.create_footer(eula, eula_missing, cx));
         Some(modal_frame("host-create", 560., body, cx, close_create))
     }
 }

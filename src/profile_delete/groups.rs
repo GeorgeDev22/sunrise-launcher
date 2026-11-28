@@ -79,7 +79,11 @@ impl Launcher {
                     )
                     .child(
                         primary("group-name-apply", apply)
-                            .when(!ready, |d| d.opacity(0.45).tab_stop(false))
+                            .when(!ready, |d| {
+                                d.opacity(0.45)
+                                    .tab_stop(false)
+                                    .tooltip(crate::glass_ui::tip(tr("Give the group a name")))
+                            })
                             .when(ready, |d| {
                                 d.on_click(cx.listener(|this, _, _, cx| {
                                     this.commit_group_name(cx);
@@ -114,7 +118,7 @@ impl Launcher {
         };
         match result {
             Ok(()) => self.ui.sheets.profile_action = None,
-            Err(error) => crate::toast::say(error),
+            Err(error) => crate::toast::fail(error),
         }
         self.groups_changed();
         cx.notify();
@@ -130,14 +134,14 @@ impl Launcher {
     /// Puts the profile `id` in the group `group`, or (None) takes it out of its group.
     pub(super) fn put_in_group(&mut self, id: &str, group: Option<String>) {
         if let Err(error) = instances::edit(id, |m| m.group = group) {
-            crate::toast::say(error);
+            crate::toast::fail(error);
         }
         self.groups_changed();
     }
 
     pub(super) fn move_group(&mut self, group: &str, up: bool) {
         if let Err(error) = instances::move_group(group, up) {
-            crate::toast::say(error);
+            crate::toast::fail(error);
         }
         self.groups_changed();
     }
@@ -145,7 +149,7 @@ impl Launcher {
     /// Takes every profile out of the group `group`; they stay, with no group.
     pub(super) fn ungroup(&mut self, group: &str) {
         if let Err(error) = instances::ungroup_group(group) {
-            crate::toast::say(error);
+            crate::toast::fail(error);
         }
         self.groups_changed();
     }

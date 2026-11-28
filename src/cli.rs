@@ -202,7 +202,7 @@ enum Cmd {
     /// minecraft-dir PATH, server-dir PATH ("default" resets a folder),
     /// prune-old-versions on|off (delete unused old automatic downloads after an install, keeping
     /// the newest few), keep-versions N (how many of the
-    /// newest to keep; "default" is 2), opening-animation on|off, cat on|off (the corner cat), proxy http://host:port|socks5://host:port
+    /// newest to keep; "default" is 2), cat on|off (the corner cat), proxy http://host:port|socks5://host:port
     /// ("default" removes it), while-playing stay|minimize|hide (what the window does while the game runs), language
     /// system|CODE (the window's language: en, fr, de, ja, pt-br... any language the launcher has;
     /// system follows the computer's; a wrong code lists them all), theme default|ID|local:SLUG

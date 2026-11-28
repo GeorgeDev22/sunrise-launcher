@@ -1,8 +1,8 @@
 //! Settings' two-step data move. Only the separate worker copies data, after this process exits.
 use super::*;
-use crate::settings::{hint, off, row};
+use crate::settings::{hint, off, path_line, row_with};
 use crate::widgets::button::{primary, secondary};
-use crate::widgets::feedback::{banner, Tone};
+use crate::widgets::feedback::{banner, Banner, Tone};
 
 fn env_value(key: &str) -> Option<String> {
     std::env::var_os(key)
@@ -49,6 +49,20 @@ fn environment_blocked() -> bool {
     ["SUNRISE_LAUNCHER_HOME", "SUNRISE_HOME"]
         .iter()
         .any(|key| std::env::var_os(key).is_some_and(|value| !value.is_empty()))
+}
+
+/// Why Move… can't be used now, as a calm notice: it is a state of the machine, not a failure.
+fn blocked_notice(why: String) -> Div {
+    if environment_blocked() {
+        Banner::new(
+            Tone::Warning,
+            tr("Data folders are set from outside the launcher"),
+        )
+        .note(why)
+        .build()
+    } else {
+        banner(Tone::Info, why, None)
+    }
 }
 
 impl Launcher {
@@ -235,9 +249,9 @@ impl Launcher {
                 this.choose_location(cx);
             }))
         };
-        let mut body = div().flex().flex_col().gap(px(10.)).child(row(
+        let mut body = div().flex().flex_col().gap(px(10.)).child(row_with(
             tr("Data folder"),
-            short(&backend::data_dir()),
+            Some(path_line("alt-data-path", &backend::data_dir())),
             div()
                 .child(
                     secondary("alt-open-data", tr("Open folder"))
@@ -245,6 +259,11 @@ impl Launcher {
                 )
                 .child(move_button),
         ));
+        // The same text is also in `location_error` when Move… found it blocked: said once.
+        let error = self
+            .location_error
+            .clone()
+            .filter(|error| blocked.as_ref() != Some(error));
         body = body
             .child(hint(tr(
                 "Moves all launcher, game and build data, including settings, worlds, profiles and installed versions. Choose an empty folder with enough free space.",
@@ -252,9 +271,9 @@ impl Launcher {
             .child(hint(tr(
                 "The launcher closes while your data is copied and verified, then reopens. Old folders are kept and still use disk space until you verify the move and remove them yourself.",
             )))
-            .children(blocked.map(|t| banner(Tone::Danger, t, None)))
+            .children(blocked.map(blocked_notice))
             .children(self.location_note.clone().map(hint))
-            .children(self.location_error.clone().map(|t| banner(Tone::Danger, t, None)));
+            .children(error.map(|t| banner(Tone::Danger, t, None)));
         if sunrise_launcher::data_location::startup_error().is_some() {
             body = body.child(
                 div()

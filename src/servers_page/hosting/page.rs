@@ -20,7 +20,7 @@ impl Launcher {
             self.servers.confirm_delete = false;
             return true;
         }
-        if self.servers.create.is_none() || self.servers.creating {
+        if self.servers.create.is_none() {
             return false;
         }
         // An open dropdown of the Create dialog goes first.
@@ -170,10 +170,15 @@ impl Launcher {
             // Only a server the engine reported stopped: an unknown status (not polled yet, or a
             // failed poll) may be a server started elsewhere, which Start would claim as this
             // launcher's and stop when it quits.
-            let stopped = status.phase == "stopped";
-            self.host_primary("host-start", tr("Start"), idle && stopped, cx, |this, _| {
-                this.start_server()
-            })
+            let why = start_off_reason(&status, idle);
+            let start =
+                self.host_primary("host-start", tr("Start"), why.is_none(), cx, |this, _| {
+                    this.start_server()
+                });
+            match why {
+                Some(why) => start.tooltip(crate::glass_ui::tip(tr(why))),
+                None => start,
+            }
         };
         let restart = self.host_button(
             "host-restart",
@@ -271,13 +276,43 @@ impl Launcher {
                 .as_ref()
                 .map(|c| trf(" Last: {crash}.", &[("crash", c)]))
                 .unwrap_or_default();
-            page = page.child(hint(format!(
+            let said = hint(format!(
                 "{}{last}",
                 trf(
                     "The game crashed {count} times and was restarted by itself.",
                     &[("count", &status.crashes.to_string())],
                 )
-            )));
+            ));
+            // A server that is down after a crash can be started again, and its log says why.
+            page = page.child(if running {
+                said
+            } else {
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(12.))
+                    .child(said)
+                    .child(self.host_button(
+                        "host-crash-log",
+                        tr("Open the logs"),
+                        true,
+                        cx,
+                        |this, cx| this.host_fix(Fix::ShowLog, cx),
+                    ))
+            });
+        }
+        if status.phase == "unknown" {
+            page = page.child(notice(
+                palette().warning,
+                tr("The server's status can't be read right now, so Start stays off in case it is already running."),
+                div().child(self.host_button(
+                    "host-status-retry",
+                    tr("Check again"),
+                    true,
+                    cx,
+                    |this, _| this.refresh_hosted(),
+                )),
+            ));
         }
         if let Some(doing) = &self.servers.busy {
             let last = self.servers.job_log.back().cloned().unwrap_or_default();
@@ -371,8 +406,8 @@ impl Launcher {
                 if on {
                     format!(
                         "{} / {}",
-                        status.players.len(),
-                        status.max_players.unwrap_or(0)
+                        crate::join::group_digits(status.players.len() as u64),
+                        crate::join::group_digits(status.max_players.unwrap_or(0))
                     )
                 } else {
                     dash()

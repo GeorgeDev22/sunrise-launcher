@@ -27,7 +27,7 @@ use sunrise_launcher::packs::Kind as PackKind;
 mod listing;
 use listing::{destinations, keys, results, shortcuts, Art, Entry, Group, Target};
 #[cfg(test)]
-use listing::{rank, PER_GROUP, SETTINGS_ROWS, SHOWN};
+use listing::{rank, COMMON_SETTINGS, PER_GROUP, SETTINGS_ROWS, SHOWN};
 
 /// The side of a row's picture.
 const ART: f32 = 28.;
@@ -126,6 +126,7 @@ impl Launcher {
             target: Target::Profile(profile.id.clone()),
             art: Art::Profile(profile.id.clone()),
             quiet: false,
+            keywords: &[],
         }));
         all.extend(self.worlds.list.iter().map(|world| {
             Entry {
@@ -141,6 +142,7 @@ impl Launcher {
                         .map_or(0, |d| d.as_secs()),
                 ),
                 quiet: false,
+                keywords: &[],
             }
         }));
         all.extend(
@@ -153,6 +155,7 @@ impl Launcher {
                     target: Target::Mod(title),
                     art: Art::Mod(id, icon),
                     quiet: false,
+                    keywords: &[],
                 }),
         );
         all.extend(
@@ -169,6 +172,7 @@ impl Launcher {
                     target: Target::Pack(kind, title),
                     art: Art::Pack(file, icon),
                     quiet: false,
+                    keywords: &[],
                 }),
         );
         all
@@ -220,7 +224,18 @@ impl Launcher {
                 self.show_saved_servers();
                 self.open_host_create(cx);
             }
-            Target::World => self.navigate(Page::Home),
+            Target::SettingsRow(section, row) => {
+                self.settings_open(section);
+                self.ui.settings_target = Some(row);
+                self.navigate(Page::Settings);
+            }
+            Target::CheckForUpdates => {
+                self.settings_open(Section::Launcher);
+                self.navigate(Page::Settings);
+                self.check_updates(UpdateCheck::ManualLauncher);
+            }
+            Target::SignIn => self.start_sign_in(),
+            Target::World => self.show_worlds_tab(),
             Target::Mod(title) => {
                 if !self.open_mod_named(&title) {
                     self.show_home_tab(crate::home::tabs::Collection::Mods);
@@ -527,6 +542,7 @@ mod tests {
             target: Target::World,
             art: Art::Glyph("box"),
             quiet: false,
+            keywords: &[],
         }
     }
 
@@ -577,8 +593,7 @@ mod tests {
             labels(&entries, "  "),
             [
                 "Home",
-                "Mods",
-                "Packs",
+                "Discover",
                 "Servers",
                 "Servers › Host a server",
                 "Skins",
@@ -592,18 +607,39 @@ mod tests {
     }
 
     #[test]
-    fn packs_search_opens_the_packs_destination() {
-        let mut search = Search::new(sample(), (None, 0));
-        search.query.set("Packs".to_string());
-        search.list();
+    fn mods_and_packs_search_find_discover_by_keyword() {
+        for word in ["mods", "packs"] {
+            let mut search = Search::new(sample(), (None, 0));
+            search.query.set(word.to_string());
+            search.list();
 
-        let first = search.rows().next().unwrap();
-        assert_eq!(first.group, Group::Navigate);
-        assert_eq!(first.label, "Packs");
-        assert!(matches!(
-            search.press("enter", |_| Key::Enter),
-            Press::Open(Target::Page(Page::Packs))
-        ));
+            let first = search.rows().next().expect("a row");
+            assert_eq!(first.group, Group::Navigate);
+            assert_eq!(first.label, "Discover");
+            assert!(matches!(
+                search.press("enter", |_| Key::Enter),
+                Press::Open(Target::Page(Page::Discover))
+            ));
+        }
+    }
+
+    #[test]
+    fn common_settings_are_found_by_their_words() {
+        let entries = sample();
+        for (query, label) in [
+            ("proxy", "Proxy"),
+            ("colour", "Accent"),
+            ("corners", "Corner rounding"),
+            ("performance", "Reduced graphics"),
+            ("update", "Check for updates"),
+            ("login", "Sign in"),
+        ] {
+            let found = listed(&entries, query);
+            assert!(
+                found.contains(&(Group::Settings, label.to_string())),
+                "{query}: {found:?}"
+            );
+        }
     }
 
     #[test]
@@ -636,9 +672,9 @@ mod tests {
         // The mod called exactly that leads, ahead of the pages that start with the word.
         let found = listed(&entries, "mod menu");
         assert_eq!(found[0], (Group::Mods, "Mod Menu".to_string()));
-        // "Mods" is a whole label: its group leads.
+        // "mods" is a keyword of Discover, which leads: nothing else is called that.
         let found = listed(&entries, "mods");
-        assert_eq!(found[0], (Group::Navigate, "Mods".to_string()));
+        assert_eq!(found[0], (Group::Navigate, "Discover".to_string()));
         let groups: Vec<Group> = found.iter().map(|(g, _)| *g).collect();
         let mut seen = groups.clone();
         seen.dedup();
@@ -663,7 +699,7 @@ mod tests {
         let found = listed(&entries, "language");
         assert_eq!(found, [(Group::Settings, "Language".to_string())]);
         let i = results(&entries, "language")[0];
-        assert!(entries[i].target == Target::Section(Section::Launcher));
+        assert!(entries[i].target == Target::SettingsRow(Section::Launcher, "Language"));
         assert_eq!(entries[i].hint, "Settings › Launcher");
     }
 
@@ -678,7 +714,10 @@ mod tests {
             let entry = &entries[results(&entries, query)[0]];
             assert_eq!(entry.group, Group::Settings);
             assert_eq!(entry.hint, "Settings › Storage");
-            assert!(entry.target == Target::Section(Section::Storage));
+            assert!(matches!(
+                entry.target,
+                Target::SettingsRow(Section::Storage, _)
+            ));
         }
     }
 
@@ -723,18 +762,20 @@ mod tests {
     fn nothing_retired_is_listed() {
         let places: Vec<String> = destinations().into_iter().map(|e| e.label).collect();
         assert_eq!(
-            places[..7],
+            places[..6],
             [
                 "Home",
-                "Mods",
-                "Packs",
+                "Discover",
                 "Servers",
                 "Servers › Host a server",
                 "Skins",
                 "Settings"
             ]
         );
-        assert_eq!(places.len(), 7 + Section::ALL.len() + SETTINGS_ROWS.len());
+        assert_eq!(
+            places.len(),
+            6 + Section::ALL.len() + SETTINGS_ROWS.len() + COMMON_SETTINGS
+        );
         let entries = sample();
         for gone in [
             "java",
@@ -780,7 +821,12 @@ mod tests {
         );
         assert!(press(&mut search, "down") == Press::Stay);
         assert_eq!(on(&search), "Home");
-        for _ in 0..7 {
+        // As many presses as there are rows before the profiles: the pages and the settings.
+        let to_profiles = search
+            .rows()
+            .position(|row| row.label == "Sunrise")
+            .expect("the sample has the profile");
+        for _ in 0..to_profiles {
             press(&mut search, "down");
         }
         assert_eq!(on(&search), "Sunrise", "from the pages into the profiles");

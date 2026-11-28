@@ -738,7 +738,7 @@ impl Launcher {
     pub(crate) fn toggle_group(&mut self, group: &str, cx: &mut Context<Self>) {
         let fold = !group_collapsed(group);
         if let Err(error) = instances::collapse_group(group, fold) {
-            crate::toast::say(error);
+            crate::toast::fail(error);
             return;
         }
         FOLDS.with_borrow_mut(|folds| {
@@ -756,7 +756,7 @@ impl Launcher {
     pub(crate) fn toggle_profiles(&mut self, cx: &mut Context<Self>) {
         let fold = !profiles_folded();
         if let Err(error) = instances::fold_profiles(fold) {
-            crate::toast::say(error);
+            crate::toast::fail(error);
             return;
         }
         LIST_FOLD.with_borrow_mut(|list| list.folded = Some(fold));

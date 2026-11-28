@@ -41,6 +41,23 @@ pub(super) fn dot(color: u32) -> Div {
         .bg(rgb(color))
 }
 
+/// Why Start is off for a server that isn't running, or None when it can start. Only a server
+/// the engine reported stopped may start: an unknown status (not polled yet, or a failed poll)
+/// may be a server started elsewhere, which Start would claim as this launcher's.
+pub(super) fn start_off_reason(status: &Status, idle: bool) -> Option<&'static str> {
+    if !idle {
+        Some(crate::i18n::tr_key(
+            "Wait for the current operation to finish.",
+        ))
+    } else if status.phase == "stopped" {
+        None
+    } else {
+        Some(crate::i18n::tr_key(
+            "Start is off until the server's status can be read.",
+        ))
+    }
+}
+
 /// A line that says something happened, with what can be done about it.
 pub(super) fn notice(color: u32, text: impl Into<SharedString>, actions: Div) -> Div {
     card()

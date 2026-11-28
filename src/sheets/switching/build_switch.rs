@@ -414,7 +414,7 @@ impl Launcher {
             Err(error) if visible || self.ui.sheet.is_none() => {
                 self.open_notice(error, Some(WayOut::ProfileFolder(home.into())))
             }
-            Err(error) => toast::say(error),
+            Err(error) => toast::fail(error),
         }
     }
 

@@ -70,6 +70,8 @@ pub(crate) struct State {
     pub(super) dialog_focus: bool,
     /// The library's themes ticked for export, by folder.
     pub(super) ticked: BTreeSet<String>,
+    /// Delete was pressed for the ticked themes and waits for its one confirmation.
+    pub(super) confirm_delete: bool,
     /// The theme the Edit dialog is open on.
     pub(super) edit: Option<Edit>,
     /// A dialog closed without Done (Escape, a press outside) and what it was editing, put
@@ -125,6 +127,7 @@ impl Default for State {
             dialog_error: None,
             dialog_focus: false,
             ticked: BTreeSet::new(),
+            confirm_delete: false,
             edit: None,
             reverting: None,
             more: None,

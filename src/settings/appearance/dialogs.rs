@@ -97,7 +97,18 @@ impl Launcher {
     fn import_dialog(&mut self, window: &Window, cx: &mut Context<Self>) -> Div {
         let field = self
             .text_input(CODE, Self::dialog_confirm, window, cx)
-            .w_full();
+            .flex_1()
+            .min_w_0();
+        let paste = secondary("alt-import-paste", tr("Paste")).on_click(cx.listener(
+            |this, _: &ClickEvent, _, cx| {
+                if let Some(text) = cx.read_from_clipboard().and_then(|item| item.text()) {
+                    let state = &mut this.ui.settings.appearance;
+                    state.code.set(text);
+                    state.dialog_error = None;
+                }
+                cx.notify();
+            },
+        ));
         let state = &self.ui.settings.appearance;
         let typed = state.code.text().to_string();
         let decoded = (!typed.trim().is_empty()).then(|| share::decode(&typed));
@@ -121,7 +132,14 @@ impl Launcher {
             .flex_col()
             .gap(px(12.))
             .child(title(tr("Import themes").into()))
-            .child(field)
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(8.))
+                    .child(field)
+                    .child(paste),
+            )
             .children(found)
             .children(problem.map(|why| self.dialog_problem(why)))
             .child(

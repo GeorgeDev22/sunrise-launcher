@@ -7,7 +7,6 @@ use super::*;
 use crate::frame::Page;
 use crate::home::tabs::{self, Collection, Content};
 use crate::mod_icons::tile;
-use crate::widgets::button::secondary;
 use gpui::RenderImage;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -395,6 +394,8 @@ pub(crate) struct Inventory {
     /// A pack was switched on Home: the next published list keeps the packs' places, so the
     /// card flipped doesn't move to another row.
     keep_order: bool,
+    /// The pack Remove… asked about, while its question is up (`details::pack_remove_sheet`).
+    remove_pack: Option<(Collection, Item)>,
 }
 
 /// Home drawn again after this long checks the files once more: the player was elsewhere.
