@@ -224,7 +224,7 @@
   "Offline": "آفلاین",
   "Old": "قدیمی",
   "Older versions kept": "نسخه های قدیمی تر نگهداری می شوند",
-  "On Linux, run `{cmd}` in a terminal and open the link it prints.": "در لینوکس، «{cmd}» را در ترمینال اجرا کنید و پیوندی را که چاپ می‌کند باز کنید.",
+  "On Linux, run `{cmd}` in a terminal and open the link it prints.": "در لینوکس، دستور `{cmd}` را در ترمینال اجرا کنید و پیوندی را که چاپ می‌کند باز کنید.",
   "On: every {every} while the server runs, keeping the last {keep}. Backups you make yourself are never deleted.": "روشن: هر {every} زمانی که سرور اجرا می شود، آخرین {keep} را حفظ می کند. بک آپ هایی که خودتان درست می کنید هرگز پاک نمی شوند.",
   "On: only the players below can join.": "روشن: فقط بازیکنان زیر می توانند بپیوندند.",
   "On: players must own Minecraft and sign in with Microsoft.": "روشن: بازیکنان باید Minecraft داشته باشند و با مایکروسافت وارد شوند.",

@@ -2406,7 +2406,7 @@
   "{id}: could not resolve [native] mixins: {error}": "{id}: não foi possível resolver mixins [nativos]: {error}",
   "Can't tell which of the mods' horizon-mixins revisions is newest: {error}": "Não consigo dizer qual das revisões de mixins de horizonte dos mods é a mais nova: {error}",
   "Sunrise shader pack": "Sunrise shader package",
-  "{error}. Write it as http://host:port or socks5://host:port.": "{error}. Escreva como http://host:port ou meias5://host:port.",
+  "{error}. Write it as http://host:port or socks5://host:port.": "{error}. Escreva no formato http://host:port ou socks5://host:port.",
   "Could not check running games and builds: {error}": "Não foi possível verificar os jogos e as compilações em execução: {error}",
   "Could not check running games and builds; no files were moved.": "Não foi possível verificar os jogos e as compilações em execução; nenhum ficheiro foi movido.",
   "Could not read running processes: {error}": "Não foi possível ler os processos em execução: {error}",

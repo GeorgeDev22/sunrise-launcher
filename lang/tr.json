@@ -2406,7 +2406,7 @@
   "{id}: could not resolve [native] mixins: {error}": "{id}: [yerel] karışımlar çözülemedi: {error}",
   "Can't tell which of the mods' horizon-mixins revisions is newest: {error}": "Modların ufuk karışım revizyonlarından hangisinin en yeni olduğunu söyleyemem: {error}",
   "Sunrise shader pack": "Sunrise gölgelendirici paketi",
-  "{error}. Write it as http://host:port or socks5://host:port.": "{error}. Bunu http://host:port veya çorap5://host:port olarak yazın.",
+  "{error}. Write it as http://host:port or socks5://host:port.": "{error}. http://host:port veya socks5://host:port biçiminde yazın.",
   "Could not check running games and builds: {error}": "Çalışan oyunlar ve yapılar kontrol edilemedi: {error}",
   "Could not check running games and builds; no files were moved.": "Çalışan oyunlar ve yapılar kontrol edilemedi; hiçbir dosya taşınmadı.",
   "Could not read running processes: {error}": "Çalışan işlemler okunamadı: {error}",

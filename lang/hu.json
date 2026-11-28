@@ -2406,7 +2406,7 @@
   "{id}: could not resolve [native] mixins: {error}": "{id}: nem tudta feloldani a [natív] mixineket: {error}",
   "Can't tell which of the mods' horizon-mixins revisions is newest: {error}": "Nem tudom megmondani, hogy a modok horizon-mixinjei közül melyik a legújabb verzió: {error}",
   "Sunrise shader pack": "Sunrise shader csomag",
-  "{error}. Write it as http://host:port or socks5://host:port.": "{error}. Írd http://host:port vagy socks5://host:port néven.",
+  "{error}. Write it as http://host:port or socks5://host:port.": "{error}. A formátum legyen http://host:port vagy socks5://host:port.",
   "Could not check running games and builds: {error}": "Nem sikerült ellenőrizni a futó játékokat és buildeket: {error}",
   "Could not check running games and builds; no files were moved.": "Nem sikerült ellenőrizni a futó játékokat és buildeket; egyetlen fájl sem került áthelyezésre.",
   "Could not read running processes: {error}": "A futó folyamatokat nem sikerült beolvasni: {error}",
