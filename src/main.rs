@@ -302,6 +302,8 @@ struct Launcher {
     /// The window's own focus, so Tab reaches the controls when nothing else has the keyboard.
     /// The toasts last drawn, by number and whether each is sliding out, newest first.
     toast_seen: Vec<(u64, bool)>,
+    /// The toasts' own view over this one (`toast::Layer`), drawn again when the stack changes.
+    toast_layer: Option<gpui::WeakEntity<toast::Layer>>,
     root_focus: FocusHandle,
     /// Microsoft accounts (accounts.json), the sign-in under way and what it last showed.
     accounts: Accounts,

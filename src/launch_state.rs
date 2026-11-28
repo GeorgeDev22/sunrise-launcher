@@ -578,7 +578,7 @@ impl Launcher {
             step: self.play_step,
             // A switch flipped on a Home card takes a moment and shows itself on its card: Play
             // and the profile list don't turn to "Changing mods…" and back for it (the flash a
-            // flip used to make). Play still waits for it (`launch_busy`).
+            // flip used to make). Play still waits for it (`play_game`).
             mutating: (self.mutating() && !self.ui.home.tabs.quiet) || self.switch_busy(),
             registry: self.registry_stage(),
             registry_accepts_play: self.registry_accepts_play(),

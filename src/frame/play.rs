@@ -9,6 +9,11 @@ impl Launcher {
         if self.client.is_some() || (self.launch_busy() && !self.registry_accepts_play()) {
             return;
         }
+        // A switch flipped on a Home card is still writing (a moment): the game must not start
+        // on half a change. The press is let go, as a press during the debounce is.
+        if self.mutating() {
+            return;
+        }
         self.prepare_error = None;
         self.client_error = None;
         self.play_registry_notices.clear();
@@ -134,7 +139,8 @@ impl Launcher {
     }
 
     pub(crate) fn launch_busy(&self) -> bool {
-        // `launch_activity` leaves out a card's quick switch; Play still waits for it.
-        self.launch_activity().busy() || self.mutating()
+        // A card's quick switch is left out (`launch_activity`): nothing dims for it. Play itself
+        // still waits for it, in `play_game`.
+        self.launch_activity().busy()
     }
 }

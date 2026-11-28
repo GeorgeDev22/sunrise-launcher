@@ -16,6 +16,9 @@ use std::path::Path;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex, MutexGuard};
 
+mod layer;
+pub(crate) use layer::{redraw, Layer};
+
 /// How long a line stays (`setTimeout(…, 4200)`).
 const SHOWN: Duration = Duration::from_millis(4200);
 
@@ -282,20 +285,14 @@ pub(super) fn open(cx: &mut App, path: &Path) {
 }
 
 impl Launcher {
-    /// From the drain: whether the stack changed (a new line, one sliding out, one gone, or
-    /// the order).
-    pub(super) fn toast_tick(&mut self) -> bool {
+    /// From the drain: when the stack changed (a new line, one sliding out, one gone, or the
+    /// order), the toasts' own view (`Layer`) draws it again; the launcher under it doesn't.
+    pub(super) fn toast_tick(&mut self, cx: &mut gpui::App) {
         let now: Vec<(u64, bool)> = cards().iter().map(|c| (c.n, c.leaving)).collect();
-        let changed = now != self.toast_seen;
-        self.toast_seen = now;
-        changed
-    }
-
-    /// The column of lines in the window's top-right corner while they are said, over every
-    /// page and dialog: under the title bar (`titlebar_h`, none when the system draws it) and
-    /// the header, so it never covers the window's buttons, search or the account.
-    pub(super) fn toast_float(&self, titlebar_h: f32) -> Option<Div> {
-        toast_stack(titlebar_h + crate::tokens::FRAME_INSET + 8.)
+        if now != self.toast_seen {
+            self.toast_seen = now;
+            redraw(self.toast_layer.as_ref(), cx);
+        }
     }
 }
 
@@ -306,7 +303,7 @@ fn slot_top(slot: f32) -> f32 {
 
 /// The column of cards, newest on top, none once they are all gone. Each card sits at its
 /// slot's place; when its slot changed it slides there from the old one.
-fn toast_stack(top: f32) -> Option<Div> {
+fn toast_stack(top: f32, layer: Option<gpui::WeakEntity<Layer>>) -> Option<Div> {
     let cards = cards();
     if cards.is_empty() {
         return None;
@@ -324,7 +321,7 @@ fn toast_stack(top: f32) -> Option<Div> {
             .absolute()
             .right(px(0.))
             .top(px(slot_top(slot as f32)))
-            .child(toast_card(card));
+            .child(toast_card(card, layer.clone()));
         column = column.child(if from != slot && crate::motion::arrivals() {
             place
                 .with_animation(
@@ -345,7 +342,7 @@ fn toast_stack(top: f32) -> Option<Div> {
 
 /// The card for one line: the shared toast card, with the line's pieces inside it, sliding in
 /// and out and taking the pointer's click and hold.
-fn toast_card(card: Card) -> impl IntoElement {
+fn toast_card(card: Card, layer: Option<gpui::WeakEntity<Layer>>) -> impl IntoElement {
     let Card {
         parts,
         copy,
@@ -413,12 +410,17 @@ fn toast_card(card: Card) -> impl IntoElement {
         .relative()
         .occlude()
         .cursor_pointer()
-        .on_hover(move |on, window, _| {
-            hold(n, *on);
-            window.refresh();
+        .on_hover({
+            let layer = layer.clone();
+            move |on, window, cx| {
+                hold(n, *on);
+                redraw(layer.as_ref(), cx);
+                window.refresh();
+            }
         })
-        .on_click(move |_, window, _| {
+        .on_click(move |_, window, cx| {
             dismiss(n);
+            redraw(layer.as_ref(), cx);
             window.refresh();
         })
         .hover(move |s| s.bg(gpui::rgb(p.hover)));
@@ -494,11 +496,11 @@ mod tests {
         let _one = fresh();
         say("Copied it");
         let n = n_of("Copied it");
-        assert!(toast_stack(0.).is_some());
+        assert!(toast_stack(0., None).is_some());
         // Held under the pointer, its time does not run out.
         hold(n, true);
         age(n, SHOWN * 2);
-        assert!(toast_stack(0.).is_some());
+        assert!(toast_stack(0., None).is_some());
         assert!(cards().iter().all(|c| !c.leaving));
         hold(n, false);
         // Released, the 4.2 s are long past: it slides out, then it's gone.
@@ -507,14 +509,14 @@ mod tests {
         // The pointer can't catch it on the way out.
         hold(n, true);
         slid_out(n);
-        assert!(toast_stack(0.).is_none());
+        assert!(toast_stack(0., None).is_none());
         say("Copied again");
-        assert!(toast_stack(0.).is_some());
+        assert!(toast_stack(0., None).is_some());
         let again = n_of("Copied again");
         dismiss(again);
         assert!(cards().iter().all(|c| c.leaving));
         slid_out(again);
-        assert!(toast_stack(0.).is_none());
+        assert!(toast_stack(0., None).is_none());
     }
 
     #[test]
