@@ -1,7 +1,7 @@
 //! Drawing the page: the title and the preview on the left, with the player model and Save under
 //! it; the account's skins and capes on the right, as tiles. The preview turns by dragging.
 use super::*;
-use crate::widgets::button::{button, primary, secondary, Look, Size, Style};
+use crate::widgets::button::{button, danger, primary, secondary, Look, Size, Style};
 use crate::widgets::choice::compact_choices;
 use crate::widgets::feedback::{banner, empty_state_icon, progress, Tone};
 use crate::widgets::focus::c;
@@ -346,7 +346,6 @@ impl Launcher {
                 )
             })
             .child(save);
-        let saving_line = saving.then(|| progress(tr("Saving to your account…"), None, None));
         let writing_line = (self.skins.disk_writes > 0)
             .then(|| progress(tr("Updating your saved skins…"), None, None));
         div()
@@ -354,13 +353,59 @@ impl Launcher {
             .flex_col()
             .gap(px(12.))
             .child(model)
-            .children(saving_line)
             .children(writing_line)
             .child(actions)
             .children(self.skins.said.iter().map(|line| match line.clone() {
                 Ok(done) => crate::settings::hint(done),
                 Err(why) => banner(Tone::Danger, why, None),
             }))
+            .children(self.delete_ask(cx))
+    }
+
+    /// The question after the Trash refused a saved skin: delete it for good, or keep it.
+    fn delete_ask(&self, cx: &mut Context<Self>) -> Option<Div> {
+        let id = self.skins.ask_delete.clone()?;
+        let saved = self.skins.saved.iter().find(|s| s.id == id)?;
+        let name = match saved.name.is_empty() {
+            true => tr("Skin").to_string(),
+            false => saved.name.clone(),
+        };
+        let keep = id.clone();
+        Some(
+            div()
+                .flex()
+                .flex_col()
+                .gap(px(8.))
+                .child(banner(
+                    Tone::Warning,
+                    trf(
+                        "{name} can't go to the Trash. Delete it for good?",
+                        &[("name", &name)],
+                    ),
+                    None,
+                ))
+                .child(
+                    div()
+                        .flex()
+                        .gap(px(8.))
+                        .child(
+                            secondary("skins-delete-keep", tr("Keep it")).on_click(cx.listener(
+                                move |this, _: &ClickEvent, _, cx| {
+                                    if this.skins.ask_delete.as_deref() == Some(keep.as_str()) {
+                                        this.skins.ask_delete = None;
+                                    }
+                                    cx.notify();
+                                },
+                            )),
+                        )
+                        .child(danger("skins-delete-now", tr("Delete for good")).on_click(
+                            cx.listener(move |this, _: &ClickEvent, _, cx| {
+                                this.skin_forget(&id, true);
+                                cx.notify();
+                            }),
+                        )),
+                ),
+        )
     }
 
     pub(super) fn section(title: &str, about: &str) -> Div {
@@ -389,7 +434,7 @@ impl Launcher {
                 ),
             ))
             .child(
-                primary("skin-add", tr("Upload skin")).on_click(cx.listener(
+                primary("skin-add", tr("Add skin")).on_click(cx.listener(
                     |this, _: &ClickEvent, _, cx| {
                         this.skins_pick_file(cx);
                     },
@@ -632,11 +677,11 @@ impl Launcher {
             .shadow_sm()
             .cursor_pointer()
             .hover(|s| s.bg(c(p.danger).opacity(0.18)).border_color(c(p.danger)))
-            .tooltip(crate::glass_ui::tip(tr("Remove")))
+            .tooltip(crate::glass_ui::tip(tr("Move to the Trash")))
             .child(crate::glass_ui::icon("delete-02", 14., c(p.text)))
             .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
                 cx.stop_propagation();
-                this.skin_forget(&target);
+                this.skin_forget(&target, false);
                 cx.notify();
             }))
     }

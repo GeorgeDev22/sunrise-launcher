@@ -378,7 +378,7 @@ impl Launcher {
                 stop
             } else {
                 stop.on_click(cx.listener(move |this, _, _, cx| {
-                    this.halt(halt);
+                    this.halt_pressed(halt);
                     cx.notify();
                 }))
             };
@@ -415,8 +415,8 @@ impl Launcher {
         if view.enabled {
             play.on_click(cx.listener(move |this, _, _, cx| {
                 this.cat_off_play();
-                // Signed out, Play signs in first and then plays (`play_game`): the sign-in
-                // stands alone, and closing it leaves the page as it was.
+                // Signed out, Play opens the sign-in and nothing more: the sign-in stands alone,
+                // and the game waits for the next press.
                 this.press_play();
                 cx.notify();
             }))

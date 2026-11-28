@@ -329,7 +329,66 @@ pub fn make_copy(root: &Path, source: &str, roles: &Roles) -> Result<(String, St
     let name = copy_name(&names, source);
     let slug = slug_for(root, &name);
     write(root, &slug, &name, roles, None)?;
+    let marker = root.join(&slug).join(UNSAVED);
+    std::fs::write(&marker, b"").map_err(|e| said(&marker, e))?;
     Ok((slug, name))
+}
+
+/// The file in a theme's folder while the theme only exists for an open Edit dialog. A crash
+/// or a kill leaves it behind, and the next start deletes the theme ([`drop_unsaved`]). The
+/// theme reader looks at `theme.toml` and the picture only, so it never sees this.
+const UNSAVED: &str = ".unsaved";
+
+/// The theme `slug` is kept: Done was pressed, so it is no longer provisional.
+pub fn confirm(root: &Path, slug: &str) -> Result<(), String> {
+    let marker = root.join(slug).join(UNSAVED);
+    match std::fs::remove_file(&marker) {
+        Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(said(&marker, e)),
+        _ => Ok(()),
+    }
+}
+
+/// Deletes every theme folder under `root` still holding the provisional marker, and points
+/// the chosen theme back at the default when it was one of them (`save` writes the settings).
+/// Returns how many were deleted.
+pub fn drop_unsaved(
+    root: &Path,
+    settings: &mut Settings,
+    save: impl FnOnce(&Settings) -> Result<(), String>,
+) -> Result<usize, String> {
+    if theme_files::root_linked(root) {
+        return Ok(0);
+    }
+    let folders = std::fs::read_dir(root).into_iter().flatten().flatten();
+    let provisional: Vec<(String, std::path::PathBuf)> = folders
+        .map(|e| (e.file_name().to_string_lossy().into_owned(), e.path()))
+        .filter(|(_, path)| {
+            let real = std::fs::symlink_metadata(path).is_ok_and(|m| m.is_dir());
+            real && std::fs::symlink_metadata(path.join(UNSAVED)).is_ok()
+        })
+        .collect();
+    let mut dropped = 0;
+    let mut chosen_gone = false;
+    for (slug, path) in provisional {
+        std::fs::remove_dir_all(&path).map_err(|e| said(&path, e))?;
+        dropped += 1;
+        let id = format!("{}{slug}", theme_files::PREFIX);
+        settings.theme_accents.remove(&id);
+        chosen_gone |= settings.theme.as_deref() == Some(id.as_str());
+    }
+    if chosen_gone {
+        crate::appearance::select_theme(settings, "default")?;
+        save(settings)?;
+    }
+    Ok(dropped)
+}
+
+/// [`drop_unsaved`] on the player's own themes folder and settings, at startup.
+pub fn drop_unsaved_at_start() {
+    let mut settings = Settings::load();
+    if let Err(why) = drop_unsaved(&theme_files::dir(), &mut settings, Settings::save) {
+        eprintln!("{why}");
+    }
 }
 
 /// Puts the theme `slug` back as `theme` (its name and colours), keeping its picture: what
@@ -428,6 +487,7 @@ pub fn remove(root: &Path, slug: &str) -> Result<(), String> {
         _ => Ok(()),
     };
     gone(&folder.join(theme_files::FILE))?;
+    gone(&folder.join(UNSAVED))?;
     if let Some(picture) = &local.picture {
         gone(picture)?;
     }

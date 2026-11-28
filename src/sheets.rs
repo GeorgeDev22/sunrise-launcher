@@ -70,6 +70,31 @@ pub(crate) enum Sheet {
     /// The theme library's dialog: edit a theme, import or export themes
     /// (`settings::appearance`).
     ThemeDialog,
+    /// A profile's launch options (`launch_page`), opened from the profile menu.
+    LaunchOptions,
+    /// "Stop the game?", asked before a running game is killed (`launch_state::stop_game`).
+    StopGame,
+    /// "Sign out {name}?" (`account_chip::sign_out`).
+    SignOut,
+}
+
+/// Whether a press on the scrim around the dialog `id` closes it. A dialog that holds what the
+/// player typed or changed (a form, a name box, the theme editor) only closes through Cancel,
+/// its close button or Escape, so a stray click beside it never throws their input away. Menus
+/// and read-only sheets still close on an outside press.
+pub(crate) fn closes_on_outside_press(id: &str) -> bool {
+    !matches!(
+        id,
+        "alt-theme-dialog"
+            | "host-create"
+            | "host-rename-sheet"
+            | "server-form"
+            | "new-profile"
+            | "group-name-sheet"
+            | "world-rename-sheet"
+            | "github-add-sheet"
+            | "launch-options"
+    )
 }
 
 /// The way out of a problem the play bar raised, as the Notice sheet's one action.
@@ -493,6 +518,7 @@ impl Launcher {
             Some(Sheet::AccountMenu) => self.account_menu(cx),
             Some(Sheet::LauncherUpdate) => self.launcher_update_sheet(cx),
             Some(Sheet::ProfileMenu) => Some(self.profile_menu(cx)),
+            Some(Sheet::LaunchOptions) => self.launch_sheet(cx),
             Some(Sheet::Search) => Some(self.command_search(cx)),
             Some(Sheet::RegistryPlay) => match self.registry_stage() {
                 Some(stage) => {
@@ -540,6 +566,20 @@ impl Launcher {
             }
             Some(Sheet::ThemeDialog) => {
                 let sheet = self.theme_dialog(window, cx);
+                if sheet.is_none() {
+                    self.ui.sheet = None;
+                }
+                sheet
+            }
+            Some(Sheet::StopGame) => {
+                let sheet = self.stop_game_sheet(cx);
+                if sheet.is_none() {
+                    self.ui.sheet = None;
+                }
+                sheet
+            }
+            Some(Sheet::SignOut) => {
+                let sheet = self.sign_out_sheet(cx);
                 if sheet.is_none() {
                     self.ui.sheet = None;
                 }

@@ -220,8 +220,9 @@ impl Launcher {
             .child(content)
     }
 
-    /// The ninth swatch: a rainbow that opens the colour picker, or, while the profile's colour
-    /// is none of the presets, that colour (selected). The popover hangs under it.
+    /// The ninth swatch: a dashed tile with a plus that opens the colour picker (as + New theme
+    /// adds a theme), or, while the profile's colour is none of the presets, that colour
+    /// (selected). The popover hangs under it.
     fn custom_swatch(&mut self, icon: Option<&Icon>, cx: &mut Context<Self>) -> Div {
         let p = palette();
         let preset = |c: &str| {
@@ -248,6 +249,7 @@ impl Launcher {
             .cursor_pointer()
             .border_1()
             .border_color(p.input_edge())
+            .when(own.is_none(), |d| d.border_dashed())
             .hover(|s| s.border_color(rgb(p.text)))
             .when(own.is_some() || open, |d| {
                 d.border_2().border_color(rgb(p.text))
@@ -255,7 +257,12 @@ impl Launcher {
             .tooltip(crate::glass_ui::tip(tr("Custom colour")))
             .child(match own {
                 Some(colour) => div().size_full().bg(rgb(colour)),
-                None => rainbow(),
+                None => div()
+                    .size_full()
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .child(crate::glass_ui::icon("plus-sign", 20., rgb(p.muted).into())),
             })
             .on_click(cx.listener(|this, _, window, cx| {
                 let start = match this.instances.dialog.as_ref().map(|d| &d.icon) {
@@ -316,17 +323,4 @@ impl Launcher {
 /// `#rrggbb` as `0xRRGGBB`.
 fn parse_colour(text: &str) -> Option<u32> {
     u32::from_str_radix(text.trim_start_matches('#'), 16).ok()
-}
-
-/// The hue bar's rainbow, filling its parent: six gradients side by side.
-fn rainbow() -> Div {
-    let segment = |k: u32| {
-        let (from, to) = (k as f32 * 60., (k + 1) as f32 * 60.);
-        div().flex_1().h_full().bg(gpui::linear_gradient(
-            90.,
-            gpui::linear_color_stop(rgb(sunrise_launcher::themes::hsv::Hsv::pure(from)), 0.),
-            gpui::linear_color_stop(rgb(sunrise_launcher::themes::hsv::Hsv::pure(to)), 1.),
-        ))
-    };
-    div().size_full().flex().children((0..6).map(segment))
 }

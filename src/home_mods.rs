@@ -390,6 +390,13 @@ const AWAY: Duration = Duration::from_secs(1);
 const WATCH: Duration = Duration::from_secs(2);
 
 impl Inventory {
+    /// How many items the Home tab `collection` lists, once the files were read.
+    pub(crate) fn count(&self, collection: crate::home::tabs::Collection) -> usize {
+        self.snapshot
+            .as_deref()
+            .map_or(0, |snapshot| snapshot.tabs.items(collection).len())
+    }
+
     pub(crate) fn launch(&self) -> Option<&LaunchSummary> {
         self.snapshot.as_deref().map(|snapshot| &snapshot.launch)
     }

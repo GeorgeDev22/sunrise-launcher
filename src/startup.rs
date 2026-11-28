@@ -82,6 +82,8 @@ fn run_launcher() {
     // The colour editor used to paint a hidden "my-colours" theme; it is a theme of the library
     // now, called Custom.
     sunrise_launcher::themes::library::migrate_working_copy_at_start();
+    // A theme made for the Edit dialog that a crash or a kill left unconfirmed is dropped.
+    sunrise_launcher::themes::library::drop_unsaved_at_start();
     // What the launcher downloads goes through the player's proxy, if they set one: the parts
     // that build their own agents (`sunrise-port-pack`) are told before anything starts.
     sunrise_launcher::proxy::announce(sunrise_launcher::backend::Settings::load().proxy);
@@ -192,8 +194,17 @@ fn run_launcher() {
                     ..Default::default()
                 },
                 |window, cx| {
-                    window.on_window_should_close(cx, |_, cx| !profile_delete::defer_shutdown(cx));
-                    cx.new(|cx| crate::window_root::Shell::new(window, cx))
+                    let shell = cx.new(|cx| crate::window_root::Shell::new(window, cx));
+                    let root = shell.clone();
+                    window.on_window_should_close(cx, move |window, cx| {
+                        // An Edit theme dialog still open on a new copy is cancelled, which
+                        // deletes the copy, before the window goes.
+                        root.read(cx).launcher().update(cx, |launcher, cx| {
+                            launcher.cancel_theme_edit(window, cx);
+                        });
+                        !profile_delete::defer_shutdown(cx)
+                    });
+                    shell
                 },
             )
             .expect("window");

@@ -46,7 +46,6 @@ impl Launcher {
     /// play.
     fn sign_in_title(&self) -> &'static str {
         crate::account_chip::sign_in_title(
-            self.ui.after_sign_in.is_some(),
             self.sign_in_screen.target.is_some(),
             self.accounts.accounts.len(),
         )

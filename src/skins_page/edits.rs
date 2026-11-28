@@ -405,19 +405,30 @@ impl Launcher {
         .detach();
     }
 
-    /// Removes the saved skin `id` of the account shown, on the writes queue.
-    pub(super) fn skin_forget(&mut self, id: &str) {
+    /// Removes the saved skin `id` of the account shown, on the writes queue: to the Trash, or
+    /// for good when `permanent` (what the player agreed to after the Trash refused it).
+    pub(super) fn skin_forget(&mut self, id: &str, permanent: bool) {
         let Some(uuid) = self.skins.uuid.clone() else {
             return;
         };
+        self.skins.ask_delete = None;
+        if permanent {
+            self.skins.permanent.insert(id.to_owned());
+        }
         let (tx, account, skin, listed) =
             (self.tx.clone(), uuid.clone(), id.to_owned(), request_id());
         let job = Box::new(move || {
             answer(
                 &tx,
                 || {
-                    let removed = skin_library::folder(&account)
-                        .and_then(|dir| skin_library::remove(&dir, &skin));
+                    let removed = skin_library::folder(&account).and_then(|dir| match permanent {
+                        true => skin_library::remove(&dir, &skin),
+                        false => skin_library::trash(
+                            &dir,
+                            &skin,
+                            &sunrise_launcher::desktop_seams::to_trash,
+                        ),
+                    });
                     Msg::SkinRemoved(
                         account.clone(),
                         skin.clone(),
@@ -455,10 +466,26 @@ impl Launcher {
         let Some(page) = self.skins.page_mut(&uuid) else {
             return;
         };
+        let name = page
+            .saved
+            .iter()
+            .find(|s| s.id == id)
+            .map(|s| s.name.clone());
+        let permanent = page.permanent.remove(&id);
         page.listing(listed);
         if let Err(why) = removed {
+            // Still saved after a Trash that refused it: ask before deleting it for good.
+            if !permanent && page.saved.iter().any(|s| s.id == id) {
+                page.ask_delete = Some(id);
+            }
             page.said = vec![Err(why)];
             return;
+        }
+        if shown && !permanent {
+            let name = name
+                .filter(|n| !n.is_empty())
+                .unwrap_or_else(|| tr("Skin").to_string());
+            crate::toast::say_with("Moved {name} to the Trash", &name);
         }
         page.removed(&id);
         let chosen = page.edit.skin == Some(SkinPick::Saved(id.clone()));

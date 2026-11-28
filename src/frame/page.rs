@@ -99,9 +99,9 @@ pub(crate) struct State {
     pub sheets: crate::sheets::SheetsState,
     pub settings: crate::settings::SettingsView,
     pub cat: crate::cat::CatState,
+    /// When Play was last pressed, for the double-click debounce (`launch_state::debounced`).
+    pub play_pressed: Option<std::time::Instant>,
     pub after_install: Option<(crate::launcher_play::PlayIntent, String)>,
-    /// A Play (including a destination) that explicitly asked for the sign-in now under way.
-    pub after_sign_in: Option<crate::launcher_play::PlayIntent>,
     /// The sidebar's last open or close, while it may still be easing there.
     pub rail: Option<crate::motion::Fade>,
     /// How open the sidebar is in the frame being drawn, or was in the last one: sampled once

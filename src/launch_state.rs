@@ -115,6 +115,21 @@ pub(crate) enum Halt {
     Start,
 }
 
+/// How long after Play is pressed a second press on the same button is ignored: Play turns into
+/// Stop under the cursor, and a double click must not cancel the launch it just started.
+pub(crate) const PLAY_DEBOUNCE: std::time::Duration = std::time::Duration::from_millis(600);
+
+/// Whether a press at `now` lands inside the debounce window of the Play pressed at `pressed`.
+pub(crate) fn debounced(pressed: Option<std::time::Instant>, now: std::time::Instant) -> bool {
+    pressed.is_some_and(|at| now.saturating_duration_since(at) < PLAY_DEBOUNCE)
+}
+
+/// Whether Stop asks first: only a game that is running holds anything unsaved. Stopping a start
+/// that has not opened the game yet loses nothing.
+pub(crate) fn stop_asks(main: Main) -> bool {
+    main == Main::Stop
+}
+
 /// What the strip's one button does, off Home.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum StripAct {
@@ -394,8 +409,8 @@ impl Main {
             Main::ChangingMods => tr("Changing mods…").into(),
             Main::RegistryInstall(stage, _) => crate::mods_page::install::stage_label(stage).into(),
             Main::Stop => tr("Stop game").into(),
-            // Signed out, Play says so before it is pressed; pressing it signs in first and
-            // then plays (`play_game`).
+            // Signed out, Play says so before it is pressed; pressing it opens the sign-in,
+            // and the game still waits for a press once it is done.
             Main::SignIn => tr("Sign in to play").into(),
             Main::Install => tr("Install and play").into(),
             Main::InstallBuild => tr("Install build").into(),
@@ -600,11 +615,32 @@ impl Launcher {
         }
     }
 
-    /// Play was pressed: it stops a running game, else starts the selected profile.
+    /// Stop on the banner while Play waits: ignored for a moment after Play, so the double click
+    /// that started the launch doesn't also stop it.
+    pub(crate) fn halt_pressed(&mut self, halt: Halt) {
+        if debounced(self.ui.play_pressed, std::time::Instant::now()) {
+            return;
+        }
+        self.halt(halt);
+    }
+
+    /// Play was pressed: it stops a running game (after asking), else starts the selected
+    /// profile.
     pub(crate) fn press_play(&mut self) {
-        if let Some(client) = &self.client {
-            client.kill();
-        } else if self
+        let now = std::time::Instant::now();
+        if debounced(self.ui.play_pressed, now) {
+            return;
+        }
+        if self.client.is_some() {
+            if stop_asks(self.launch_facts().view().main) {
+                self.ask_to_stop_game();
+            } else if let Some(client) = &self.client {
+                client.kill();
+            }
+            return;
+        }
+        self.ui.play_pressed = Some(now);
+        if self
             .selected_instance()
             .is_some_and(|i| self.pending_build(i).is_some())
         {
@@ -633,11 +669,7 @@ impl Launcher {
     pub(crate) fn strip_act(&mut self, act: &StripAct) {
         match act {
             StripAct::Act(act) => self.launch_act(act),
-            StripAct::StopGame => {
-                if let Some(client) = &self.client {
-                    client.kill();
-                }
-            }
+            StripAct::StopGame => self.ask_to_stop_game(),
             StripAct::StopInstall => self.stop_registry_install(),
             StripAct::Stop(halt) => self.halt(*halt),
             StripAct::Home => self.navigate(crate::frame::Page::Home),
@@ -822,6 +854,8 @@ fn settle_play_build_error(
     }
     false
 }
+
+mod stop_game;
 
 #[cfg(test)]
 mod tests;

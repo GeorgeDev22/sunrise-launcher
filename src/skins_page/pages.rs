@@ -171,6 +171,10 @@ pub(crate) struct Skins {
     pub(super) keeping: HashSet<String>,
     /// What the last Save said, a line for each change; or why it couldn't start.
     pub(super) said: Vec<Result<String, String>>,
+    /// The saved skin the Trash couldn't take, asking whether to delete it for good instead.
+    pub(super) ask_delete: Option<String>,
+    /// Saved skins being deleted for good rather than moved to the Trash.
+    pub(super) permanent: HashSet<String>,
     /// The files of the last skins added that couldn't be, each with why: shown beside the
     /// skins, until more are added.
     pub(super) added: Vec<String>,
@@ -210,6 +214,8 @@ impl Default for Skins {
             kept: HashMap::new(),
             keeping: HashSet::new(),
             said: Vec::new(),
+            ask_delete: None,
+            permanent: HashSet::new(),
             added: Vec::new(),
             yaw: 0.55,
             pitch: 0.12,

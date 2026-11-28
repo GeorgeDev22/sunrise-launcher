@@ -289,7 +289,8 @@ impl Launcher {
     /// One world as a tile: its picture, clean until the pointer is on it, then its tick box at
     /// the top-left and Play in its middle (the tick box stays while anything is ticked). Under
     /// it, what the world is, with the row's "…" menu beside the name. A press on the picture
-    /// ticks while anything is ticked (or with Ctrl or Shift), and plays otherwise.
+    /// ticks while anything is ticked (or with Ctrl or Shift) and does nothing otherwise, as a row
+    /// does: the Play button is what plays.
     fn world_tile(
         &mut self,
         world: &World,
@@ -297,7 +298,6 @@ impl Launcher {
         order: &Rc<Vec<String>>,
         cx: &mut Context<Self>,
     ) -> Stateful<Div> {
-        let folder = world.folder.clone();
         let focus = self
             .worlds
             .tile_focus
@@ -325,8 +325,6 @@ impl Launcher {
                 if gesture.selects() || any {
                     this.home_worlds_pick()
                         .click(&order_of, &key, gesture.range);
-                } else {
-                    this.play_to("--world", folder.clone());
                 }
                 cx.notify();
             }));

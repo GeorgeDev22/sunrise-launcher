@@ -170,15 +170,6 @@ impl Launcher {
                         self.settings.owner_notice_seen = true;
                         self.save_settings();
                     }
-                    if let Some(mut intent) = self.ui.after_sign_in.take().filter(|asked| {
-                        account_chip::plays_after_sign_in(
-                            Some(asked.instance.clone()),
-                            self.selected_instance().map(|i| i.id.as_str()),
-                        )
-                    }) {
-                        intent.account = Some(account.uuid.clone());
-                        self.resume_play(intent);
-                    }
                 }
                 changed = true;
             }

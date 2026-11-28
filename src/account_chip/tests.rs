@@ -99,21 +99,11 @@ fn the_menu_is_back_when_the_sign_in_it_started_ends() {
 }
 
 #[test]
-fn a_sign_in_from_the_menu_adds_an_account_and_never_starts_the_game() {
-    assert!(!plays_after_sign_in(None, Some("sunrise")));
-    // One a Play asked for does, for the setup it was pressed on.
-    assert!(plays_after_sign_in(Some("sunrise".into()), Some("sunrise")));
-    assert!(!plays_after_sign_in(Some("pack".into()), Some("sunrise")));
-    assert!(!plays_after_sign_in(Some("pack".into()), None));
-}
-
-#[test]
 fn the_sign_in_opened_to_add_an_account_is_titled_so() {
-    assert_eq!(sign_in_title(false, false, 3), "Add a Microsoft account");
-    // Nobody signed in yet, a Play that needs it, or one account signing in again.
-    assert_eq!(sign_in_title(false, false, 0), "Sign in to play");
-    assert_eq!(sign_in_title(true, false, 3), "Sign in to play");
-    assert_eq!(sign_in_title(false, true, 3), "Sign in to play");
+    assert_eq!(sign_in_title(false, 3), "Add a Microsoft account");
+    // Nobody signed in yet, or one account signing in again.
+    assert_eq!(sign_in_title(false, 0), "Sign in to play");
+    assert_eq!(sign_in_title(true, 3), "Sign in to play");
 }
 
 #[test]

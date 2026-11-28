@@ -20,7 +20,8 @@ pub(super) fn muted(text: impl Into<SharedString>) -> Div {
         .child(crate::selectable::selectable(text))
 }
 
-/// The scrim and the sheet's frame. A press outside closes the sheet; inside, nothing does.
+/// The scrim and the sheet's frame. A press outside closes the sheet unless it holds the player's input
+/// (`closes_on_outside_press`); inside, nothing does.
 pub(crate) fn frame(
     id: &'static str,
     width: f32,
@@ -71,8 +72,10 @@ pub(crate) fn modal_plate(
         .on_mouse_down(
             MouseButton::Left,
             cx.listener(move |this, _: &MouseDownEvent, _, cx| {
-                close(this);
-                cx.notify();
+                if closes_on_outside_press(id) {
+                    close(this);
+                    cx.notify();
+                }
             }),
         )
         .child(arriving(

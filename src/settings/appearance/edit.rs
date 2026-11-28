@@ -88,6 +88,10 @@ impl Launcher {
         } else {
             library::rename(&root, &edit.slug, &name)
         };
+        if renamed.is_ok() {
+            // The theme is the player's now: the start-up sweep must keep it.
+            let _ = library::confirm(&root, &edit.slug);
+        }
         theme_files::reload();
         match renamed {
             Ok(()) => {
@@ -98,6 +102,18 @@ impl Launcher {
                 self.close_sheet();
             }
             Err(why) => self.ui.settings.appearance.dialog_error = Some(why),
+        }
+    }
+
+    /// The window is closing: an Edit dialog still open is cancelled as Cancel would, so a
+    /// theme made for it does not stay behind.
+    pub(crate) fn cancel_theme_edit(&mut self, window: &Window, cx: &mut Context<Self>) {
+        let editing = self.ui.sheet == Some(crate::sheets::Sheet::ThemeDialog)
+            && self.ui.settings.appearance.edit.is_some();
+        if editing {
+            self.close_sheet();
+            self.edit_revert(window);
+            cx.notify();
         }
     }
 

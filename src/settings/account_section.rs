@@ -89,7 +89,7 @@ impl Launcher {
                     off(out)
                 } else {
                     out.on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
-                        this.remove_account(&uuid);
+                        this.ask_to_sign_out(&uuid);
                         cx.notify();
                     }))
                 });

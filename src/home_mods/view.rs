@@ -97,6 +97,7 @@ impl Launcher {
                 Collection::Resource => "home-packs-add",
                 Collection::Shader => "home-shaders-add",
             },
+            self.ui.home.tabs.compact,
             cx,
         );
         // Install (Discover on this kind) stands before Add file on every tab.

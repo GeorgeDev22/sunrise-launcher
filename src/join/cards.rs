@@ -5,7 +5,7 @@ use super::*;
 use crate::mods::selection::{bar, Gesture};
 use crate::multiplayer_page::{Reach, ServerMenu};
 use crate::paint::palette;
-use crate::widgets::button::{icon_button, icon_button_opening, icon_only, Look, Size, Style};
+use crate::widgets::button::{icon_button, icon_button_opening, Style};
 use std::{cell::Cell, rc::Rc, sync::Arc};
 use sunrise_launcher::server_list::Server;
 
@@ -22,7 +22,10 @@ fn reach_line(reach: Option<Reach>, asking: String) -> (SharedString, u32) {
         Some(Reach::Online { players, max }) => (
             trf(
                 "{online} of {max} playing",
-                &[("online", &players.to_string()), ("max", &max.to_string())],
+                &[
+                    ("online", &group_digits(players)),
+                    ("max", &group_digits(max)),
+                ],
             )
             .into(),
             palette().success,
@@ -32,24 +35,53 @@ fn reach_line(reach: Option<Reach>, asking: String) -> (SharedString, u32) {
     }
 }
 
-/// Join, the Play button of a world's row: off with the reason as its tooltip while the server
-/// doesn't answer.
+/// `n` with a comma between each group of three digits: 30494 reads "30,494".
+pub(super) fn group_digits(n: u64) -> String {
+    let digits = n.to_string();
+    let mut out = String::with_capacity(digits.len() + digits.len() / 3);
+    for (i, digit) in digits.chars().enumerate() {
+        if i > 0 && (digits.len() - i).is_multiple_of(3) {
+            out.push(',');
+        }
+        out.push(digit);
+    }
+    out
+}
+
+/// Whether a saved server at `address` has its featured twin on show, and so stays out of "Your
+/// servers": a featured server the profile hid (`hidden`, its keys) shows nowhere, so its saved
+/// copy has to.
+pub(crate) fn twin_shown(address: &str, hidden: &[String]) -> bool {
+    featured_at(address).is_some_and(|twin| !hidden.contains(&hidden::key(&twin)))
+}
+
+/// The grey line after a card's name: how long the server took to answer, while it did.
+fn answer_time(reach: Option<Reach>, ms: Option<u128>) -> Option<Div> {
+    let ms = ms.filter(|_| matches!(reach, Some(Reach::Online { .. })))?;
+    Some(
+        div()
+            .flex_none()
+            .text_size(px(tokens::SMALL))
+            .text_color(rgb(palette().muted))
+            .child(trf("{ms} ms", &[("ms", &ms.to_string())])),
+    )
+}
+
+/// Join, the Play button of a world's row. Always on: a server that didn't answer the status
+/// check may still take a join (it hides its status, is slow or is still starting), so that only
+/// changes the tooltip.
 fn join_button(
     id: String,
     address: String,
     offline: bool,
     cx: &mut Context<Launcher>,
 ) -> Stateful<Div> {
-    if offline {
-        return icon_only(id, Look::new(Style::Secondary, Size::Medium).icon("play"))
-            .opacity(0.4)
-            .cursor_default()
-            .tab_stop(false)
-            .tooltip(crate::glass_ui::tip(tr(
-                "This server doesn't answer right now",
-            )));
-    }
-    icon_button(id, "play", tr("Join"), Style::Secondary).on_click(cx.listener(
+    let tip = if offline {
+        tr("This server didn't answer the status check. Joining may still work.")
+    } else {
+        tr("Join")
+    };
+    icon_button(id, "play", tip, Style::Secondary).on_click(cx.listener(
         move |this, _: &ClickEvent, _, cx| {
             cx.stop_propagation();
             this.play_to("--server", address.clone());
@@ -239,18 +271,7 @@ impl Launcher {
         let reach = self.multiplayer.reach.get(&server.ip).copied();
         let offline = reach == Some(Reach::Offline);
         let (words, ink) = reach_line(reach, server.ip.clone());
-        let answer = self
-            .multiplayer
-            .latency
-            .get(&server.ip)
-            .filter(|_| matches!(reach, Some(Reach::Online { .. })))
-            .map(|ms| {
-                div()
-                    .flex_none()
-                    .text_size(px(tokens::SMALL))
-                    .text_color(rgb(palette().muted))
-                    .child(trf("{ms} ms", &[("ms", &ms.to_string())]))
-            });
+        let answer = answer_time(reach, self.multiplayer.latency.get(&server.ip).copied());
         // The picture the game saved, else the one the server just sent.
         let picture = server_picture(
             icon.or_else(|| self.multiplayer.icons.get(&server.ip).cloned()),
@@ -311,6 +332,9 @@ impl Launcher {
             tr(server.inert).to_string()
         };
         let (words, ink) = reach_line(reach, asking);
+        let answer = server
+            .address
+            .and_then(|address| answer_time(reach, self.multiplayer.latency.get(address).copied()));
         let join = server.address.map(|address| {
             join_button(
                 format!("join-featured-{n}-join"),
@@ -344,7 +368,7 @@ impl Launcher {
                     tokens::LABEL,
                     Some((words, ink)),
                 ),
-                note: None,
+                note: answer,
                 buttons,
             },
         )

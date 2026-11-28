@@ -7,6 +7,7 @@ use crate::widgets::check::{checkbox, Tick};
 use gpui::{ScrollHandle, StatefulInteractiveElement};
 
 mod cards;
+mod header;
 mod logs;
 mod scrollbar;
 mod search;
@@ -14,6 +15,7 @@ mod servers;
 mod worlds;
 
 pub(crate) use cards::{Card, ItemAction, MenuEntry, GAP};
+pub(crate) use header::action;
 pub(crate) use logs::{error_log, Source as LogSource};
 pub(crate) use search::{matches as matches_query, no_matches};
 
@@ -138,6 +140,9 @@ pub(crate) struct Tabs {
     views: [View; 6],
     logs: logs::Logs,
     opener: Option<FocusHandle>,
+    /// The tab row's actions are icon buttons: there is no room for their labels at this window
+    /// size. Set each frame before the tab's content is built.
+    pub(crate) compact: bool,
     /// Stable even as a virtual row is recycled. Cleared when leaving the selected profile.
     rows: HashMap<SharedString, FocusHandle>,
     /// The ticked rows of the Mods tab, the Packs tab, the Shaders tab and the Worlds tab, in
@@ -280,6 +285,7 @@ impl Launcher {
         cx: &mut Context<Self>,
     ) -> Div {
         let active = self.ui.home.tabs.selected;
+        self.ui.home.tabs.compact = self.actions_compact(active, inset);
         let strip = self.profile_tab_strip(active, cx);
         let Content {
             count,
@@ -336,12 +342,25 @@ impl Launcher {
             // The tabs, with the profile's one action for its collection on the right.
             .child(
                 div()
+                    .relative()
                     .flex()
                     .flex_none()
                     .items_center()
                     .justify_between()
                     .gap(px(10.))
-                    .child(strip)
+                    .child(header::row_measure(self.tab_row_reckoned(inset)))
+                    // The tabs scroll sideways when even icon-only actions leave them no room.
+                    .child(
+                        div()
+                            .id("home-profile-tabs-scroll")
+                            .flex()
+                            .flex_1()
+                            .min_w_0()
+                            .overflow_x_scroll()
+                            .px(px(4.))
+                            .mx(px(-4.))
+                            .child(strip),
+                    )
                     .children(manage.map(|button| button.flex_none())),
             )
             .child(

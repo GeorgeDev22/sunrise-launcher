@@ -337,6 +337,27 @@ pub fn remove(dir: &Path, id: &str) -> Result<(), String> {
     Ok(())
 }
 
+/// Forgets the saved skin `id` and moves its picture to the trash with `to_trash`, so the player
+/// can still get it back. When the trash can't take it, nothing changes and the reason is
+/// returned: the skin stays saved.
+pub fn trash(
+    dir: &Path,
+    id: &str,
+    to_trash: &dyn Fn(&Path) -> Result<(), String>,
+) -> Result<(), String> {
+    let _changing = changing();
+    let mut all = list_all(dir)?;
+    if !all.iter().any(|s| s.id == id) {
+        return Ok(());
+    }
+    let picture = png_path(dir, id);
+    if valid_id(id) && picture.is_file() {
+        to_trash(&picture)?;
+    }
+    all.retain(|s| s.id != id);
+    save(dir, &all)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -727,5 +748,22 @@ mod tests {
         assert!(after.len() as u64 <= MAX_INDEX_READ);
         assert!(!after.contains("\n  "), "written compact");
         assert_eq!(list(dir.path()).unwrap(), std::slice::from_ref(&first));
+    }
+
+    #[test]
+    fn trashing_a_skin_keeps_its_picture_and_a_failing_trash_keeps_the_skin() {
+        let dir = tempfile::tempdir().unwrap();
+        let trash_dir = tempfile::tempdir().unwrap();
+        let first = add(dir.path(), &picture(64, 64, false), "First", None).unwrap();
+        let moved = |p: &Path| crate::desktop_seams::to_folder(p, trash_dir.path());
+        let refused = |_: &Path| Err("no trash".to_string());
+        assert_eq!(
+            trash(dir.path(), &first.id, &refused),
+            Err("no trash".into())
+        );
+        assert_eq!(list(dir.path()).unwrap().len(), 1);
+        trash(dir.path(), &first.id, &moved).unwrap();
+        assert!(list(dir.path()).unwrap().is_empty());
+        assert!(trash_dir.path().join(format!("{}.png", first.id)).is_file());
     }
 }

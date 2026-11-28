@@ -683,7 +683,6 @@ impl Launcher {
     }
 
     pub(crate) fn cancel_sign_in(&mut self) {
-        self.ui.after_sign_in = None;
         if let Some(old) = self.sign_in.take() {
             old.cancel();
         }

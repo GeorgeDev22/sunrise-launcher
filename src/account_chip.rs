@@ -20,6 +20,7 @@ use std::collections::HashMap;
 use std::rc::Rc;
 
 mod menu;
+mod sign_out;
 pub(crate) use menu::{card as entry_card, entry_item};
 
 /// The side of a face on the chip, the same height as the search field's icon row.
@@ -46,6 +47,8 @@ pub(crate) struct Menu {
     /// Counts the pointer's comings and goings, so a close timer started by a leave does nothing
     /// when the pointer has come back since.
     leaves: u64,
+    /// The account the "Sign out?" dialog is about.
+    pub(crate) signing_out: Option<String>,
 }
 
 /// One account under "Play as".
@@ -193,17 +196,10 @@ pub(crate) fn shows(sheet: Option<Sheet>, signing_in: bool) -> bool {
     sheet == Some(Sheet::AccountMenu) && !signing_in
 }
 
-/// Whether a sign-in that ended well goes on to start the game: only one that a Play asked for
-/// (`asked`, the setup it was pressed on), and only while that setup is still the selected one.
-/// A sign-in the menu started asked for nothing.
-pub(crate) fn plays_after_sign_in(asked: Option<String>, selected: Option<&str>) -> bool {
-    asked.is_some_and(|id| selected == Some(id.as_str()))
-}
-
-/// The sign-in screen's title. With accounts already here, a sign-in that no Play asked for and
-/// that renews none of them adds one.
-pub(crate) fn sign_in_title(for_play: bool, again: bool, signed_in: usize) -> &'static str {
-    crate::i18n::tr_key(if signed_in > 0 && !for_play && !again {
+/// The sign-in screen's title. With accounts already here, a sign-in that renews none of them
+/// adds one.
+pub(crate) fn sign_in_title(again: bool, signed_in: usize) -> &'static str {
+    crate::i18n::tr_key(if signed_in > 0 && !again {
         "Add a Microsoft account"
     } else {
         "Sign in to play"
@@ -369,7 +365,6 @@ impl Launcher {
         match action {
             Action::PlayAs(uuid) => self.play_as(&uuid),
             Action::Add => {
-                // A sign-in a Play left behind would start the game when this one ends.
                 self.cancel_sign_in();
                 self.sign_in_to_play();
             }
@@ -386,7 +381,7 @@ impl Launcher {
                 }
                 self.navigate(Page::Skins);
             }
-            Action::Remove(uuid) => self.remove_account(&uuid),
+            Action::Remove(uuid) => self.ask_to_sign_out(&uuid),
             Action::MoveUp(uuid) => self.move_account(&uuid, -1),
             Action::MoveDown(uuid) => self.move_account(&uuid, 1),
         }

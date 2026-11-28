@@ -4,7 +4,7 @@
 use super::*;
 use crate::frame::{Page, Reach as _};
 use crate::line_edit::{self, Key, LineEdit};
-use crate::multiplayer_page::{Reach as Answer, ServerDialog, ServerMenu};
+use crate::multiplayer_page::{ServerDialog, ServerMenu};
 use crate::paint::palette;
 use crate::sheets::{modal_frame, title};
 use crate::widgets::button::{danger, primary, secondary};
@@ -496,13 +496,11 @@ impl Launcher {
         Some((rows, 3))
     }
 
-    /// "Join": off with the reason while the server doesn't answer.
+    /// "Join": always on, as the card's button is; a server that didn't answer the status check
+    /// may still take a join.
     fn join_row(&self, address: String, cx: &mut Context<Self>) -> AnyElement {
-        let offline = self.multiplayer.reach.get(&address).copied() == Some(Answer::Offline);
         menu::row(
-            Row::new("server-menu-join", "play", tr("Join")).off(
-                offline.then(|| SharedString::from(tr("This server doesn't answer right now"))),
-            ),
+            Row::new("server-menu-join", "play", tr("Join")),
             cx.listener(move |this, _, _, cx| {
                 this.multiplayer.menu = None;
                 this.play_to("--server", address.clone());

@@ -680,6 +680,16 @@ impl Launcher {
             crate::toast::open(cx, &home);
             cx.notify();
         }));
+        let launch_instance = instance.clone();
+        let launch = row(
+            "alt-profile-launch",
+            glyph("computer-terminal-01"),
+            tr("Launch options…").into(),
+        )
+        .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
+            this.open_launch_options(&launch_instance, window, cx);
+            cx.notify();
+        }));
         let settings = row(
             "alt-profile-settings",
             glyph("settings-01"),
@@ -697,6 +707,7 @@ impl Launcher {
             .child(extras())
             .child(div().h(px(1.)).mx(px(6.)).my(px(3.)).bg(rgb(p.divider)))
             .child(folder)
+            .child(launch)
             .child(settings);
         let at = self.ui.home.menu_at();
         self.popover(("alt-profile-menu", "alt-profile-menu-body"), body, at, cx)

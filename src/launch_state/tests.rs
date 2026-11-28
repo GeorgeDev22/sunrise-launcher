@@ -911,3 +911,32 @@ fn work_without_a_stop_has_none_and_a_stop_alone_changes_nothing() {
     assert!(!idle_with_stop.stopping);
     assert_eq!(idle_with_stop.strip(), None);
 }
+
+#[test]
+fn a_press_right_after_play_is_ignored_but_a_later_one_is_not() {
+    let start = std::time::Instant::now();
+    assert!(!debounced(None, start));
+    assert!(debounced(Some(start), start));
+    assert!(debounced(
+        Some(start),
+        start + PLAY_DEBOUNCE - std::time::Duration::from_millis(1)
+    ));
+    assert!(!debounced(Some(start), start + PLAY_DEBOUNCE));
+    // A clock that reads earlier than the press doesn't underflow.
+    assert!(debounced(Some(start + PLAY_DEBOUNCE), start));
+}
+
+#[test]
+fn only_a_running_game_asks_before_it_is_stopped() {
+    assert!(stop_asks(Main::Stop));
+    for starting in [
+        Main::Starting,
+        Main::Step(backend::PlayStep::Assets),
+        Main::Installing(0.5),
+        Main::Preparing,
+        Main::Building,
+        Main::Play,
+    ] {
+        assert!(!stop_asks(starting), "{starting:?}");
+    }
+}

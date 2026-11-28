@@ -53,10 +53,17 @@ impl Launcher {
                 .tooltip(crate::glass_ui::tip(why));
         }
         let up_to_date = mine && check.up_to_date(Instant::now());
+        let failure = check.failure.clone().filter(|_| mine);
         let (label, icon) = if up_to_date {
-            (tr("Up to date"), "tick-02")
+            (
+                crate::mods::updates::up_to_date_text(check.missed),
+                "tick-02",
+            )
         } else {
-            (tr("Check for updates"), "refresh")
+            (
+                failure.unwrap_or_else(|| tr("Check for updates").to_owned()),
+                "refresh",
+            )
         };
         icon_only(id, look.icon(icon))
             .tooltip(crate::glass_ui::tip(label))
@@ -73,10 +80,12 @@ impl Launcher {
         collection: Collection,
         cx: &mut Context<Self>,
     ) -> Stateful<Div> {
-        button(
+        let compact = self.ui.home.tabs.compact;
+        tabs::action(
             ("home-install", collection.tab_index()),
             tr("Install"),
-            Look::new(Style::Secondary, Size::Medium).icon("download-04"),
+            "download-04",
+            compact,
         )
         .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
             this.home_open_discover(collection);

@@ -9,9 +9,10 @@ use crate::widgets::button::{button, primary, secondary, Look, Size, Style};
 use crate::widgets::feedback::{banner, empty_state, empty_state_icon, Tone};
 use menus::Menu;
 use recent::{Auto, Fact};
+use share::SharedRow;
 pub(crate) use sources::Source;
 use sources::{no_logs_yet, nothing_here};
-use sunrise_launcher::game_log::{self, Shared};
+use sunrise_launcher::game_log;
 use tail::{FileLog, Tail};
 use view::severity;
 
@@ -108,7 +109,12 @@ pub(super) struct Logs {
     seen: Cell<(u64, usize)>,
     confirm: bool,
     sharing: bool,
-    shared: Option<Result<Shared, String>>,
+    /// The logs shared from this launcher that are still up (`game_log::store`).
+    shared: Vec<SharedRow>,
+    /// The "Shared logs" list is open.
+    show_shared: bool,
+    /// Why the last upload failed.
+    share_error: Option<String>,
     /// Which of the row's menus is open.
     menu: Option<Menu>,
     /// What each source has, read off the UI thread, and for which profile.
@@ -143,7 +149,9 @@ impl Default for Logs {
             seen: Cell::new((0, 0)),
             confirm: false,
             sharing: false,
-            shared: None,
+            shared: SharedRow::load(),
+            show_shared: false,
+            share_error: None,
             menu: None,
             scan: None,
             scan_checked: None,
@@ -366,7 +374,7 @@ impl Launcher {
             .clone();
         let LogBox { body, has_lines } = self.log_box(&instance.home, &folder, cx);
         let toolbar = self.log_toolbar(&focus, &instance.home, &folder, has_lines, window, cx);
-        let share = self.share_panel(&instance.home, cx);
+        let share = self.share_panel(&instance.home, &instance.name, cx);
         logs_panel(strip, inset, body, Some(toolbar), share)
     }
 

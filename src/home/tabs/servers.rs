@@ -5,12 +5,15 @@
 //! (`crate::join`, `crate::servers_page`) have Join or Start and a "…" menu, and a saved
 //! server's tick for the bar's Remove.
 use super::*;
-use crate::join::{featured, featured_at, glides, hidden, section, Featured};
-use crate::widgets::button::{button, icon_only, Look, Size, Style};
+use crate::join::{featured, glides, hidden, section, twin_shown, Featured};
+use crate::widgets::button::{icon_only, Look, Size, Style};
 use crate::widgets::glide::{arrive, glide};
 use gpui::{AnimationExt, Hsla};
 use std::{rc::Rc, sync::Arc, time::Duration};
 use sunrise_launcher::server_list::Server;
+
+/// Host a server's icon, beside its label or alone in a narrow tab row.
+const HOST_ICON: &str = "server-stack";
 
 /// A saved server shown in the list: its place in the saved list, the server and its picture.
 type Listed = (usize, (Server, Option<Arc<gpui::Image>>));
@@ -34,15 +37,15 @@ impl Launcher {
             self.ask_server(address.to_string(), cx);
         }
         let query = self.ui.home.tabs.query_of(Tab::Servers);
-        // Featured servers always show under Featured. A saved entry with a featured address
-        // stays out of "Your servers", so no server shows twice and none moves across sections.
+        // A saved entry whose featured twin shows under Featured stays out of "Your servers", so
+        // no server shows twice. If the player hid the twin, the saved entry shows here.
         let listed: Vec<Listed> = self
             .multiplayer
             .list
             .iter()
             .cloned()
             .enumerate()
-            .filter(|(_, (server, _))| featured_at(&server.ip).is_none())
+            .filter(|(_, (server, _))| !twin_shown(&server.ip, &self.multiplayer.hidden))
             .collect();
         let count = kept.len() + listed.len() + self.hosted_count();
         let none_saved = listed.is_empty();
@@ -96,24 +99,20 @@ impl Launcher {
 
     /// The tab row's actions: Host a server and Add server.
     fn servers_actions(&mut self, cx: &mut Context<Self>) -> Stateful<Div> {
-        let host = button(
-            "home-servers-host",
-            tr("Host a server"),
-            Look::new(Style::Secondary, Size::Medium),
-        )
-        .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
-            this.open_host_create(cx);
-            cx.notify();
-        }));
-        let add = button(
-            "home-servers-add",
-            tr("Add server"),
-            Look::new(Style::Secondary, Size::Medium).icon("plus-sign"),
-        )
-        .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
-            this.open_server_form(None, window, cx);
-            cx.notify();
-        }));
+        // Icons alone where the tab row has no room for the words (`tabs::action`).
+        let compact = self.ui.home.tabs.compact;
+        let host =
+            crate::home::tabs::action("home-servers-host", tr("Host a server"), HOST_ICON, compact)
+                .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
+                    this.open_host_create(cx);
+                    cx.notify();
+                }));
+        let add =
+            crate::home::tabs::action("home-servers-add", tr("Add server"), "plus-sign", compact)
+                .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
+                    this.open_server_form(None, window, cx);
+                    cx.notify();
+                }));
         div()
             .id("home-servers-actions")
             .flex()
@@ -165,14 +164,14 @@ impl Launcher {
             }))
     }
 
-    /// The places of the saved servers "Your servers" lists (those that aren't a featured
-    /// server's), in order: what Move up and Move down step through.
+    /// The places of the saved servers "Your servers" lists (those without a featured twin on
+    /// show), in order: what Move up and Move down step through.
     pub(crate) fn listed_places(&self) -> Vec<usize> {
         self.multiplayer
             .list
             .iter()
             .enumerate()
-            .filter(|(_, (server, _))| featured_at(&server.ip).is_none())
+            .filter(|(_, (server, _))| !twin_shown(&server.ip, &self.multiplayer.hidden))
             .map(|(place, _)| place)
             .collect()
     }

@@ -48,6 +48,7 @@ impl Choice {
 enum More {
     CopyAll,
     Share,
+    Shared,
     OpenFile(PathBuf),
     OpenFolder(PathBuf),
 }
@@ -283,6 +284,7 @@ impl Launcher {
         }
         let mut rows = vec![(tr("Copy all"), true, More::CopyAll)];
         rows.push((tr("Share log…"), !logs.sharing, More::Share));
+        rows.push((tr("Shared logs"), !logs.shared.is_empty(), More::Shared));
         if let Some(file) = logs.target(home).filter(|path| path.is_file()) {
             rows.push((tr("Open file"), true, More::OpenFile(file)));
         }
@@ -330,6 +332,10 @@ impl Launcher {
                 );
             }
             More::Share => self.ui.home.tabs.logs.confirm = true,
+            More::Shared => {
+                let logs = &mut self.ui.home.tabs.logs;
+                logs.show_shared = !logs.show_shared;
+            }
             More::OpenFile(path) => crate::toast::open(cx, path),
             More::OpenFolder(folder) => open_logs(cx, folder),
         }

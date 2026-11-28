@@ -2,7 +2,6 @@
 //! and installed through the Add from source sheet (so the unreviewed-code warning comes
 //! first); on the Packs and Shaders tabs it is a pack, copied into the profile's pack folder.
 use super::*;
-use crate::widgets::button::{button, Look, Size, Style};
 
 impl Launcher {
     /// The header's action: a compact secondary with a plus.
@@ -10,20 +9,18 @@ impl Launcher {
         &self,
         collection: Collection,
         id: &'static str,
+        compact: bool,
         cx: &mut Context<Self>,
     ) -> Stateful<Div> {
-        button(
-            id,
-            tr("Add file"),
-            Look::new(Style::Secondary, Size::Medium).icon("plus-sign"),
-        )
-        .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
-            match collection.pack_kind() {
-                Some(kind) => this.add_pack_files(kind, cx),
-                None => this.add_smod_file(cx),
-            }
-            cx.notify();
-        }))
+        tabs::action(id, tr("Add file"), "plus-sign", compact).on_click(cx.listener(
+            move |this, _: &ClickEvent, _, cx| {
+                match collection.pack_kind() {
+                    Some(kind) => this.add_pack_files(kind, cx),
+                    None => this.add_smod_file(cx),
+                }
+                cx.notify();
+            },
+        ))
     }
 
     /// A tab with nothing in it: what it is for, with Add file and Find beside each other.
@@ -39,6 +36,7 @@ impl Launcher {
                 Collection::Resource => "home-packs-empty-add",
                 Collection::Shader => "home-shaders-empty-add",
             },
+            false,
             cx,
         );
         let find = secondary(

@@ -12,8 +12,8 @@ impl Shell {
         Self { launcher }
     }
 
-    /// The launcher it draws, for tests that drive the window as it opens.
-    #[cfg(test)]
+    /// The launcher it draws: for the window's close request, and for tests that drive the
+    /// window as it opens.
     pub(crate) fn launcher(&self) -> Entity<Launcher> {
         self.launcher.clone()
     }

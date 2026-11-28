@@ -148,3 +148,86 @@ fn sizes_read_in_the_largest_unit() {
     assert_eq!(size_label(2048), "2.0 KB");
     assert_eq!(size_label(5 * 1024 * 1024 + 512 * 1024), "5.5 MB");
 }
+
+mod report_tests {
+    use super::super::packs::{Coverage, Updated};
+    use super::super::report::*;
+    use super::*;
+
+    fn coverage(checked: usize, failed: usize, reason: Option<&str>) -> Coverage {
+        Coverage {
+            checked,
+            failed,
+            reason: reason.map(String::from),
+        }
+    }
+
+    #[test]
+    fn everything_asked_and_current_is_plain_up_to_date() {
+        assert_eq!(
+            verdict(3, &coverage(3, 0, None)),
+            Verdict::Checked { missed: 0 }
+        );
+        assert_eq!(up_to_date_text(0), "Up to date");
+    }
+
+    #[test]
+    fn packs_from_files_and_failed_lookups_count_as_missed() {
+        // Five listed: two asked, one lookup failed, two have no record.
+        assert_eq!(
+            verdict(5, &coverage(2, 1, Some("offline"))),
+            Verdict::Checked { missed: 3 }
+        );
+        assert_eq!(up_to_date_text(2), "Up to date · 2 couldn't be checked");
+    }
+
+    #[test]
+    fn nothing_asked_is_never_a_tick() {
+        assert_eq!(
+            verdict(2, &coverage(0, 0, None)),
+            Verdict::Unable(
+                "These packs were added from files, so they can't be checked for updates.".into()
+            )
+        );
+        assert_eq!(
+            verdict(2, &coverage(0, 2, Some("offline"))),
+            Verdict::Unable("Couldn't check for updates: offline".into())
+        );
+    }
+
+    #[test]
+    fn an_update_that_partly_failed_reports_both_halves() {
+        let both = Updated {
+            done: 2,
+            failures: vec!["no space".into()],
+        };
+        assert_eq!(update_text(&both), "Updated 2 packs. 1 failed: no space");
+        let none_done = Updated {
+            done: 0,
+            failures: vec!["a".into(), "b".into()],
+        };
+        assert_eq!(update_text(&none_done), "2 failed: a");
+        let clean = Updated {
+            done: 1,
+            failures: Vec::new(),
+        };
+        assert_eq!(update_text(&clean), "Updated 1 pack.");
+    }
+
+    #[test]
+    fn clearing_skips_on_a_pack_check_offers_packs_and_never_reads_mods() {
+        let packs = vec![found("faithful", "1", Some("2"))];
+        let got = rescope(Some(Kind::ResourcePack), &packs, || {
+            panic!("a pack check must not read the mod rows")
+        });
+        assert_eq!(got.len(), 1);
+        assert_eq!(got[0].id, "faithful");
+    }
+
+    #[test]
+    fn clearing_skips_on_the_mods_check_offers_the_mods() {
+        let packs = vec![found("faithful", "1", Some("2"))];
+        let got = rescope(None, &packs, || vec![found("rain", "1", Some("2"))]);
+        assert_eq!(got[0].id, "rain");
+    }
+}

@@ -52,3 +52,27 @@ fn hidden_featured_servers_are_kept_beside_the_list_and_come_back() {
     assert!(hidden::load(home.path()).is_empty());
     assert!(!home.path().join("sunrise-hidden-featured.txt").exists());
 }
+
+#[test]
+fn player_counts_group_their_thousands() {
+    use cards::group_digits;
+    assert_eq!(group_digits(0), "0");
+    assert_eq!(group_digits(999), "999");
+    assert_eq!(group_digits(1000), "1,000");
+    assert_eq!(group_digits(30_494), "30,494");
+    assert_eq!(group_digits(200_000), "200,000");
+    assert_eq!(group_digits(1_234_567), "1,234,567");
+}
+
+#[test]
+fn a_saved_copy_of_a_hidden_featured_server_still_shows_under_your_servers() {
+    let key = hidden::key(&featured_at(HORIZON_ADDRESS).expect("Horizon is bundled"));
+    let shown: Vec<String> = Vec::new();
+    let hid = vec![key];
+    // Horizon's card is on show: its saved copy stays out of "Your servers".
+    assert!(twin_shown("play.playhorizon.dev:25565", &shown));
+    // The player hid the card: the saved copy is the only place left to see it.
+    assert!(!twin_shown("play.playhorizon.dev:25565", &hid));
+    // A server that isn't featured is never a twin.
+    assert!(!twin_shown("play.example.com", &shown));
+}

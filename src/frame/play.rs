@@ -24,8 +24,8 @@ impl Launcher {
             return;
         }
         if !self.account_ready() {
+            // Signing in is not pressing Play: the game waits for the next press.
             self.sign_in_to_play();
-            self.ui.after_sign_in = Some(intent);
             return;
         }
         self.resume_play(intent);

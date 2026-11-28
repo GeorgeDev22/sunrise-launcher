@@ -12,6 +12,8 @@ use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 mod packs;
+mod report;
+pub(crate) use report::up_to_date_text;
 mod skips;
 pub(crate) use skips::Skips;
 
@@ -101,6 +103,13 @@ pub(crate) fn default_picks(items: &[Candidate]) -> BTreeSet<String> {
         .collect()
 }
 
+/// What the worker read: for the mods, the registry was fetched and the rows are read after;
+/// for packs, what Modrinth said.
+enum Answer {
+    Mods,
+    Packs(packs::Checked),
+}
+
 /// Where the check is.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) enum Phase {
@@ -125,6 +134,10 @@ pub(crate) struct Check {
     pub(crate) failure: Option<String>,
     /// The kind of pack the check is of (Packs or Shaders tab); None for the mods.
     pub(crate) scope: Option<Kind>,
+    /// What the last pack check read, so clearing the skips offers the packs again, not mods.
+    last_packs: Vec<Found>,
+    /// How many packs the last check couldn't ask about, for the "Up to date" tooltip.
+    pub(crate) missed: usize,
 }
 
 impl Check {
@@ -146,6 +159,7 @@ impl Check {
         self.generation += 1;
         self.phase = Phase::Checking;
         self.failure = None;
+        self.missed = 0;
         self.generation
     }
 
@@ -284,13 +298,13 @@ impl Launcher {
         let task = match scope {
             None => cx.background_executor().spawn(async move {
                 sunrise::v2::refreshed_index()
-                    .map(|_| None::<Vec<Found>>)
+                    .map(|_| Answer::Mods)
                     .map_err(|e| e.to_string())
             }),
             Some(kind) => {
                 let (home, game) = (self.mods_home(), self.mods_game());
                 cx.background_executor()
-                    .spawn(async move { packs::check(&home, kind, &game).map(Some) })
+                    .spawn(async move { Ok(Answer::Packs(packs::check(&home, kind, &game))) })
             }
         };
         cx.spawn(async move |this, cx| {
@@ -307,15 +321,20 @@ impl Launcher {
     fn finish_update_check(
         &mut self,
         generation: u64,
-        answer: Result<Option<Vec<Found>>, String>,
+        answer: Result<Answer, String>,
         cx: &mut Context<Self>,
     ) {
         if !self.mods_state.update_check.accepts(generation) {
             return;
         }
-        let answer = answer.map(|packs| match packs {
-            Some(found) => found,
-            None => {
+        let (found, missed) = match answer {
+            Err(why) => {
+                return self.update_check_failed(trf(
+                    "Couldn't check for updates: {error}",
+                    &[("error", &why)],
+                ))
+            }
+            Ok(Answer::Mods) => {
                 // The rows read the catalogue just fetched: what Home drew from the old one is
                 // stale.
                 self.mods_state.home_mod_labels = None;
@@ -323,26 +342,24 @@ impl Launcher {
                 self.home_inventory_changed();
                 self.v2_cards_again();
                 self.mods_refresh();
-                self.found_updates()
+                (self.found_updates(), 0)
             }
-        });
-        let found = match answer {
-            Ok(found) => found,
-            Err(why) => {
-                self.mods_state.update_check.phase = Phase::Idle;
-                self.mods_state.update_check.failure = Some(why.clone());
-                crate::toast::say(trf(
-                    "Couldn't check for updates: {error}",
-                    &[("error", &why)],
-                ));
-                return;
+            Ok(Answer::Packs(checked)) => {
+                let total = self.pack_total();
+                match report::verdict(total, &checked.coverage) {
+                    report::Verdict::Unable(why) => return self.update_check_failed(why),
+                    report::Verdict::Checked { missed } => {
+                        self.mods_state.update_check.last_packs = checked.found.clone();
+                        (checked.found, missed)
+                    }
+                }
             }
         };
         let skips = Skips::load(&Self::skips_dir());
         let offer = offer(found, &skips);
-        let now = Instant::now();
         let nothing = offer.items.is_empty() && offer.hidden == 0;
-        self.mods_state.update_check.show(offer, now);
+        self.mods_state.update_check.show(offer, Instant::now());
+        self.mods_state.update_check.missed = missed;
         if nothing {
             // The button's "Up to date" goes after a few seconds: a frame then.
             cx.spawn(async move |this, cx| {
@@ -353,6 +370,24 @@ impl Launcher {
         } else {
             self.open_sheet(crate::sheets::Sheet::ModUpdates);
         }
+    }
+
+    /// The check couldn't tell: the button's tooltip and a toast say why, and no tick is shown.
+    fn update_check_failed(&mut self, why: String) {
+        let check = &mut self.mods_state.update_check;
+        check.phase = Phase::Idle;
+        check.failure = Some(why.clone());
+        crate::toast::say(why);
+    }
+
+    /// How many packs the tab of the last check lists.
+    fn pack_total(&self) -> usize {
+        let collection = match self.mods_state.update_check.scope {
+            Some(Kind::ResourcePack) => Collection::Resource,
+            Some(Kind::Shader) => Collection::Shader,
+            _ => return 0,
+        };
+        self.ui.home.mods.count(collection)
     }
 
     /// Update n: the ticked mods as one change, through the same path as the selection bar's
@@ -394,15 +429,11 @@ impl Launcher {
     }
 
     /// The packs' update ended: the lists read again, and what happened said once.
-    fn packs_updated(&mut self, result: Result<usize, String>) {
+    fn packs_updated(&mut self, result: packs::Updated) {
         self.mods_state.busy = None;
         self.game_packs.stale();
         self.home_inventory_changed();
-        match result {
-            Ok(1) => crate::toast::say(tr("Updated 1 pack.")),
-            Ok(n) => crate::toast::say(trf("Updated {count} packs.", &[("count", &n.to_string())])),
-            Err(why) => crate::toast::say(why),
-        }
+        crate::toast::say(report::update_text(&result));
     }
 
     /// "Skip this version": the mod's newer version stops being offered.
@@ -435,8 +466,9 @@ impl Launcher {
             crate::toast::say(why);
             return;
         }
-        let offer = offer(self.found_updates(), &skips);
-        let now = Instant::now();
-        self.mods_state.update_check.show(offer, now);
+        let check = &self.mods_state.update_check;
+        let found = report::rescope(check.scope, &check.last_packs, || self.found_updates());
+        let offer = offer(found, &skips);
+        self.mods_state.update_check.show(offer, Instant::now());
     }
 }

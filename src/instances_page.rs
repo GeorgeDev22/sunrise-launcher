@@ -250,6 +250,12 @@ impl Launcher {
                 return;
             }
         }
+        if let Some(why) = self.profile_lock() {
+            if let Some(d) = self.instances.dialog.as_mut() {
+                d.error = Some(why.into());
+            }
+            return;
+        }
         let name = self.servers.value(Field::InstanceName).trim().to_string();
         // An empty field is no group, so the sidebar has no blank heading for it.
         let group = Some(self.servers.value(Field::InstanceGroup).trim().to_string())
@@ -318,7 +324,11 @@ impl Launcher {
                         } else {
                             trf("Created {name}", &name)
                         });
-                        this.select_instance(&instance);
+                        // Only a new profile becomes the selected one: saving an edit leaves
+                        // the selection and the page where they were.
+                        if !edited {
+                            this.select_instance(&instance);
+                        }
                         this.reload_instances();
                         if let Some(d) = &mut this.instances.dialog {
                             let now = d.picture.as_ref().map(|p| p.as_ref().map(|c| &c.png));
@@ -335,7 +345,9 @@ impl Launcher {
                         // Nothing downloads until the player presses Install (or Play): a new
                         // profile only shows what it would install.
                         this.refresh_installed();
-                        if matches!(instance.kind, InstanceKind::Default | InstanceKind::Own) {
+                        if !edited
+                            && matches!(instance.kind, InstanceKind::Default | InstanceKind::Own)
+                        {
                             this.navigate(crate::frame::Page::Home);
                         }
                     }

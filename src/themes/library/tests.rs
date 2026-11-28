@@ -345,3 +345,58 @@ fn a_migration_that_cannot_be_saved_puts_everything_back() {
     assert!(root.path().join("my-colours").exists());
     assert!(!root.path().join("custom").exists());
 }
+
+#[test]
+fn a_provisional_copy_is_removed_at_start_and_the_setting_falls_back() {
+    let root = tempfile::tempdir().unwrap();
+    let (slug, _) = make_copy(root.path(), "Sunrise", &NIGHT_ROLES).unwrap();
+    assert!(root.path().join(&slug).join(UNSAVED).exists());
+    // The marker is no theme file: the copy reads like any other theme.
+    assert_eq!(names(root.path()), ["Sunrise copy"]);
+    let mut settings = Settings::parse(&format!(r#"{{"theme": "local:{slug}"}}"#));
+    let saves = std::cell::Cell::new(0);
+    let save = |_: &Settings| {
+        saves.set(saves.get() + 1);
+        Ok(())
+    };
+    assert_eq!(drop_unsaved(root.path(), &mut settings, save), Ok(1));
+    assert!(!root.path().join(&slug).exists());
+    assert_eq!(settings.theme, None);
+    assert_eq!(saves.get(), 1);
+}
+
+#[test]
+fn a_confirmed_copy_is_kept_at_start() {
+    let root = tempfile::tempdir().unwrap();
+    let (slug, _) = make_copy(root.path(), "Sunrise", &NIGHT_ROLES).unwrap();
+    confirm(root.path(), &slug).unwrap();
+    confirm(root.path(), &slug).unwrap();
+    let theme = format!("local:{slug}");
+    let mut settings = Settings::parse(&format!(r#"{{"theme": "{theme}"}}"#));
+    let never = |_: &Settings| Err("nothing to save".to_string());
+    assert_eq!(drop_unsaved(root.path(), &mut settings, never), Ok(0));
+    assert_eq!(names(root.path()), ["Sunrise copy"]);
+    assert_eq!(settings.theme.as_deref(), Some(theme.as_str()));
+}
+
+#[test]
+fn dropping_another_provisional_copy_leaves_the_chosen_theme_alone() {
+    let root = tempfile::tempdir().unwrap();
+    let kept = save_new(root.path(), "Ember", &NIGHT_ROLES).unwrap();
+    let (stray, _) = make_copy(root.path(), "Sunrise", &NIGHT_ROLES).unwrap();
+    let theme = format!("local:{kept}");
+    let mut settings = Settings::parse(&format!(r#"{{"theme": "{theme}"}}"#));
+    let never = |_: &Settings| Err("nothing to save".to_string());
+    assert_eq!(drop_unsaved(root.path(), &mut settings, never), Ok(1));
+    assert!(!root.path().join(stray).exists());
+    assert_eq!(names(root.path()), ["Ember"]);
+    assert_eq!(settings.theme.as_deref(), Some(theme.as_str()));
+}
+
+#[test]
+fn removing_a_provisional_copy_leaves_no_folder_behind() {
+    let root = tempfile::tempdir().unwrap();
+    let (slug, _) = make_copy(root.path(), "Sunrise", &NIGHT_ROLES).unwrap();
+    remove(root.path(), &slug).unwrap();
+    assert!(!root.path().join(&slug).exists());
+}
