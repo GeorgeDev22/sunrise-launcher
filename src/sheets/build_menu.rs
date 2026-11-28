@@ -74,6 +74,33 @@ pub(super) struct Sub {
     row: Option<instances::Channel>,
     /// The pointer is on the submenu.
     over: bool,
+    /// Opened by the keyboard: the row that had the focus (Left or Escape gives it back), the
+    /// focus of the submenu's first row, and whether that row still has to take it.
+    back: Option<gpui::FocusHandle>,
+    first: Option<gpui::FocusHandle>,
+    want_first: std::rc::Rc<std::cell::Cell<bool>>,
+}
+
+/// A child, taking no room, that gives `handle` the keyboard the first time it is drawn after the
+/// keyboard asked for the submenu.
+fn claim_first(
+    want: std::rc::Rc<std::cell::Cell<bool>>,
+    handle: gpui::FocusHandle,
+) -> impl IntoElement {
+    gpui::canvas(
+        move |_, window, cx| {
+            if want.replace(false) {
+                let handle = handle.clone();
+                window.defer(cx, move |window, cx| {
+                    window.focus(&handle, cx);
+                    window.refresh();
+                });
+            }
+        },
+        |_, _, _, _| {},
+    )
+    .absolute()
+    .size_0()
 }
 
 /// The shared menu card: raised fill, line border, `R_CONTROL` corners, 4 px padding.
@@ -343,15 +370,43 @@ impl Launcher {
                 )
             }))
             .when(unavailable, |d| d.opacity(0.5))
-            .when(unavailable || current, |d| {
-                d.cursor_default().tab_stop(false)
+            .when(unavailable || current, |d| d.cursor_default())
+            // A row with nothing to press and no builds to open is skipped by Tab.
+            .when(unavailable || (current && !has_choices), |d| {
+                d.tab_stop(false)
             })
             .when(!unavailable && !current, |d| {
-                d.on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
-                    this.build_picked(chooses, Pick::Follow(channel));
+                d.on_click(cx.listener(move |this, ev: &ClickEvent, window, cx| {
+                    // Enter on a channel with builds opens them; "Newest" there follows it.
+                    if ev.is_keyboard() && has_choices {
+                        this.build_sub_open_by_key(channel, window, cx);
+                    } else {
+                        this.build_picked(chooses, Pick::Follow(channel));
+                    }
                     cx.notify();
                 }))
             })
+            // A channel that can't be followed still opens its builds from the keyboard.
+            .when(!unavailable && current && has_choices, |d| {
+                d.on_click(cx.listener(move |this, ev: &ClickEvent, window, cx| {
+                    if ev.is_keyboard() {
+                        this.build_sub_open_by_key(channel, window, cx);
+                        cx.notify();
+                    }
+                }))
+            })
+            // Right opens the channel's builds, and the arrows move between the rows.
+            .on_key_down(
+                cx.listener(move |this, ev: &gpui::KeyDownEvent, window, cx| {
+                    match ev.keystroke.key.as_str() {
+                        "right" if has_choices => this.build_sub_open_by_key(channel, window, cx),
+                        "down" => window.focus_next(cx),
+                        "up" => window.focus_prev(cx),
+                        _ => return,
+                    }
+                    cx.stop_propagation();
+                }),
+            )
             .on_hover(cx.listener(move |this, hovered: &bool, _, cx| {
                 if !*hovered {
                     this.build_sub_row_left(channel, cx);
@@ -450,6 +505,33 @@ impl Launcher {
         }
     }
 
+    /// The keyboard asked for `channel`'s builds: they open and the first one takes the focus.
+    fn build_sub_open_by_key(
+        &mut self,
+        channel: instances::Channel,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.build_sub_enter(channel, cx);
+        let back = window.focused(cx);
+        let first = cx.focus_handle();
+        let sub = &mut self.ui.sheets.build_sub;
+        sub.back = back;
+        sub.first.get_or_insert(first);
+        sub.want_first.set(true);
+        cx.notify();
+    }
+
+    /// Left or Escape in the submenu: it closes and the channel's row has the focus again.
+    fn build_sub_back(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let sub = &mut self.ui.sheets.build_sub;
+        sub.open = None;
+        if let Some(back) = sub.back.take() {
+            window.focus(&back, cx);
+        }
+        cx.notify();
+    }
+
     /// The pointer is on a row with nothing to pick from: any open submenu goes at once.
     fn build_sub_close_now(&mut self, channel: instances::Channel, cx: &mut Context<Self>) {
         let sub = &mut self.ui.sheets.build_sub;
@@ -529,11 +611,28 @@ impl Launcher {
             .gap(px(1.))
             .min_h_0()
             .overflow_y_scroll()
-            .track_scroll(&crate::frame::scrolls("build-sub"));
+            .track_scroll(&crate::frame::scrolls("build-sub"))
+            .on_key_down(cx.listener(|this, ev: &gpui::KeyDownEvent, window, cx| {
+                match ev.keystroke.key.as_str() {
+                    "left" | "escape" => this.build_sub_back(window, cx),
+                    "down" => window.focus_next(cx),
+                    "up" => window.focus_prev(cx),
+                    _ => return,
+                }
+                cx.stop_propagation();
+            }));
+        let (first, want_first) = (
+            self.ui.sheets.build_sub.first.clone(),
+            self.ui.sheets.build_sub.want_first.clone(),
+        );
         list = list
             .child(
                 div()
                     .id("alt-build-newest")
+                    .when_some(first.clone(), |d, handle| {
+                        d.child(claim_first(want_first.clone(), handle.clone()))
+                            .track_focus(&handle)
+                    })
                     .reach()
                     .flex_none()
                     .flex()

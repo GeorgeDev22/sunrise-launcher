@@ -17,7 +17,7 @@ mod worlds;
 pub(crate) use cards::{Card, ItemAction, MenuEntry, GAP};
 pub(crate) use header::action;
 pub(crate) use logs::{error_log, Source as LogSource};
-pub(crate) use search::{matches as matches_query, no_matches};
+pub(crate) use search::{matches as matches_query, no_matches_in};
 
 #[derive(Clone, Copy, Default, Eq, PartialEq)]
 pub(super) enum Tab {
@@ -114,6 +114,27 @@ impl Tab {
         }
     }
 
+    /// The name the settings keep it under.
+    pub(super) fn name(self) -> &'static str {
+        match self {
+            Self::Mods => "mods",
+            Self::Worlds => "worlds",
+            Self::Packs => "packs",
+            Self::Shaders => "shaders",
+            Self::Servers => "servers",
+            Self::Logs => "logs",
+        }
+    }
+
+    /// The tab a saved name stands for. The log is never restored: it starts from the newest
+    /// line only once opened.
+    fn from_name(name: &str) -> Option<Self> {
+        Self::ALL
+            .into_iter()
+            .filter(|tab| *tab != Self::Logs)
+            .find(|tab| tab.name() == name)
+    }
+
     fn label(self) -> &'static str {
         match self {
             Self::Servers => tr("Servers"),
@@ -189,10 +210,18 @@ impl Tabs {
         self.search[tab.index()].text().trim().to_lowercase()
     }
 
-    pub(super) fn select_profile(&mut self, id: &str) {
+    /// Makes `id` the profile shown. Its searches and ticks start empty, but the tab stays: the
+    /// one in use, or on the first call after start-up the one `saved` names.
+    pub(super) fn select_profile(&mut self, id: &str, saved: Option<&str>) {
         if self.profile.as_deref() != Some(id) {
+            let restored = saved.and_then(Tab::from_name);
+            let selected = match restored {
+                Some(tab) if self.profile.is_none() && self.selected == Tab::default() => tab,
+                _ => self.selected,
+            };
             *self = Self {
                 profile: Some(id.to_owned()),
+                selected,
                 ..Self::default()
             };
         }
@@ -252,6 +281,19 @@ pub(crate) struct Content {
     pub(crate) items: Div,
 }
 
+/// What a tab shows while its list is still being read: the placeholder cards Discover shows.
+/// Placeholder rows while a tab's data is read. Under a sheet nothing is drawn: nobody sees
+/// them there, and the window draws only what the sheet needs.
+pub(crate) fn loading(covered: bool) -> Div {
+    if covered {
+        return div();
+    }
+    div()
+        .flex()
+        .flex_col()
+        .child(crate::widgets::feedback::skeleton_cards(1, 6))
+}
+
 /// An empty tab: the launcher's empty state, centred in the list's room.
 pub(crate) fn empty(title: &'static str, line: &'static str, action: Option<Stateful<Div>>) -> Div {
     crate::widgets::feedback::empty_state(title, line, action.map(|a| a.into_any_element()))
@@ -272,6 +314,8 @@ impl Launcher {
                     tabs.logs.opened();
                 }
                 tabs.selected = tab;
+                view.settings.home_tab = Some(tab.name().to_owned());
+                view.save_settings();
                 cx.notify();
             });
         })

@@ -1,6 +1,6 @@
 use super::*;
 use crate::mods::selection::bar;
-use crate::widgets::button::{button, icon_button, icon_button_opening, Look, Size, Style};
+use crate::widgets::button::{button, icon_button_opening, Look, Size, Style};
 use crate::widgets::focus::c;
 use std::{cell::Cell, rc::Rc};
 use sunrise_launcher::worlds::World;
@@ -85,9 +85,10 @@ impl Launcher {
                 ),
             )
         } else if self.worlds.list.is_empty() {
-            div()
+            // Still reading the folder: placeholders, so the tab doesn't look empty.
+            loading(self.ui.sheet.is_some() || !self.worlds.reading())
         } else if found.is_empty() {
-            search::no_matches()
+            search::no_matches(Tab::Worlds, cx)
         } else {
             let worlds = found[built].to_vec();
             let order: Rc<Vec<String>> =
@@ -202,18 +203,24 @@ impl Launcher {
             .or_insert_with(|| cx.focus_handle().tab_index(0).tab_stop(true))
             .clone();
         let on_play = focus.is_focused(window);
-        let play = icon_button(
+        // While another game runs or work holds Play, the button says why instead of doing
+        // nothing.
+        let blocked = self.play_blocked_reason();
+        let play = crate::widgets::button::icon_button_unless(
             SharedString::from(format!("alt-world-play-{}", world.folder)),
             "play",
             trf("Play {world}", &[("world", &world.name)]),
             Style::Secondary,
+            blocked,
         )
         .track_focus(&focus)
-        .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
-            cx.stop_propagation();
-            this.play_to("--world", folder.clone());
-            cx.notify();
-        }));
+        .when(blocked.is_none(), |d| {
+            d.on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+                cx.stop_propagation();
+                this.play_to("--world", folder.clone());
+                cx.notify();
+            }))
+        });
         // Where the "…" was drawn, for the menu that hangs from it.
         let drawn = Rc::new(Cell::new(gpui::Bounds::<gpui::Pixels>::default()));
         let (write, read) = (drawn.clone(), drawn);

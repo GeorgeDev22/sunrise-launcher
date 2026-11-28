@@ -5,7 +5,7 @@ use super::*;
 use crate::mods::selection::{bar, Gesture};
 use crate::multiplayer_page::{Reach, ServerMenu};
 use crate::paint::palette;
-use crate::widgets::button::{icon_button, icon_button_opening, Style};
+use crate::widgets::button::{icon_button_opening, Style};
 use std::{cell::Cell, rc::Rc, sync::Arc};
 use sunrise_launcher::server_list::Server;
 
@@ -74,6 +74,7 @@ fn join_button(
     id: String,
     address: String,
     offline: bool,
+    blocked: Option<&'static str>,
     cx: &mut Context<Launcher>,
 ) -> Stateful<Div> {
     let tip = if offline {
@@ -81,13 +82,17 @@ fn join_button(
     } else {
         tr("Join")
     };
-    icon_button(id, "play", tip, Style::Secondary).on_click(cx.listener(
-        move |this, _: &ClickEvent, _, cx| {
-            cx.stop_propagation();
-            this.play_to("--server", address.clone());
-            cx.notify();
+    // While another game runs or work holds Play, the button says why instead of doing nothing.
+    crate::widgets::button::icon_button_unless(id, "play", tip, Style::Secondary, blocked).when(
+        blocked.is_none(),
+        |d| {
+            d.on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+                cx.stop_propagation();
+                this.play_to("--server", address.clone());
+                cx.notify();
+            }))
         },
-    ))
+    )
 }
 
 /// The "…" button of a card, the one every list card has: ghost, a step brighter under the
@@ -283,6 +288,7 @@ impl Launcher {
             format!("join-server-{place}-join"),
             server.ip.clone(),
             offline,
+            self.play_blocked_reason(),
             cx,
         );
         let more = self.card_menu_button(&id, (place, false), cx);
@@ -335,11 +341,13 @@ impl Launcher {
         let answer = server
             .address
             .and_then(|address| answer_time(reach, self.multiplayer.latency.get(address).copied()));
+        let blocked = self.play_blocked_reason();
         let join = server.address.map(|address| {
             join_button(
                 format!("join-featured-{n}-join"),
                 address.to_string(),
                 reach == Some(Reach::Offline),
+                blocked,
                 cx,
             )
         });

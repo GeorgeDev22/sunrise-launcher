@@ -71,7 +71,7 @@ impl Launcher {
         let featured_cards = self.featured_list(kept, &shown, cx);
         let nothing = shown.is_empty() && found.is_empty() && hosted.is_none();
         let items = if nothing && !(query.is_empty() && none_saved) {
-            search::no_matches()
+            search::no_matches(Tab::Servers, cx)
         } else {
             let mut items = div().flex().flex_col().gap(px(18.));
             if !shown.is_empty() {

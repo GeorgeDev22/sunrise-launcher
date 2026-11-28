@@ -60,6 +60,10 @@ pub(crate) struct Facts {
     /// How many mods the game was made without.
     pub mods_off: usize,
     pub pending_mods: bool,
+    /// Play was pressed while the list of builds loaded: it goes on when the list arrives.
+    pub waiting_for_builds: bool,
+    /// The list of builds is here and none suits the selected profile.
+    pub no_build_match: bool,
 }
 
 /// Play itself: what it says, in the order the states win.
@@ -104,6 +108,8 @@ pub(crate) enum Act {
     Update,
     /// "Sign in": a start refused for want of a signed-in account opens the sign-in.
     SignIn,
+    /// "Choose build": no build suits the profile, so the chooser opens.
+    ChooseBuild,
 }
 
 /// Work Play waits for that Stop ends: a game download, a preparation, or the start of the
@@ -154,6 +160,8 @@ pub(crate) struct View {
     /// That sentence is a problem.
     pub failed: bool,
     pub act: Option<Act>,
+    /// Why Play can't be pressed, when it can't: its tooltip.
+    pub blocked: Option<&'static str>,
     /// What stops the work under way, when it can be stopped.
     pub halt: Option<Halt>,
     /// The work was asked to stop and is winding down.
@@ -272,6 +280,21 @@ impl Facts {
         self.mutating || self.preparing || self.building || self.starting
     }
 
+    /// Why a press on Play, or on a world or server's Play, would do nothing now.
+    pub(crate) fn blocked(&self) -> Option<&'static str> {
+        if !self.located {
+            Some(tr(
+                "The data folder isn't available. Fix it in Settings first.",
+            ))
+        } else if self.running || self.starting {
+            Some(tr("The game is already running."))
+        } else if self.busy() {
+            Some(tr("Wait for the current work to finish."))
+        } else {
+            None
+        }
+    }
+
     pub(crate) fn view(&self) -> View {
         let busy = self.busy();
         let main = if let Some(progress) = self.installing {
@@ -315,7 +338,15 @@ impl Facts {
             .or_else(|| step(Step::Crash, &self.crash));
         // A problem is said in one plain sentence; whatever else there is opens as a sheet,
         // word for word.
-        let brief = problem.as_ref().map(|(step, raw)| plain(*step, raw));
+        let brief = problem
+            .as_ref()
+            .map(|(step, raw)| plain(*step, raw))
+            .or_else(|| {
+                self.no_build_match.then(|| {
+                    tr("No downloadable build matches this profile. Choose a game build.")
+                        .to_string()
+                })
+            });
         // The way out belongs to the step whose problem is said, never to another's left over.
         let failed_at = problem.as_ref().map(|(step, _)| *step);
         let problem = problem.map(|(_, raw)| raw);
@@ -339,6 +370,13 @@ impl Facts {
             .map(|_| tr("A mod install couldn't be finished.").into())
             .or(brief)
             .filter(|_| !self.building)
+            // Not a problem: Play is only waiting, and goes on by itself.
+            .or_else(|| {
+                self.waiting_for_builds.then(|| {
+                    tr("Checking available builds. Play will continue when the list is ready.")
+                        .to_string()
+                })
+            })
             .or_else(|| hold.clone())
             .or_else(|| update.map(|build| trf("{build} is available", &[("build", build)])));
         let way_out = match failed_at {
@@ -355,6 +393,8 @@ impl Facts {
             })
         } else if failed_at == Some(Step::Start) && !self.signed_in {
             Some(Act::SignIn)
+        } else if self.no_build_match && failed_at.is_none() {
+            Some(Act::ChooseBuild)
         } else if failed_at == Some(Step::Build) && self.build_result.is_some() {
             Some(Act::BuildResult)
         } else if let Some(text) = problem.filter(|_| way_out.is_some() || more) {
@@ -373,14 +413,16 @@ impl Facts {
             Main::Starting | Main::Step(_) if self.start_stoppable => Some(Halt::Start),
             _ => None,
         };
+        let enabled = location_allows_action(
+            self.located,
+            busy && !matches!(main, Main::RegistryInstall(_, true)),
+        );
         View {
             main,
+            blocked: self.blocked().filter(|_| !enabled),
             halt,
             stopping: halt.is_some() && self.stopping,
-            enabled: location_allows_action(
-                self.located,
-                busy && !matches!(main, Main::RegistryInstall(_, true)),
-            ),
+            enabled,
             said,
             failed,
             act,
@@ -455,6 +497,7 @@ impl Act {
             Act::BuildResult | Act::Notice { way_out: None, .. } => tr("Details…"),
             Act::Update => tr("Update game"),
             Act::SignIn => tr("Sign in"),
+            Act::ChooseBuild => tr("Choose build"),
         }
     }
 }
@@ -490,9 +533,10 @@ impl View {
             return Some((self.main.label(), act));
         }
         match (&self.said, &self.act) {
-            (Some(said), Some(act @ (Act::BuildResult | Act::Notice { .. }))) if self.failed => {
-                Some((said.clone().into(), StripAct::Act(act.clone())))
-            }
+            (
+                Some(said),
+                Some(act @ (Act::BuildResult | Act::Notice { .. } | Act::ChooseBuild)),
+            ) if self.failed => Some((said.clone().into(), StripAct::Act(act.clone()))),
             (Some(said), _) if self.failed => Some((said.clone().into(), StripAct::Home)),
             (Some(said), Some(Act::Resolve)) => {
                 Some((said.clone().into(), StripAct::Act(Act::Resolve)))
@@ -532,7 +576,10 @@ impl Launcher {
             building: self.native_step.is_some(),
             starting: self.starting_client.is_some() || self.play_admission.is_some(),
             step: self.play_step,
-            mutating: self.mutating() || self.switch_busy(),
+            // A switch flipped on a Home card takes a moment and shows itself on its card: Play
+            // and the profile list don't turn to "Changing mods…" and back for it (the flash a
+            // flip used to make). Play still waits for it (`launch_busy`).
+            mutating: (self.mutating() && !self.ui.home.tabs.quiet) || self.switch_busy(),
             registry: self.registry_stage(),
             registry_accepts_play: self.registry_accepts_play(),
             running: self.client.is_some(),
@@ -543,6 +590,19 @@ impl Launcher {
             stopping: self.halting(),
             ..Facts::default()
         }
+    }
+
+    /// Why a world's or server's Play button should be disabled now, or None when a press
+    /// starts the game. Mirrors the refusal at the top of `play_game`.
+    pub(crate) fn play_blocked_reason(&self) -> Option<&'static str> {
+        let facts = Facts {
+            located: !self.location_unavailable,
+            ..self.launch_activity()
+        };
+        let refused = self.client.is_some()
+            || (self.launch_busy() && !self.registry_accepts_play())
+            || self.location_unavailable;
+        facts.blocked().filter(|_| refused)
     }
 
     /// A stop was asked of the game download, preparation or start under way.
@@ -611,6 +671,8 @@ impl Launcher {
                 .map(|r| crate::sheets::build_name(&r.tag)),
             mods_off: launch.map_or(0, |summary| summary.mods_off),
             pending_mods: launch.is_some_and(|summary| summary.pending_mods),
+            waiting_for_builds: self.ui.after_list.is_some(),
+            no_build_match: self.ui.no_build_match,
             ..self.launch_activity()
         }
     }
@@ -658,6 +720,7 @@ impl Launcher {
             Act::Notice { text, way_out } => self.open_notice(text.clone(), way_out.clone()),
             Act::Resolve => self.open_sheet(Sheet::Resolve),
             Act::SignIn => self.sign_in_to_play(),
+            Act::ChooseBuild => self.open_sheet(Sheet::Build),
             Act::Update => {
                 if let Some(tag) = self.game_update().map(|release| release.tag.clone()) {
                     self.open_update_picker(tag);

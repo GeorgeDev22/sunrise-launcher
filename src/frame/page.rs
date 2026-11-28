@@ -102,6 +102,11 @@ pub(crate) struct State {
     /// When Play was last pressed, for the double-click debounce (`launch_state::debounced`).
     pub play_pressed: Option<std::time::Instant>,
     pub after_install: Option<(crate::launcher_play::PlayIntent, String)>,
+    /// A Play pressed while the list of builds was still loading: it goes on when the list
+    /// arrives.
+    pub after_list: Option<crate::launcher_play::PlayIntent>,
+    /// The list of builds is here and none of them suits the selected profile.
+    pub no_build_match: bool,
     /// The sidebar's last open or close, while it may still be easing there.
     pub rail: Option<crate::motion::Fade>,
     /// How open the sidebar is in the frame being drawn, or was in the last one: sampled once

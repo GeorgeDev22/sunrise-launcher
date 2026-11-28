@@ -15,9 +15,22 @@ pub(crate) fn matches(query: &str, fields: &[&str]) -> bool {
         })
 }
 
-/// What a tab shows when its search finds nothing.
-pub(crate) fn no_matches() -> Div {
-    empty(tr("No matches"), "", None)
+/// What a tab shows when its search finds nothing, with a way back to the whole list.
+pub(super) fn no_matches(tab: Tab, cx: &mut Context<Launcher>) -> Div {
+    let index = tab.index();
+    let clear = crate::widgets::button::secondary(("home-tab-search-clear", index), tr("Clear"))
+        .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+            let tabs = &mut this.ui.home.tabs;
+            tabs.search[index].set(String::new());
+            tabs.searched(index);
+            cx.notify();
+        }));
+    empty(tr("No matches"), "", Some(clear))
+}
+
+/// [`no_matches`] for the tab of `collection`.
+pub(crate) fn no_matches_in(collection: Collection, cx: &mut Context<Launcher>) -> Div {
+    no_matches(collection.tab(), cx)
 }
 
 impl Launcher {
@@ -108,12 +121,14 @@ impl Tabs {
     /// The search of tab `index` changed: nothing stays ticked out of sight, and the list starts
     /// from its top.
     fn searched(&mut self, index: usize) {
-        let slot = Tab::ALL
-            .iter()
-            .find(|tab| tab.index() == index)
-            .and_then(|tab| tab.collection())
-            .map_or(WORLDS_PICK, Collection::pick_slot);
-        if let Some(picks) = self.picks.get_mut(slot) {
+        // Only the tab whose search changed loses its ticks; Servers and Logs tick nothing here.
+        let tab = Tab::ALL.iter().find(|tab| tab.index() == index);
+        let slot = match tab {
+            Some(Tab::Worlds) => Some(WORLDS_PICK),
+            Some(tab) => tab.collection().map(Collection::pick_slot),
+            None => None,
+        };
+        if let Some(picks) = slot.and_then(|slot| self.picks.get_mut(slot)) {
             picks.clear();
         }
         self.views[index]

@@ -106,7 +106,7 @@ impl Launcher {
             return Content {
                 count: None,
                 manage: Some(add),
-                items: div(),
+                items: tabs::loading(self.ui.sheet.is_some()),
             };
         };
         let full = snapshot.tabs.items(collection);
@@ -138,12 +138,12 @@ impl Launcher {
             return Content {
                 count: Some(count),
                 manage: Some(add),
-                items: tabs::no_matches(),
+                items: tabs::no_matches_in(collection, cx),
             };
         }
         let order: std::rc::Rc<Vec<String>> =
             std::rc::Rc::new(list.iter().map(|item| item.id.clone()).collect());
-        let rows = self.home_cards(collection, &list, &all, &order, cx);
+        let rows = self.home_cards(collection, &list, &order, cx);
         let pick_bar = self.home_pick_bar(collection, &all, &order, cx);
         self.home_set_bar(pick_bar);
         Content {
@@ -197,13 +197,11 @@ impl Launcher {
         }
     }
 
-    /// The cards of the rows the list has room to build now. `list` is what the search leaves
-    /// of `all`.
+    /// The cards of the rows the list has room to build now. `list` is what the search leaves.
     fn home_cards(
         &mut self,
         collection: Collection,
         list: &[Item],
-        all: &[Item],
         order: &std::rc::Rc<Vec<String>>,
         cx: &mut Context<Self>,
     ) -> Div {
@@ -226,27 +224,12 @@ impl Launcher {
         {
             self.ensure_v2_catalog(false);
         }
-        // A resource pack's place in the stack is its place among the packs that are on, the whole
-        // list over, not among those the search leaves. Shader packs have no stack.
-        let mut before: HashMap<&str, usize> = HashMap::new();
-        if collection == Collection::Resource {
-            let mut on = 0;
-            for item in all {
-                before.insert(item.id.as_str(), on);
-                on += usize::from(item.on);
-            }
-        }
         let ticked = self.home_pick(collection).clone();
         let mut rows = div().flex().flex_col().gap(px(tabs::GAP));
         for item in &list[built] {
             let (detail, switchable) = match &facts {
-                None => {
-                    let mut priority = before.get(item.id.as_str()).copied().unwrap_or(0);
-                    (
-                        Self::home_pack_detail(collection, item, &mut priority),
-                        true,
-                    )
-                }
+                // A pack's switch says all its line did: it has none.
+                None => (String::new(), true),
                 Some((labels, facts)) => {
                     let fact = facts.get(&item.id);
                     (

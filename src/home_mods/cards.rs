@@ -49,45 +49,24 @@ impl Launcher {
         label: Option<&HomeModFacts>,
         facts: Option<&CardFacts>,
     ) -> String {
+        // The switch says on or off and the tab says what kind: the line is only what tells
+        // this mod apart (its version, where it came from when not the registry, a problem).
         let mut parts: Vec<String> = Vec::new();
-        if let Some(kind) = label
-            .map(|label| label.kind)
-            .filter(|kind| !kind.is_empty())
-        {
-            parts.push(kind.to_owned());
-        }
+        // Native code runs with the player's rights: that one kind is worth a word.
+        parts.extend(
+            label
+                .map(|label| label.kind)
+                .filter(|kind| *kind == tr("Native"))
+                .map(str::to_owned),
+        );
         let version = facts
             .map(|facts| facts.version.clone())
             .or_else(|| item.mod_version.clone())
             .filter(|version| !version.is_empty());
         parts.extend(version);
         let badge = label.and_then(|label| label.badge).or(item.manual_badge);
-        parts.push(match badge {
-            Some(badge) => badge.label().to_owned(),
-            None => tr("Sunrise registry").to_owned(),
-        });
+        parts.extend(badge.map(|badge| badge.label().to_owned()));
         parts.extend(label.and_then(|label| label.status.clone()));
         parts.join(" · ")
-    }
-
-    /// The muted line under a pack's name: whether it is on, and for a resource pack its place
-    /// in the stack. Shader packs have no stack: one is on, or none.
-    pub(super) fn home_pack_detail(
-        collection: Collection,
-        item: &Item,
-        priority: &mut usize,
-    ) -> String {
-        if collection == Collection::Shader {
-            return if item.on { tr("On") } else { tr("Off") }.to_owned();
-        }
-        if item.on {
-            *priority += 1;
-            trf(
-                "Enabled · {priority}",
-                &[("priority", &priority.to_string())],
-            )
-        } else {
-            tr("Off").to_owned()
-        }
     }
 }

@@ -243,7 +243,9 @@ impl Launcher {
         if self.accounts.accounts.is_empty() {
             let p = palette();
             let label = tr("Sign in with Microsoft");
-            let icon_only = compact && self.bar_width() < 750.;
+            // By the window's width alone, so the sidebar being open or folded doesn't change
+            // the chip: at one window width it always looks the same.
+            let icon_only = compact && self.window_width < 750.;
             // Figma: a small raised chip, the Microsoft mark and "Sign in".
             return div()
                 .id("account-sign-in")

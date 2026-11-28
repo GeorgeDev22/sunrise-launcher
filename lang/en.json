@@ -3080,5 +3080,9 @@
   "Add skin": "Add skin",
   "Open page": "Open page",
   "Skip this version": "Skip this version",
-  "Import from another launcher": "Import from another launcher"
+  "Import from another launcher": "Import from another launcher",
+  "Checking available builds. Play will continue when the list is ready.": "Checking available builds. Play will continue when the list is ready.",
+  "The data folder isn't available. Fix it in Settings first.": "The data folder isn't available. Fix it in Settings first.",
+  "Wait for the current work to finish.": "Wait for the current work to finish.",
+  "Choose build": "Choose build"
 }

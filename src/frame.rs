@@ -128,12 +128,22 @@ impl Launcher {
                     ),
                 )
             } else {
-                crate::home::Art::Scene(self.ui.backdrop.render(
-                    &self.settings,
-                    &self.theme,
-                    photo.clone(),
-                    window,
-                ))
+                // A built-in theme's sky shows only stars in a banner's height: its mountains
+                // stand over it, in the theme's own colours.
+                let mountains = photo.is_none()
+                    && matches!(
+                        sunrise_launcher::themes::resolve(self.settings.theme.as_deref()),
+                        sunrise_launcher::themes::Resolved::Builtin(_)
+                    );
+                let scene =
+                    self.ui
+                        .backdrop
+                        .render(&self.settings, &self.theme, photo.clone(), window);
+                crate::home::Art::Scene(if mountains {
+                    scene.child(crate::home::tinted_mountains(&self.theme.night))
+                } else {
+                    scene
+                })
             }
         });
         crate::selectable::begin();

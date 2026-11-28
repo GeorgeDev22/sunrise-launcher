@@ -416,7 +416,7 @@ impl Launcher {
                     .flex()
                     .flex_col()
                     .child(name)
-                    .child(muted(detail).truncate()),
+                    .when(!detail.is_empty(), |d| d.child(muted(detail).truncate())),
             )
             .child(controls)
             .on_click(cx.listener(move |this, ev: &ClickEvent, _, cx| {

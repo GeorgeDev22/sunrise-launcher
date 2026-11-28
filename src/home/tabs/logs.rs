@@ -350,7 +350,15 @@ impl Launcher {
     ) -> Div {
         if !self.choose_source(&instance.home, cx) {
             // What each source has is still being read.
-            return logs_panel(strip, inset, div().flex_1(), None, None);
+            return logs_panel(
+                strip,
+                inset,
+                div()
+                    .flex_1()
+                    .child(super::loading(self.ui.sheet.is_some())),
+                None,
+                None,
+            );
         }
         let source = self.ui.home.tabs.logs.source;
         let folder = source.folder(&instance.home);
@@ -439,10 +447,18 @@ impl Launcher {
             };
         }
         let body = if shown.lines.is_empty() {
+            let clear = (!self.ui.home.tabs.logs.search.text().trim().is_empty()).then(|| {
+                secondary("home-logs-search-clear", tr("Clear")).on_click(cx.listener(
+                    |this, _: &ClickEvent, _, cx| {
+                        this.ui.home.tabs.logs.search.set(String::new());
+                        cx.notify();
+                    },
+                ))
+            });
             empty_state(
                 tr("No line matches"),
                 tr("Clear the search or pick All to see the whole log."),
-                None,
+                clear.map(|clear| clear.into_any_element()),
             )
         } else {
             self.log_list(&shown.lines, shown.revision, cx)
@@ -465,7 +481,9 @@ impl Launcher {
             .on_click(move |_, _, cx| open_logs(cx, &folder))
             .into_any_element();
         match nothing {
-            Nothing::Loading => div().flex_1(),
+            Nothing::Loading => div()
+                .flex_1()
+                .child(super::loading(self.ui.sheet.is_some())),
             Nothing::NoLog => nothing_here(self.ui.home.tabs.logs.source, open),
             Nothing::Failed(error) => empty_state(
                 tr("Could not read this log"),

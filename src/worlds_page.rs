@@ -43,6 +43,11 @@ impl Default for Worlds {
 }
 
 impl Worlds {
+    /// The folder is being read now: what Home shows placeholders for.
+    pub(crate) fn reading(&self) -> bool {
+        self.reading
+    }
+
     /// Read again on the next frame: the game may have saved, or an action changed the list.
     pub(super) fn stale(&mut self) {
         self.fresh = false;

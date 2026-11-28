@@ -11,6 +11,8 @@ use sunrise_launcher::worlds::World;
 pub(crate) mod tabs;
 
 mod banner;
+mod mountains;
+pub(crate) use mountains::tinted as tinted_mountains;
 
 /// A world's picture in a row.
 const WORLD_ICON: f32 = 40.;
@@ -224,7 +226,10 @@ impl Launcher {
                 .child(tr("Getting ready…"))
                 .into_any_element();
         };
-        self.ui.home.tabs.select_profile(&instance.id);
+        self.ui
+            .home
+            .tabs
+            .select_profile(&instance.id, self.settings.home_tab.as_deref());
         let compact = self.window_width < 960. || self.window_height < 680.;
         let inset = if compact { 16. } else { INSET };
         let header = self.profile_header(&instance, compact, window, cx);

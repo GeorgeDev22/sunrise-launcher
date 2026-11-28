@@ -19,6 +19,28 @@ impl gpui::AssetSource for Assets {
                 "../assets/media/banner-light.svg"
             ))));
         }
+        for (name, bytes) in [
+            (
+                "banner-ridge-far.svg",
+                &include_bytes!("../assets/media/banner-ridge-far.svg")[..],
+            ),
+            (
+                "banner-ridge-mid.svg",
+                &include_bytes!("../assets/media/banner-ridge-mid.svg")[..],
+            ),
+            (
+                "banner-ridge-near.svg",
+                &include_bytes!("../assets/media/banner-ridge-near.svg")[..],
+            ),
+            (
+                "banner-trees.svg",
+                &include_bytes!("../assets/media/banner-trees.svg")[..],
+            ),
+        ] {
+            if path == name {
+                return Ok(Some(Cow::Borrowed(bytes)));
+            }
+        }
         if path == "dawn.webp" {
             return Ok(Some(Cow::Borrowed(include_bytes!(
                 "../assets/media/dawn.webp"

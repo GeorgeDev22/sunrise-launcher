@@ -292,6 +292,10 @@ pub struct Settings {
     /// Where Home's profile header stands in its banner.
     #[serde(default)]
     pub header_align: HeaderAlign,
+    /// The tab Home shows under the banner, by name; kept across profiles and restarts. Unset
+    /// is Worlds.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub home_tab: Option<String>,
 }
 
 impl Settings {
@@ -428,6 +432,9 @@ impl Settings {
                 .is_some_and(|v| !v.is_boolean())
             {
                 fields.remove("sidebar_expanded");
+            }
+            if fields.get("home_tab").is_some_and(|v| !v.is_string()) {
+                fields.remove("home_tab");
             }
             // A bad dismissal should only restore the full update control.
             if fields

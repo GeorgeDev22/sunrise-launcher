@@ -14,6 +14,8 @@ impl Launcher {
         self.play_registry_notices.clear();
         self.crash = None;
         self.install_error = None;
+        self.ui.after_list = None;
+        self.ui.no_build_match = false;
         let Some(instance) = self.selected_instance() else {
             return;
         };
@@ -102,18 +104,14 @@ impl Launcher {
                 self.ui.after_install = Some((intent, release.tag.clone()));
                 self.install(&release);
             } else {
-                self.client_error = Some(match &self.releases {
-                    Load::Loading => {
-                        tr("Checking available builds. Press Play when the list is ready.").into()
+                match &self.releases {
+                    // The list is on its way: Play goes on by itself when it arrives.
+                    Load::Loading => self.ui.after_list = Some(intent),
+                    Load::Failed(e) => {
+                        self.client_error = Some(e.clone());
+                        self.check_updates(UpdateCheck::Startup);
                     }
-                    Load::Failed(e) => e.clone(),
-                    Load::Ready(_) => {
-                        tr("No downloadable build matches this profile. Choose a game build.")
-                            .into()
-                    }
-                });
-                if matches!(self.releases, Load::Failed(_)) {
-                    self.check_updates(UpdateCheck::Startup);
+                    Load::Ready(_) => self.ui.no_build_match = true,
                 }
             }
             return;
@@ -136,6 +134,7 @@ impl Launcher {
     }
 
     pub(crate) fn launch_busy(&self) -> bool {
-        self.launch_activity().busy()
+        // `launch_activity` leaves out a card's quick switch; Play still waits for it.
+        self.launch_activity().busy() || self.mutating()
     }
 }

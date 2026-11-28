@@ -186,6 +186,22 @@ pub(crate) fn icon_button(
     icon_button_opening(id, icon, tooltip, style, false)
 }
 
+/// An [`icon_button`] that can't be pressed now: faded, with `why` as its tooltip in place of
+/// what it does. The caller leaves off the click while it is `Some`.
+pub(crate) fn icon_button_unless(
+    id: impl Into<ElementId>,
+    icon: &'static str,
+    tooltip: impl Into<SharedString>,
+    style: Style,
+    why: Option<&'static str>,
+) -> Stateful<Div> {
+    match why {
+        Some(why) => icon_only(id, Look::new(style, Size::Medium).icon(icon).disabled(true))
+            .tooltip(crate::glass_ui::tip(why)),
+        None => icon_button(id, icon, tooltip, style),
+    }
+}
+
 /// An [`icon_button`] that opens a menu, popover or dialog: while that is `open` its tooltip
 /// stays away, so it never covers what the button opened.
 pub(crate) fn icon_button_opening(
@@ -235,9 +251,27 @@ fn make(id: ElementId, look: Look, square: bool, text: Option<SharedString>) -> 
         .text_size(px(size.text()))
         .font_weight(FontWeight::MEDIUM)
         .when(style == Style::Primary, |d| d.bg(c(palette().accent)))
+        // An enabled Primary stands off the page: a faint edge toward its ink and a soft
+        // shadow, so a pale accent still reads as a live button and not a dimmed one.
+        .when(style == Style::Primary && !look.disabled, |d| {
+            let p = palette();
+            d.border_color(mix(c(p.accent), c(p.accent_on), 0.3))
+                .shadow(vec![gpui::BoxShadow {
+                    color: gpui::hsla(0., 0., 0., 0.35),
+                    offset: gpui::point(px(0.), px(2.)),
+                    blur_radius: px(8.),
+                    spread_radius: px(0.),
+                    inset: false,
+                }])
+        })
         .focus_visible(|s| s.shadow(focus_ring(palette().focus)));
     if look.disabled {
+        // A disabled Primary sinks into the page: its fill leans toward the background as well
+        // as being faded, so it can't be taken for the accent at rest.
+        let sunk = (style == Style::Primary)
+            .then(|| mix(c(palette().accent), c(palette().background), 0.6));
         return el
+            .when_some(sunk, |d, fill| d.bg(fill))
             .opacity(crate::theme::DISABLED)
             .cursor_default()
             .tab_stop(false)

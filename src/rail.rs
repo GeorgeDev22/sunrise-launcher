@@ -118,13 +118,6 @@ impl Launcher {
         self.save_settings();
     }
 
-    /// The window's width less what the sidebar takes beyond its closed width, as it is drawn
-    /// now: what the top bar's narrow layouts go by, so they change when the room does, part
-    /// way through an ease, not on the press that starts it.
-    pub(crate) fn bar_width(&self) -> f32 {
-        self.window_width - (rail_width(self.rail_open()) - CLOSED)
-    }
-
     /// How open the sidebar is drawn: 0 closed, 1 open, between while it eases. The frame's
     /// one sample (`frame::State::rail_drawn`): a part built later in the same frame never sees
     /// a width the rail wasn't drawn at.

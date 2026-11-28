@@ -291,6 +291,14 @@ impl Launcher {
     ) -> Stateful<Div> {
         let at = self.ui.home.picker.clone();
         let build_open = self.ui.sheet == Some(Sheet::Build);
+        // While work runs, the chooser does nothing: it looks off and says why.
+        let blocked: Option<SharedString> =
+            (self.launch_busy() || self.client.is_some()).then(|| {
+                self.play_blocked_reason()
+                    .unwrap_or_else(|| tr("Wait for the current work to finish."))
+                    .into()
+            });
+        let live = blocked.is_none();
         let p = palette();
         // A quiet picker under Play: the build's glyph, its name and age, a chevron. No fill
         // until the pointer is on it.
@@ -304,11 +312,16 @@ impl Launcher {
             .h(px(28.))
             .px(px(8.))
             .rounded(crate::tokens::r(crate::tokens::R_CONTROL))
-            .cursor_pointer()
             .text_size(px(tokens::LABEL))
             .text_color(rgb(p.text))
-            .hover(move |d| d.bg(rgb(p.hover)))
-            .reach()
+            .when(live, |d| {
+                d.cursor_pointer()
+                    .hover(move |d| d.bg(rgb(p.hover)))
+                    .reach()
+            })
+            .when(!live, |d| {
+                d.cursor_default().opacity(crate::theme::DISABLED)
+            })
             .child(crate::glass_ui::icon(
                 "package-01",
                 16.,
@@ -325,9 +338,10 @@ impl Launcher {
                         rgb(p.muted).into(),
                     )),
             )
-            .when_some(tag, |d, tag| {
-                d.tooltip(crate::glass_ui::tip_unless(build_open, tag))
-            })
+            .when_some(
+                blocked.clone().or_else(|| tag.map(SharedString::from)),
+                |d, tip| d.tooltip(crate::glass_ui::tip_unless(build_open && live, tip)),
+            )
             .child(
                 gpui::canvas(
                     move |bounds, window, cx| {
@@ -345,14 +359,17 @@ impl Launcher {
                 .inset_0(),
             );
         // It sinks a pixel while held, as the shared dropdown's field does.
-        crate::widgets::press(change, &SharedString::from("alt-build"), |d| d.top(px(1.))).on_click(
-            cx.listener(|this, _, _, cx| {
-                if !this.launch_busy() && this.client.is_none() {
-                    this.open_sheet(Sheet::Build);
-                }
-                cx.notify();
-            }),
-        )
+        let change = if live {
+            crate::widgets::press(change, &SharedString::from("alt-build"), |d| d.top(px(1.)))
+        } else {
+            change
+        };
+        change.on_click(cx.listener(|this, _, _, cx| {
+            if !this.launch_busy() && this.client.is_none() {
+                this.open_sheet(Sheet::Build);
+            }
+            cx.notify();
+        }))
     }
 
     /// Play: a Primary button at Play's height. It is still the one entry point for Play's
@@ -409,9 +426,12 @@ impl Launcher {
             .text_size(px(tokens::LEAD))
             .font_weight(FontWeight::SEMIBOLD)
             // Nothing is added to the page: signed out, the tooltip says Play signs in first.
-            .when_some(view.main.tooltip(), |d, text| {
-                d.tooltip(crate::glass_ui::tip(text))
-            });
+            .when_some(
+                view.main
+                    .tooltip()
+                    .or_else(|| view.blocked.map(SharedString::from)),
+                |d, text| d.tooltip(crate::glass_ui::tip(text)),
+            );
         if view.enabled {
             play.on_click(cx.listener(move |this, _, _, cx| {
                 this.cat_off_play();
