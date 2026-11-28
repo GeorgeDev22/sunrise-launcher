@@ -420,7 +420,20 @@ impl Launcher {
         let shown = |d: Div, always: bool| d.absolute().opacity(if always { 1. } else { 0.55 });
         [
             shown(div().top(px(14.)).left(px(14.)).child(tick), ticked),
-            shown(div().top(px(14.)).right(px(14.)).child(menu), open),
+            // On a raised square of its own, so it reads as a button and not as part of the
+            // picture under it.
+            shown(
+                div()
+                    .top(px(10.))
+                    .right(px(10.))
+                    .rounded(crate::tokens::r(crate::tokens::R_CONTROL))
+                    .bg(rgb(palette().raised))
+                    .border_1()
+                    .border_color(rgb(palette().line))
+                    .shadow_sm()
+                    .child(menu),
+                true,
+            ),
         ]
     }
 }

@@ -89,6 +89,16 @@ impl Launcher {
         } else {
             tr("Customize")
         };
+        // A saved theme can be deleted from here too (it goes to the Trash), not only from
+        // its tile's menu.
+        let delete = saved.clone().map(|slug| {
+            crate::widgets::button::danger("alt-current-delete", tr("Delete")).on_click(
+                cx.listener(move |this, _: &ClickEvent, window, cx| {
+                    this.theme_delete(std::slice::from_ref(&slug), window);
+                    cx.notify();
+                }),
+            )
+        });
         let edit = secondary("alt-colours-customize", label).on_click(cx.listener(
             move |this, _: &ClickEvent, window, cx| {
                 match &saved {
@@ -129,7 +139,8 @@ impl Launcher {
                     .items_center()
                     .gap(px(6.))
                     .child(share)
-                    .child(edit),
+                    .child(edit)
+                    .children(delete),
             )
     }
 }
