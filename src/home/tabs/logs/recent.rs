@@ -29,17 +29,16 @@ pub(super) fn most_recent(facts: &[Fact]) -> Option<Source> {
     best.map(|f| f.source)
 }
 
-/// The sources the dropdown lists, in its order: the populated ones, and `keep` even when it has
-/// nothing (the log an error pointed at).
-pub(super) fn listed(facts: &[Fact], keep: Option<Source>) -> Vec<Source> {
+/// The sources the dropdown lists, in its order, each with whether it has anything: all of
+/// them, so each can be picked and says what it holds (or that it holds nothing yet).
+pub(super) fn listed(facts: &[Fact]) -> Vec<(Source, bool)> {
     Source::ALL
         .iter()
-        .copied()
-        .filter(|source| {
-            Some(*source) == keep
-                || facts
-                    .iter()
-                    .any(|fact| fact.source == *source && fact.populated)
+        .map(|source| {
+            let populated = facts
+                .iter()
+                .any(|fact| fact.source == *source && fact.populated);
+            (*source, populated)
         })
         .collect()
 }
@@ -211,18 +210,23 @@ mod tests {
     }
 
     #[test]
-    fn only_populated_sources_are_listed() {
+    fn every_source_is_listed_with_whether_it_has_anything() {
         let facts = [
             fact(Source::Game, false, None),
             fact(Source::Latest, true, Some(1)),
             fact(Source::Build, true, Some(2)),
         ];
-        assert_eq!(listed(&facts, None), [Source::Latest, Source::Build]);
         assert_eq!(
-            listed(&facts, Some(Source::Crashes)),
-            [Source::Latest, Source::Crashes, Source::Build]
+            listed(&facts),
+            [
+                (Source::Game, false),
+                (Source::Latest, true),
+                (Source::Crashes, false),
+                (Source::Launcher, false),
+                (Source::Build, true),
+            ]
         );
-        assert!(listed(&[], None).is_empty());
+        assert!(listed(&[]).iter().all(|(_, populated)| !populated));
     }
 
     #[test]

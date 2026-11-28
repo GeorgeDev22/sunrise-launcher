@@ -281,18 +281,33 @@ pub(crate) struct Content {
     pub(crate) items: Div,
 }
 
-/// What a tab shows while its list is still being read: the placeholder cards Discover shows.
-/// Placeholder rows while a tab's data is read. Under a sheet nothing is drawn: nobody sees
+/// What a tab shows while its list is still being read: the placeholder cards Discover shows,
+/// once the read has taken a noticeable while (`LOADING_SHOWS`). Most reads land sooner, and a
+/// skeleton for a frame or two is only a flash. Under a sheet nothing is drawn: nobody sees
 /// them there, and the window draws only what the sheet needs.
 pub(crate) fn loading(covered: bool) -> Div {
     if covered {
         return div();
     }
+    let cards = crate::widgets::feedback::skeleton_cards(1, 6);
+    if crate::motion::still() {
+        return div().flex().flex_col().child(cards);
+    }
+    let wait = LOADING_SHOWS.as_secs_f32() / (LOADING_SHOWS + LOADING_FADE).as_secs_f32();
     div()
         .flex()
         .flex_col()
-        .child(crate::widgets::feedback::skeleton_cards(1, 6))
+        .child(div().child(cards).with_animation(
+            "home-tab-loading",
+            gpui::Animation::new(LOADING_SHOWS + LOADING_FADE),
+            move |d, t| d.opacity(((t - wait) / (1. - wait)).clamp(0., 1.)),
+        ))
 }
+
+/// How long a tab's read may take before its placeholders show, and how long they take to fade
+/// in.
+const LOADING_SHOWS: std::time::Duration = std::time::Duration::from_millis(300);
+const LOADING_FADE: std::time::Duration = std::time::Duration::from_millis(200);
 
 /// An empty tab: the launcher's empty state, centred in the list's room.
 pub(crate) fn empty(title: &'static str, line: &'static str, action: Option<Stateful<Div>>) -> Div {

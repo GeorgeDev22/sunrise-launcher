@@ -10,8 +10,8 @@ use crate::widgets::feedback::{banner, empty_state, empty_state_icon, Tone};
 use menus::Menu;
 use recent::{Auto, Fact};
 use share::SharedRow;
+use sources::nothing_here;
 pub(crate) use sources::Source;
-use sources::{no_logs_yet, nothing_here};
 use sunrise_launcher::game_log;
 use tail::{FileLog, Tail};
 use view::severity;
@@ -122,7 +122,7 @@ pub(super) struct Logs {
     scan_checked: Option<std::time::Instant>,
     scanning: bool,
     /// The sources the dropdown lists: those with something in them.
-    sources: Vec<Source>,
+    sources: Vec<(Source, bool)>,
     auto: Auto,
     /// The revision of the session's lines at the last draw, and when it last moved.
     run_revision: Option<u64>,
@@ -255,8 +255,7 @@ impl Launcher {
         if let Some(next) = logs.auto.decide(home, current, &facts) {
             logs.switch(next);
         }
-        let keep = logs.auto.pinned.then_some(logs.source);
-        logs.sources = recent::listed(&facts, keep);
+        logs.sources = recent::listed(&facts);
         true
     }
 
@@ -348,27 +347,13 @@ impl Launcher {
         window: &Window,
         cx: &mut Context<Self>,
     ) -> Div {
-        if !self.choose_source(&instance.home, cx) {
-            // What each source has is still being read.
-            return logs_panel(
-                strip,
-                inset,
-                div()
-                    .flex_1()
-                    .child(super::loading(self.ui.sheet.is_some())),
-                None,
-                None,
-            );
+        // While what each source has is still being read (a moment), the tab is drawn as it
+        // will be, every source taken as empty: no frame without the row of controls.
+        if !self.choose_source(&instance.home, cx) && self.ui.home.tabs.logs.sources.is_empty() {
+            self.ui.home.tabs.logs.sources = recent::listed(&[]);
         }
         let source = self.ui.home.tabs.logs.source;
         let folder = source.folder(&instance.home);
-        if self.ui.home.tabs.logs.sources.is_empty() {
-            let logs_folder = Source::Game.folder(&instance.home);
-            let open = folder_button("home-logs-folder-empty")
-                .on_click(move |_, _, cx| open_logs(cx, &logs_folder))
-                .into_any_element();
-            return logs_panel(strip, inset, no_logs_yet(open), None, None);
-        }
         if !self.log_is_run(&instance.home) {
             self.follow_source(&instance.home, &folder, cx);
         }

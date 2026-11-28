@@ -153,9 +153,13 @@ impl Launcher {
     fn source_picker(&self, cx: &mut Context<Self>) -> Div {
         let current = self.ui.home.tabs.logs.source;
         let listed = self.ui.home.tabs.logs.sources.clone();
+        // Every source, the empty ones saying so: picked, each shows what it would hold.
         let choices = listed
             .iter()
-            .map(|source| Choice::new(source.label(), *source == current))
+            .map(|(source, populated)| Choice {
+                sub: (!populated).then(|| tr("Nothing yet").into()),
+                ..Choice::new(source.label(), *source == current)
+            })
             .collect();
         self.picker(
             cx,
@@ -164,7 +168,7 @@ impl Launcher {
             Some("computer-terminal-01"),
             choices,
             move |this, n| {
-                if let Some(source) = listed.get(n) {
+                if let Some((source, _)) = listed.get(n) {
                     let logs = &mut this.ui.home.tabs.logs;
                     logs.switch(*source);
                     logs.auto.picked_by_hand();
