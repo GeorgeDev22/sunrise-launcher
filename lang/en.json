@@ -3085,5 +3085,6 @@
   "The data folder isn't available. Fix it in Settings first.": "The data folder isn't available. Fix it in Settings first.",
   "Wait for the current work to finish.": "Wait for the current work to finish.",
   "Choose build": "Choose build",
-  "Nothing yet": "Nothing yet"
+  "Nothing yet": "Nothing yet",
+  "Kind": "Kind"
 }

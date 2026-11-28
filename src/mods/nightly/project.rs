@@ -314,6 +314,7 @@ impl Launcher {
                 action: Some(actions),
                 gallery: None,
                 side: Some(side),
+                side_first: false,
             },
             std::iter::empty(),
         )

@@ -110,8 +110,8 @@ impl Launcher {
         }
     }
 
-    /// The ratings block of mod `id`'s page: its title with the count beside it, then the stars.
-    pub(super) fn rating_block(&self, id: &str, cx: &mut Context<Self>) -> Div {
+    /// The ratings row of mod `id`'s page: what to do and the count on the left, the stars on the right.
+    pub(super) fn rating_row(&self, id: &str, cx: &mut Context<Self>) -> Div {
         let p = palette();
         let r = &self.mods_state.ratings;
         let beside = match r.totals.as_ref().map(|t| t.get(id)) {
@@ -128,28 +128,44 @@ impl Launcher {
             }),
             Some(_) => Some(tr("none yet").to_owned()),
         };
-        let heading = div()
-            .flex()
-            .items_baseline()
-            .gap(px(8.))
-            .child(
-                div()
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .text_size(px(tokens::LABEL))
-                    .child(tr("Ratings")),
-            )
-            .children(beside.map(muted));
-        let mut block = div().flex().flex_col().gap(px(8.)).child(heading);
         let account = self.accounts.selected().map(|a| &a.uuid);
-        if account.is_none() {
-            return block.child(muted(tr("Sign in to rate this mod.")));
-        }
         let mine = match r.account.as_ref() == account {
             true => r.mine.get(id).copied().flatten().unwrap_or(0),
             false => 0,
         };
         let sending = r.sending.as_deref() == Some(id);
-        let mut stars = div().flex().items_center().gap(px(4.));
+        let title = if sending {
+            tr("Sending…")
+        } else if mine > 0 {
+            tr("Your rating")
+        } else {
+            tr("Rate this mod")
+        };
+        let left = div()
+            .flex_1()
+            .min_w_0()
+            .flex()
+            .flex_col()
+            .child(
+                div()
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .text_size(px(tokens::LABEL))
+                    .child(title),
+            )
+            .children(beside.map(muted));
+        let mut row = div()
+            .flex()
+            .items_center()
+            .justify_between()
+            .gap(px(12.))
+            .child(left);
+        let mut block = div().flex().flex_col().gap(px(8.));
+        if account.is_none() {
+            return block
+                .child(row)
+                .child(muted(tr("Sign in to rate this mod.")));
+        }
+        let mut stars = div().flex().flex_none().items_center().gap(px(2.));
         for n in 1..=5u8 {
             let lit = n <= mine;
             let star = div()
@@ -158,7 +174,7 @@ impl Launcher {
                 .rounded(crate::tokens::r(crate::tokens::R_SMALL))
                 .child(crate::glass_ui::icon(
                     if lit { "star-filled" } else { "star" },
-                    28.,
+                    22.,
                     c(if lit { p.accent } else { p.muted }),
                 ));
             stars = stars.child(if sending {
@@ -173,13 +189,8 @@ impl Launcher {
                     }))
             });
         }
-        block = block.child(stars).child(muted(if sending {
-            tr("Sending…")
-        } else if mine > 0 {
-            tr("Your rating")
-        } else {
-            tr("Rate this mod")
-        }));
+        row = row.child(stars);
+        block = block.child(row);
         match &r.error {
             Some((mod_id, why)) if mod_id == id => block.child(note(why.clone())),
             _ => block,

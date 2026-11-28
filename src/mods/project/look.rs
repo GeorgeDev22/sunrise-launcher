@@ -5,12 +5,25 @@ use super::*;
 
 /// The action column beside a header, and the About column beside the body.
 pub(in crate::mods) const ACTION_WIDTH: f32 = 240.;
-pub(in crate::mods) const SIDE_WIDTH: f32 = 320.;
+pub(in crate::mods) const SIDE_WIDTH: f32 = 340.;
 
 /// A rounded plate with a hairline edge, for a block of rows or a side panel.
 pub(in crate::mods) fn card() -> Div {
     div()
         .rounded(tokens::r(tokens::R_CARD))
+        .border_1()
+        .border_color(palette().rule())
+        .bg(palette().card())
+}
+
+/// The raised plate at the top of a side column: the page's one action and what goes with it.
+pub(in crate::mods) fn action_card() -> Div {
+    div()
+        .flex()
+        .flex_col()
+        .gap(px(14.))
+        .p(px(18.))
+        .rounded(px(12.))
         .border_1()
         .border_color(palette().rule())
         .bg(palette().card())

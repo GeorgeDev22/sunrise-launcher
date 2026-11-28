@@ -348,6 +348,7 @@ impl Launcher {
                 action: Some(action_col),
                 gallery,
                 side: Some(side),
+                side_first: false,
             },
             body,
         )

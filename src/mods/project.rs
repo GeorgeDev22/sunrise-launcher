@@ -32,6 +32,9 @@ pub(in crate::mods) struct Layout {
     pub gallery: Option<Div>,
     /// The About card and the like, beside the body on a wide window.
     pub side: Option<Div>,
+    /// On a wide window, `side` starts level with the head and the left column (head, gallery,
+    /// body) sits beside it, the side column sticking as the page scrolls.
+    pub side_first: bool,
 }
 
 impl Launcher {
@@ -519,6 +522,7 @@ impl Launcher {
                 action: Some(actions),
                 gallery: None,
                 side,
+                side_first: false,
             },
             unreviewed.into_iter().map(IntoElement::into_any_element),
         )
@@ -540,9 +544,11 @@ impl Launcher {
             action,
             gallery,
             side,
+            side_first,
         } = layout;
         let scroll = crate::frame::scrolls(key);
         let wide = self.content_width() >= 860.;
+        let from_top = wide && side_first && side.is_some();
         let (top_action, above_action) = match (wide, action) {
             (true, action) => (
                 action.map(|a| a.w(px(look::ACTION_WIDTH)).flex_none()),
@@ -550,11 +556,12 @@ impl Launcher {
             ),
             (false, action) => (None, action),
         };
+        let columns_at = if from_top { 1 } else { 2 }; // the page's child index
         let (beside, above_side) = match (wide, side) {
             (true, Some(side)) => (
                 Some(
                     side.relative()
-                        .top(px(self.mods_sticky.shift(&scroll, 1, 1)))
+                        .top(px(self.mods_sticky.shift_in(&scroll, columns_at, 1, 16.)))
                         .w(px(look::SIDE_WIDTH))
                         .flex_none(),
                 ),
@@ -562,20 +569,18 @@ impl Launcher {
             ),
             (_, side) => (None, side),
         };
-        let top = div()
-            .flex()
-            .flex_wrap()
-            .items_start()
-            .justify_between()
-            .gap(px(24.))
-            .child(div().flex_1().min_w(px(280.)).min_w_0().child(head))
-            .children(top_action);
+        let top = head_row(head, top_action);
+        let (top_above, top_inside) = match from_top {
+            true => (None, Some(top)),
+            false => (Some(top), None),
+        };
         let left = div()
             .flex_1()
             .min_w_0()
             .flex()
             .flex_col()
             .gap(px(20.))
+            .children(top_inside)
             .children(above_action)
             .children(above_side)
             .children(gallery)
@@ -592,7 +597,7 @@ impl Launcher {
                     .flex_col()
                     .gap(px(20.))
                     .child(header)
-                    .child(top)
+                    .children(top_above)
                     .child(
                         div()
                             .id("alt-project-columns")
@@ -607,6 +612,18 @@ impl Launcher {
             ))
             .into_any_element()
     }
+}
+
+/// The head with the action column, if it has one, to its right.
+fn head_row(head: Div, action: Option<Div>) -> Div {
+    div()
+        .flex()
+        .flex_wrap()
+        .items_start()
+        .justify_between()
+        .gap(px(24.))
+        .child(div().flex_1().min_w(px(280.)).min_w_0().child(head))
+        .children(action)
 }
 
 /// The build a release was made for, by its short commit too: two Dev builds can share a day.

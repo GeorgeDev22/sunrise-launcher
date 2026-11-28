@@ -227,6 +227,9 @@ pub(crate) fn icon_only(id: impl Into<ElementId>, look: Look) -> Stateful<Div> {
 /// press, its icon and label, and the keyboard ring. `square` makes it as wide as it is tall, with
 /// no side padding.
 fn make(id: ElementId, look: Look, square: bool, text: Option<SharedString>) -> Stateful<Div> {
+    // A label wider than the room a full-width button is given ends in an ellipsis rather than
+    // running out of the button; a button the width of its own label never cuts it.
+    let text = text.map(|text| div().min_w_0().truncate().child(text));
     // The hover and press state is keyed by the id's text, as the other shared controls key it.
     let key = SharedString::from(id.to_string());
     let (style, size) = (look.style, look.size);

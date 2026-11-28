@@ -3,7 +3,7 @@
 //! installs through the ordinary registry install and is its own afterwards; the collection owns
 //! nothing.
 use super::model::discover_v2::{V2Card, V2Collection};
-use super::project::look::{action_column, card, head, muted, section};
+use super::project::look::{action_card, card, head, muted, section};
 use super::project::prose;
 use super::ui::*;
 use super::*;
@@ -152,22 +152,19 @@ impl Launcher {
                 }
             }
         };
-        let action_col = action_column()
+        let side = action_card()
             .child(action)
-            .child(muted(trf(
-                "{picked} of {all} selected",
-                &[
-                    ("picked", &picked_count.to_string()),
-                    ("all", &collection.members.len().to_string()),
-                ],
-            )))
-            .children(self.registry_card_outcome(&id, cx));
-
-        let side = card()
-            .p(px(16.))
-            .flex()
-            .flex_col()
-            .gap(px(8.))
+            .child(
+                muted(trf(
+                    "{picked} of {all} selected",
+                    &[
+                        ("picked", &picked_count.to_string()),
+                        ("all", &collection.members.len().to_string()),
+                    ],
+                ))
+                .text_center(),
+            )
+            .children(self.registry_card_outcome(&id, cx))
             .child(muted(tr(
                 "The picked mods and what they need install together. Each one then updates and is removed on its own, from Installed.",
             )));
@@ -183,9 +180,10 @@ impl Launcher {
             super::project::Layout {
                 header,
                 head: header_block,
-                action: Some(action_col),
+                action: None,
                 gallery: None,
                 side: Some(side),
+                side_first: true,
             },
             body,
         )

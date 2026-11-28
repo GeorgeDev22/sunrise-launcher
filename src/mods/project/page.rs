@@ -320,7 +320,7 @@ impl Launcher {
                 ),
             )
             .w_full()
-            .h(px(48.));
+            .h(px(tokens::ACTION));
             if busy {
                 dim(b).into_any_element()
             } else {
@@ -341,7 +341,7 @@ impl Launcher {
                 Look::new(Style::Primary, Size::Medium).icon("download-04"),
             )
             .w_full()
-            .h(px(48.))
+            .h(px(tokens::ACTION))
             .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
                 this.add_v2(id.clone());
                 cx.notify();
@@ -353,8 +353,7 @@ impl Launcher {
                 .into_any_element()
         };
 
-        let install = self.install_block(&vp, primary_control, installed_id, controls, cx);
-        let side = self.project_side(&vp, install, cx);
+        let side = self.project_side(&vp, primary_control, installed_id, controls, cx);
 
         self.project_layout(
             "project",
@@ -364,6 +363,7 @@ impl Launcher {
                 action: None,
                 gallery,
                 side: Some(side),
+                side_first: true,
             },
             body,
         )
@@ -495,7 +495,7 @@ impl Launcher {
         let avail = if content < 860. {
             (content - 62.).max(240.)
         } else {
-            (content - 402.).max(280.)
+            (content - 422.).max(280.)
         };
         let columns = if count == 1 {
             1

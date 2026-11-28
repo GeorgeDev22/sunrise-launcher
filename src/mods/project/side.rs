@@ -1,8 +1,11 @@
-//! The side column of a registry mod's page: plain fact rows, the links, the ratings, and at the
-//! bottom the install block, each part set off from the next by a hairline.
+//! The side column of a registry mod's page: one action card (the version and whether it fits,
+//! the install button, the links), the plain facts, who reviewed it and where its code lives, and
+//! the ratings.
+use super::look::{action_card, muted};
 use super::model::discover_v2::V2Page;
 use super::model::SourceLink;
 use super::*;
+use crate::widgets::button::{button, Look, Size, Style};
 use gpui::Hsla;
 
 /// A hairline between two parts of the column.
@@ -10,51 +13,60 @@ fn rule() -> Div {
     div().h(px(1.)).w_full().flex_none().bg(palette().rule())
 }
 
-/// One fact: a muted icon, its muted label, and the value (if it has one) on the right.
-fn fact_row(icon: &'static str, tint: Hsla, label: &'static str, value: Option<Div>) -> Div {
+/// One fact: its muted label on the left and its value on the right.
+fn fact_row(label: &'static str, value: Div) -> Div {
     div()
         .flex()
         .items_center()
+        .justify_between()
         .gap(px(12.))
+        .py(px(9.))
         .text_size(px(tokens::LABEL))
-        .child(crate::glass_ui::icon(icon, 18., tint))
         .child(
             div()
-                .flex_1()
-                .min_w_0()
-                .truncate()
+                .flex_none()
                 .text_color(c(palette().muted))
                 .child(label),
         )
-        .children(value.map(|value| value.min_w_0().truncate()))
+        .child(value.min_w_0().truncate())
 }
 
-/// A link that opens `url`: an icon, the label, and the arrow that says it leaves the launcher.
-fn link_row(
+/// A small outlined button that opens `url`, as wide as its neighbours.
+fn link_button(
     id: &'static str,
     icon: &'static str,
-    label: String,
+    label: &'static str,
     url: String,
     cx: &mut Context<Launcher>,
 ) -> Stateful<Div> {
-    let p = palette();
+    button(
+        id,
+        label,
+        Look::new(Style::Secondary, Size::Small).icon(icon),
+    )
+    .flex_1()
+    .min_w_0()
+    .on_click(cx.listener(move |_, _: &ClickEvent, _, cx| {
+        Launcher::open_url(&url, cx);
+    }))
+}
+
+/// A pill: `text` in `ink` on a faint tint of the same colour.
+fn pill(icon: &'static str, text: String, ink: Hsla) -> Div {
     div()
-        .id(id)
-        .reach()
         .flex()
         .items_center()
-        .gap(px(12.))
-        .p(px(8.))
-        .rounded(px(8.))
-        .text_size(px(tokens::LABEL))
-        .cursor_pointer()
-        .hover(|s| s.bg(c(p.hover)))
-        .child(crate::glass_ui::icon(icon, 18., c(p.muted)))
-        .child(div().flex_1().min_w_0().truncate().child(label))
-        .child(crate::glass_ui::icon("arrow-up-right-01", 14., c(p.muted)))
-        .on_click(cx.listener(move |_, _: &ClickEvent, _, cx| {
-            Launcher::open_url(&url, cx);
-        }))
+        .gap(px(5.))
+        .px(px(10.))
+        .py(px(3.))
+        .min_w_0()
+        .rounded_full()
+        .bg(ink.opacity(0.12))
+        .text_size(px(tokens::CAPTION))
+        .font_weight(FontWeight::SEMIBOLD)
+        .text_color(ink)
+        .child(crate::glass_ui::icon(icon, 13., ink))
+        .child(div().min_w_0().child(text))
 }
 
 fn link_url(link: &Option<SourceLink>) -> Option<String> {
@@ -89,95 +101,9 @@ fn updated_ago(published: &str) -> String {
 }
 
 impl Launcher {
-    /// The side column. `install` is the bottom block ([`Launcher::install_block`]).
-    pub(super) fn project_side(&self, vp: &V2Page, install: Div, cx: &mut Context<Self>) -> Div {
-        let p = palette();
-        let mut facts = div().flex().flex_col().gap(px(14.)).child(fact_row(
-            "tag-01",
-            c(p.muted),
-            tr("In-game ID"),
-            Some(
-                div()
-                    .font_family(crate::theme::MONO)
-                    .child(vp.mod_id.clone()),
-            ),
-        ));
-        if !vp.updated.is_empty() {
-            facts = facts.child(fact_row(
-                "clock",
-                c(p.muted),
-                tr("Updated"),
-                Some(div().child(updated_ago(&vp.updated))),
-            ));
-        }
-        if !vp.license.is_empty() {
-            facts = facts.child(fact_row(
-                "scale",
-                c(p.muted),
-                tr("Licence"),
-                Some(div().child(vp.license.clone())),
-            ));
-        }
-        facts = facts.child(fact_row(
-            "shield-check",
-            c(p.success),
-            tr("Reviewed by Sunrise"),
-            None,
-        ));
-
-        let source = link_url(&vp.source).or_else(|| link_url(&vp.repository_url));
-        let mut links: Vec<Stateful<Div>> = Vec::new();
-        if let Some(url) = source {
-            let label = match vp.repository_name.is_empty() {
-                true => tr("Source code").to_owned(),
-                false => vp.repository_name.clone(),
-            };
-            links.push(link_row(
-                "alt-v2-source-open",
-                "source-code",
-                label,
-                url,
-                cx,
-            ));
-        }
-        if let Some(url) = link_url(&vp.homepage) {
-            links.push(link_row(
-                "alt-v2-homepage",
-                "home-01",
-                tr("Homepage").to_owned(),
-                url,
-                cx,
-            ));
-        }
-        if let Some(url) = link_url(&vp.issues) {
-            links.push(link_row(
-                "alt-v2-issues",
-                "alert-circle",
-                tr("Report an issue").to_owned(),
-                url,
-                cx,
-            ));
-        }
-        let has_links = !links.is_empty();
-
-        div()
-            .flex()
-            .flex_col()
-            .gap(px(16.))
-            .child(facts)
-            .child(rule())
-            .when(has_links, |d| {
-                d.child(div().flex().flex_col().gap(px(2.)).children(links))
-                    .child(rule())
-            })
-            .child(self.rating_block(&vp.id, cx))
-            .child(rule())
-            .child(install)
-    }
-
-    /// The bottom block: the page's one action at full width, what it will install and whether it
-    /// fits, then what the action did and the controls of an installed mod.
-    pub(super) fn install_block(
+    /// The side column. `action` is the page's one install control, `installed_id` and `controls`
+    /// belong to an installed copy of the mod.
+    pub(super) fn project_side(
         &self,
         vp: &V2Page,
         action: AnyElement,
@@ -186,40 +112,195 @@ impl Launcher {
         cx: &mut Context<Self>,
     ) -> Div {
         let p = palette();
-        let fit = match &vp.will_install {
-            Some(line) => Some(
+        let card = self.action_card_for(vp, action, installed_id, controls, cx);
+
+        let mut facts = div().flex().flex_col().child(fact_row(
+            tr("In-game ID"),
+            div()
+                .font_family(crate::theme::MONO)
+                .child(vp.mod_id.clone()),
+        ));
+        if !vp.updated.is_empty() {
+            facts = facts.child(rule()).child(fact_row(
+                tr("Updated"),
+                div().child(updated_ago(&vp.updated)),
+            ));
+        }
+        if !vp.license.is_empty() {
+            facts = facts
+                .child(rule())
+                .child(fact_row(tr("Licence"), div().child(vp.license.clone())));
+        }
+        let mut kind = vp.make.label().to_owned();
+        if let Some(category) = vp.categories.first() {
+            kind = format!(
+                "{kind} · {}",
+                sunrise_launcher::browser::details::category_label(category)
+            );
+        }
+        facts = facts
+            .child(rule())
+            .child(fact_row(tr("Kind"), div().child(kind)));
+        let details = div()
+            .flex()
+            .flex_col()
+            .gap(px(4.))
+            .child(
                 div()
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .gap(px(6.))
-                    .text_size(px(tokens::CAPTION))
-                    .text_color(c(p.success))
-                    .child(crate::glass_ui::icon("tick-02", 14., c(p.success)))
-                    .child(trf(
-                        "{version} fits this build · {size}",
-                        &[
-                            ("version", &line.version),
-                            ("size", &model::size(line.size)),
-                        ],
-                    )),
-            ),
-            None => vp.fit.reason().map(|reason| {
-                div()
-                    .text_size(px(tokens::CAPTION))
-                    .text_center()
-                    .text_color(c(p.warning))
-                    .child(reason)
-            }),
-        };
-        div()
+                    .text_size(px(tokens::SMALL))
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .text_color(c(p.muted))
+                    .child(tr("Details")),
+            )
+            .child(facts);
+
+        let mut panel = div()
             .flex()
             .flex_col()
             .gap(px(10.))
+            .px(px(14.))
+            .py(px(12.))
+            .rounded(px(10.))
+            .bg(c(p.text).opacity(0.04))
+            .text_size(px(tokens::LABEL))
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(8.))
+                    .child(crate::glass_ui::icon("shield-check", 18., c(p.success)))
+                    .child(
+                        div()
+                            .font_weight(FontWeight::MEDIUM)
+                            .child(tr("Reviewed by Sunrise")),
+                    ),
+            );
+        let repository = link_url(&vp.repository_url).or_else(|| link_url(&vp.source));
+        if let Some(url) = repository.filter(|_| !vp.repository_name.is_empty()) {
+            panel = panel.child(
+                div()
+                    .id("alt-v2-source-open")
+                    .reach()
+                    .flex()
+                    .items_center()
+                    .gap(px(8.))
+                    .cursor_pointer()
+                    .text_color(c(p.muted))
+                    .hover(|s| s.text_color(c(p.text)))
+                    .child(crate::glass_ui::icon("github", 18., c(p.muted)))
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .truncate()
+                            .child(vp.repository_name.clone()),
+                    )
+                    .on_click(cx.listener(move |_, _: &ClickEvent, _, cx| {
+                        Launcher::open_url(&url, cx);
+                    })),
+            );
+        }
+
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(18.))
+            .child(card)
+            .child(details)
+            .child(panel)
+            .child(
+                div()
+                    .pt(px(16.))
+                    .border_t_1()
+                    .border_color(p.rule())
+                    .child(self.rating_row(&vp.id, cx)),
+            )
+    }
+
+    /// The action card: the release Install picks and whether it fits, the page's one action at
+    /// full width, what the action did, the controls of an installed mod, then the links.
+    fn action_card_for(
+        &self,
+        vp: &V2Page,
+        action: AnyElement,
+        installed_id: Option<&str>,
+        controls: Option<Div>,
+        cx: &mut Context<Self>,
+    ) -> Div {
+        let p = palette();
+        let mut top = div()
+            .flex()
+            .flex_wrap()
+            .items_center()
+            .justify_between()
+            .gap_x(px(10.))
+            .gap_y(px(6.));
+        let mut has_top = false;
+        if let Some(line) = &vp.will_install {
+            has_top = true;
+            top = top
+                .child(
+                    div()
+                        .flex()
+                        .items_baseline()
+                        .gap(px(8.))
+                        .min_w_0()
+                        .child(
+                            div()
+                                .text_size(px(20.))
+                                .font_weight(FontWeight::BOLD)
+                                .child(line.version.clone()),
+                        )
+                        .child(muted(model::size(line.size))),
+                )
+                .child(pill(
+                    "tick-02",
+                    tr("Fits this build").to_owned(),
+                    c(p.success),
+                ));
+        } else if let Some(reason) = vp.fit.reason() {
+            has_top = true;
+            top = top.child(pill("alert-circle", reason, c(p.warning)));
+        }
+
+        let source = link_url(&vp.source).or_else(|| link_url(&vp.repository_url));
+        let mut links: Vec<Stateful<Div>> = Vec::new();
+        if let Some(url) = source {
+            links.push(link_button(
+                "alt-v2-source-link",
+                "source-code",
+                tr("Source"),
+                url,
+                cx,
+            ));
+        }
+        if let Some(url) = link_url(&vp.homepage) {
+            links.push(link_button(
+                "alt-v2-homepage",
+                "globe-02",
+                tr("Website"),
+                url,
+                cx,
+            ));
+        }
+        if let Some(url) = link_url(&vp.issues) {
+            links.push(link_button(
+                "alt-v2-issues",
+                "alert-circle",
+                tr("Issues"),
+                url,
+                cx,
+            ));
+        }
+
+        action_card()
+            .when(has_top, |d| d.child(top))
             .child(action)
-            .children(fit)
             .children(self.registry_card_outcome(&vp.id, cx))
             .children(installed_id.and_then(|id| self.registry_card_outcome(id, cx)))
             .children(controls)
+            .when(!links.is_empty(), |d| {
+                d.child(div().flex().items_center().gap(px(8.)).children(links))
+            })
     }
 }

@@ -320,6 +320,7 @@ impl Launcher {
                 action: Some(action_col),
                 gallery: None,
                 side: None,
+                side_first: false,
             },
             body,
         )
