@@ -162,11 +162,39 @@ impl Launcher {
                 .then(|| hint(tr("A game is running. Files it may use are kept."))),
             busy.then(|| hint(tr("Counting, or clearing…"))),
         ];
+        let horizon_import = (!self.location_unavailable)
+            .then_some(self.ui.sheets.horizon_import.available.as_ref())
+            .flatten()
+            .map(|preview| {
+                let items = crate::sheets::horizon_import::preview_items(preview);
+                let size = storage::format_bytes(preview.total_bytes);
+                let detail = if self.ui.sheets.horizon_import.running.is_some() {
+                    tr("Importing from Horizon…").to_string()
+                } else {
+                    trf(
+                        "Copy your {items} ({size}) from Horizon. Horizon's own files are never changed.",
+                        &[("items", &items), ("size", &size)],
+                    )
+                };
+                group(vec![row(
+                    tr("Import from Horizon"),
+                    detail,
+                    div().child(
+                        button("alt-horizon-import", tr("Import from Horizon…")).on_click(
+                            cx.listener(|this, _: &ClickEvent, _, cx| {
+                                this.open_horizon_import();
+                                cx.notify();
+                            }),
+                        ),
+                    ),
+                )])
+            });
         div()
             .flex()
             .flex_col()
             .gap(px(14.))
             .child(group(vec![self.location_row(cx)]))
+            .children(horizon_import)
             .child(self.storage_build_rows(cx))
             .child(self.storage_build_options(cx))
             .child(group(vec![files]))
