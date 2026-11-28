@@ -365,9 +365,10 @@ impl Launcher {
         .id("home-logs-search")
         .track_focus(focus)
         .seen()
-        .flex_1()
+        // Its full width first; it gives way only once the row runs out, not to the spacer.
+        .flex_initial()
+        .w(px(260.))
         .min_w(px(120.))
-        .max_w(px(260.))
         .h(px(tokens::CONTROL))
         .cursor_text()
         .on_click({

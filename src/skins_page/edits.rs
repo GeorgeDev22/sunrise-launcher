@@ -485,7 +485,8 @@ impl Launcher {
             let name = name
                 .filter(|n| !n.is_empty())
                 .unwrap_or_else(|| tr("Skin").to_string());
-            crate::toast::say_with("Moved {name} to the Trash", &name);
+            // A name, not a path: plain text, not the mono a folder gets.
+            crate::toast::say(trf("Moved {name} to the Trash", &[("name", &name)]));
         }
         page.removed(&id);
         let chosen = page.edit.skin == Some(SkinPick::Saved(id.clone()));

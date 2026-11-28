@@ -701,3 +701,32 @@ impl Launcher {
         .detach();
     }
 }
+
+impl Launcher {
+    /// Under the dropdowns of a new, empty profile: the way in from another launcher, in plain
+    /// sight rather than only in the Start from menu.
+    pub(super) fn import_prompt(&mut self, cx: &mut Context<Self>) -> Option<Div> {
+        let d = self.instances.dialog.as_ref()?;
+        if d.copy.is_some() || d.import.is_some() {
+            return None;
+        }
+        let look = crate::widgets::button::Look::new(
+            crate::widgets::button::Style::Secondary,
+            crate::widgets::button::Size::Medium,
+        )
+        .icon("download-04");
+        let button = crate::widgets::button::button(
+            "new-import-prompt",
+            tr("Import from another launcher"),
+            look,
+        )
+        .flex_none()
+        .on_click(cx.listener(|this, _, _, cx| {
+            if this.instances.dialog.as_ref().is_some_and(|d| !d.busy) {
+                this.import_start(cx);
+            }
+            cx.notify();
+        }));
+        Some(div().flex().child(button))
+    }
+}

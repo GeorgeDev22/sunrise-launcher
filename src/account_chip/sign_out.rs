@@ -42,9 +42,10 @@ impl Launcher {
             .flex()
             .flex_col()
             .gap(px(10.))
-            .child(crate::sheets::title(
-                trf("Sign out {name}?", &[("name", &name)]),
-            ))
+            .child(crate::sheets::title(trf(
+                "Sign out {name}?",
+                &[("name", &name)],
+            )))
             .child(div().text_color(rgb(palette().muted)).child(trf(
                 "You'll need to sign in with Microsoft again to play as {name}.",
                 &[("name", &name)],

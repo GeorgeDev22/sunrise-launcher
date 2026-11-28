@@ -589,7 +589,14 @@ fn content_at(
 ) -> Div {
     if edit.text.is_empty() && !focused {
         // The glass look's placeholders are white at 40 % (`.hzl input::placeholder`).
-        return div().text_color(rgb(palette().muted)).child(placeholder);
+        // One line, cut short when the field is narrow: a placeholder never wraps.
+        return div()
+            .min_w_0()
+            .overflow_hidden()
+            .whitespace_nowrap()
+            .text_ellipsis()
+            .text_color(rgb(palette().muted))
+            .child(placeholder);
     }
     // The caret blinks as a system field's does, solid again from each move or edit (a new id
     // starts the blink over), and holds still under reduced motion. It needs a frame only when
@@ -612,11 +619,15 @@ fn content_at(
     // A focused empty glass field keeps its placeholder after the caret, as a browser's does.
     if edit.text.is_empty() && t.glass {
         let color = rgb(palette().muted);
-        return div()
-            .flex()
-            .items_center()
-            .child(caret())
-            .child(div().text_color(color).child(placeholder));
+        return div().flex().items_center().child(caret()).child(
+            div()
+                .min_w_0()
+                .overflow_hidden()
+                .whitespace_nowrap()
+                .text_ellipsis()
+                .text_color(color)
+                .child(placeholder),
+        );
     }
     let (before, selected, after, caret_first) = edit.view(whole);
     let text = |s: String| {

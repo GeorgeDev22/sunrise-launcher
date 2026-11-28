@@ -40,7 +40,17 @@ pub(crate) enum Picture {
 pub(crate) struct PackPicture {
     path: PathBuf,
     kind: PackKind,
+    /// When the pack's file last changed, as read with the list: a later read of the same
+    /// unchanged file keeps this picture rather than decoding it again.
+    changed: Option<std::time::SystemTime>,
     thumbnail: Mutex<Thumbnail>,
+}
+
+impl PackPicture {
+    /// Whether `other` shows the same file as it was when this was read.
+    fn same_file(&self, other: &Self) -> bool {
+        self.path == other.path && self.kind == other.kind && self.changed == other.changed
+    }
 }
 
 #[derive(Default)]
@@ -256,6 +266,9 @@ pub(crate) fn read(home: &Path) -> Vec<Item> {
             PackKind::Shader => Kind::Shader,
         },
         picture: Picture::Pack(Arc::new(PackPicture {
+            changed: std::fs::metadata(&pack.path)
+                .and_then(|m| m.modified())
+                .ok(),
             path: pack.path,
             kind: pack.kind,
             thumbnail: Mutex::default(),
@@ -431,10 +444,11 @@ impl Inventory {
         self.reading = false;
         match read {
             Some((stamp, mut snapshot)) => {
-                if std::mem::take(&mut self.keep_order) {
-                    if let Some(old) = &self.snapshot {
+                if let Some(old) = &self.snapshot {
+                    if std::mem::take(&mut self.keep_order) {
                         keep_order(&old.tabs.resources, &mut snapshot.tabs.resources);
                     }
+                    keep_pictures(old, &mut snapshot);
                 }
                 self.revision += 1;
                 self.stamp = stamp;
@@ -464,10 +478,38 @@ fn keep_order(old: &[Item], new: &mut [Item]) {
     new.sort_by_key(|item| place[item.id.as_str()]);
 }
 
-/// Release superseded pack thumbnails from the window's sprite atlas on its next frame.
+/// Gives each pack in `new` the picture `old` already has of the same unchanged file, so a
+/// read after a switch or a rename shows the cards as they were, with no placeholder between.
+fn keep_pictures(old: &Snapshot, new: &mut Snapshot) {
+    let had: HashMap<&str, &Arc<PackPicture>> = old
+        .tabs
+        .resources
+        .iter()
+        .chain(&old.tabs.shaders)
+        .filter_map(|item| match &item.picture {
+            Picture::Pack(art) => Some((item.id.as_str(), art)),
+            _ => None,
+        })
+        .collect();
+    let tabs = &mut new.tabs;
+    for item in tabs.resources.iter_mut().chain(tabs.shaders.iter_mut()) {
+        if let Picture::Pack(art) = &item.picture {
+            if let Some(kept) = had.get(item.id.as_str()).filter(|kept| kept.same_file(art)) {
+                item.picture = Picture::Pack(Arc::clone(kept));
+            }
+        }
+    }
+}
+
+/// Release superseded pack thumbnails from the window's sprite atlas on its next frame; a
+/// picture the shown snapshot still uses (`keep_pictures`) stays.
 fn retire(snapshot: &Snapshot, pictures: &mut crate::picture_cache::Pictures) {
     for item in snapshot.tabs.resources.iter().chain(&snapshot.tabs.shaders) {
         if let Picture::Pack(art) = &item.picture {
+            // Held by the new snapshot too: still on screen.
+            if Arc::strong_count(art) > 1 {
+                continue;
+            }
             if let Thumbnail::Ready(Some(image)) = &*recover(&art.thumbnail) {
                 pictures.retire(image.clone());
             }

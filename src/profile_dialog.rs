@@ -108,6 +108,7 @@ impl Launcher {
                     .child(self.profile_build_row(cx).flex_1().min_w_0())
                     .child(self.profile_start_row(cx).flex_1().min_w_0()),
             );
+            body = body.children(self.import_prompt(cx));
             body = body.children(self.copy_box(cx));
             body = body.children(self.import_body(cx));
         }
