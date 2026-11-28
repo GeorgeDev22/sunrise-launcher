@@ -162,26 +162,17 @@ impl Launcher {
             _ => None,
         };
         std::thread::spawn(move || {
-            let result = native_mods::installed_mods(&instance.home)
-                .and_then(|folder| {
-                    native_mods::bundles(&folder)
-                        .map(|_| folder)
-                        .map_err(native_mods::Failed::Other)
-                })
-                .and_then(|folder| {
-                    native_mods::build(
-                        &base,
-                        &folder,
-                        &instance,
-                        None,
-                        leave_out,
-                        &cancellation,
-                        |step| {
-                            let _ = tx.send(Msg::NativeProgress(step));
-                        },
-                        move || catalogue,
-                    )
-                });
+            let result = native_mods::build_installed(
+                &base,
+                &instance,
+                None,
+                leave_out,
+                &cancellation,
+                |step| {
+                    let _ = tx.send(Msg::NativeProgress(step));
+                },
+                move || catalogue,
+            );
             let _ = tx.send(Msg::Native(
                 result.map(native_mods::ClientBuild::into_version),
             ));
