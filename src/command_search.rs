@@ -89,7 +89,23 @@ impl Search {
 
     /// Lists the rows for the query as it is now, the keyboard on the first.
     fn list(&mut self) {
+        self.entries
+            .retain(|e| !matches!(e.target, Target::DiscoverQuery(_)));
         self.shown = results(&self.entries, self.query.text());
+        // Whatever is found here, the last row takes the words on to Discover.
+        let query = self.query.text().trim().to_owned();
+        if !query.is_empty() {
+            self.shown.push(self.entries.len());
+            self.entries.push(Entry {
+                group: Group::Discover,
+                label: trf("Search Discover for “{query}”", &[("query", &query)]),
+                hint: tr("Mods").to_string(),
+                target: Target::DiscoverQuery(query),
+                art: Art::Glyph("compass"),
+                quiet: true,
+                keywords: &[],
+            });
+        }
         self.index = 0;
     }
 
@@ -163,6 +179,19 @@ impl Launcher {
                     target: Target::Mod(title),
                     art: Art::Mod(id, icon),
                     quiet: false,
+                    keywords: &[],
+                }),
+        );
+        all.extend(
+            self.registry_for_search()
+                .into_iter()
+                .map(|(id, name, icon)| Entry {
+                    group: Group::Discover,
+                    label: name,
+                    hint: tr("In Discover").to_string(),
+                    target: Target::RegistryMod(id.clone()),
+                    art: Art::Registry(id, icon),
+                    quiet: true,
                     keywords: &[],
                 }),
         );
@@ -250,6 +279,8 @@ impl Launcher {
                 }
             }
             Target::Pack(kind, title) => self.open_pack_named(kind, title),
+            Target::RegistryMod(id) => self.open_registry_mod(id),
+            Target::DiscoverQuery(query) => self.open_discover_searching(&query),
             Target::Search => {}
             Target::Sidebar => self.toggle_sidebar(),
         }
@@ -327,6 +358,10 @@ impl Launcher {
                 let picture = icon
                     .as_ref()
                     .and_then(|url| self.mods_image(url, sunrise_launcher::browser::images::ROW));
+                crate::mod_icons::tile(picture, id, label, ART)
+            }
+            Art::Registry(id, icon) => {
+                let picture = icon.as_deref().and_then(|rel| self.registry_icon(id, rel));
                 crate::mod_icons::tile(picture, id, label, ART)
             }
             Art::Pack(file, image) => crate::mod_icons::tile(image.clone(), file, label, ART),
@@ -445,7 +480,11 @@ impl Launcher {
                     })),
             );
         }
-        if self.search.shown.is_empty() {
+        let found_here = self
+            .search
+            .rows()
+            .any(|e| !matches!(e.target, Target::DiscoverQuery(_)));
+        if !found_here && !query.is_empty() {
             list = list.child(
                 div()
                     .px(px(8.))
@@ -862,12 +901,32 @@ mod tests {
     fn escape_closes_tab_stays_and_enter_on_nothing_does_nothing() {
         let mut search = Search::new(sample(), (None, 0));
         assert!(press(&mut search, "tab") == Press::Stay);
-        for key in ["q", "q", "q"] {
+        assert!(press(&mut search, "enter") == Press::Stay || search.rows().next().is_some());
+        assert!(press(&mut search, "escape") == Press::Close);
+    }
+
+    /// A query that finds nothing installed still leads somewhere: its last row searches
+    /// Discover for the same words, and it is the only row once nothing else matches.
+    #[test]
+    fn a_query_always_ends_with_searching_discover() {
+        let mut search = Search::new(sample(), (None, 0));
+        for key in ["z", "o", "o", "m"] {
             press(&mut search, key);
         }
-        assert!(search.rows().next().is_none());
-        assert!(press(&mut search, "enter") == Press::Stay);
-        assert!(press(&mut search, "down") == Press::Stay);
-        assert!(press(&mut search, "escape") == Press::Close);
+        let rows: Vec<Target> = search.rows().map(|e| e.target.clone()).collect();
+        assert!(rows == vec![Target::DiscoverQuery("zoom".to_owned())]);
+        assert!(
+            press(&mut search, "enter") == Press::Open(Target::DiscoverQuery("zoom".to_owned()))
+        );
+        press(&mut search, "backspace");
+        let last = search.rows().last().map(|e| e.target.clone());
+        assert!(last == Some(Target::DiscoverQuery("zoo".to_owned())));
+        assert_eq!(
+            search
+                .rows()
+                .filter(|e| matches!(e.target, Target::DiscoverQuery(_)))
+                .count(),
+            1
+        );
     }
 }

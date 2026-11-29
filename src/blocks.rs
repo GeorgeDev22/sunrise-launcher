@@ -60,6 +60,8 @@ pub fn icon(name: &'static str, size: f32, color: Hsla) -> Svg {
         "puzzle" => "puzzle",
         "server" => "computer",
         "sliders" => "sliders-horizontal",
+        "compass" => "compass-01",
+        "settings" => "settings-01",
         "play" => "play",
         "chevron-down" => "arrow-down-01",
         "chevron-right" => "arrow-right-01",

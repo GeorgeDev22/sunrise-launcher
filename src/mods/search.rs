@@ -1,5 +1,5 @@
-//! What the launcher's search (`command_search`) reads of the installed mods and packs, and how
-//! it shows one of them on its page. Reads what is in memory or a few small files; writes
+//! What the launcher's search (`command_search`) reads of the installed mods and packs and of
+//! the Sunrise registry, and how it shows one of them on its page. Reads what is in memory or a few small files; writes
 //! nothing.
 use super::*;
 use std::sync::Arc;
@@ -54,5 +54,39 @@ impl Launcher {
         };
         self.mods_show_installed_project(&row);
         true
+    }
+
+    /// The Sunrise registry's mods, once its list is read: each one's project id, name and
+    /// icon's path. Asks for the list when it hasn't been read, so a later search finds them.
+    pub(crate) fn registry_for_search(&mut self) -> Vec<(String, String, Option<String>)> {
+        self.ensure_v2_catalog(false);
+        match &self.mods_state.v2_catalog {
+            V2Catalog::Ready { cards, .. } => cards
+                .iter()
+                .map(|card| (card.id.clone(), card.name.clone(), card.icon.clone()))
+                .collect(),
+            _ => Vec::new(),
+        }
+    }
+
+    /// A registry mod's icon, checked against its content address.
+    pub(crate) fn registry_icon(&mut self, id: &str, rel: &str) -> Option<std::path::PathBuf> {
+        self.v2_mod_image(id, rel, sunrise_launcher::browser::images::ROW)
+    }
+
+    /// A registry mod's page, opened from Discover so Back returns there.
+    pub(crate) fn open_registry_mod(&mut self, id: String) {
+        self.navigate(Page::Discover);
+        self.mods_show_v2_project(id);
+    }
+
+    /// Discover's Mods tab with `query` in its search field, every category shown.
+    pub(crate) fn open_discover_searching(&mut self, query: &str) {
+        self.navigate(Page::Discover);
+        let m = &mut self.mods_state;
+        m.find.set(query.to_owned());
+        m.filters.text = query.to_owned();
+        m.filters.category = None;
+        m.limit = 0;
     }
 }

@@ -13,6 +13,8 @@ pub(crate) enum Group {
     Worlds,
     Mods,
     Packs,
+    /// Mods in the Sunrise registry, and the row that searches Discover for the query.
+    Discover,
     Settings,
     /// The launcher's keys: said here, never printed on a button.
     Shortcuts,
@@ -26,6 +28,7 @@ impl Group {
             Group::Worlds => "Worlds",
             Group::Mods => "Installed mods",
             Group::Packs => "Installed resource and shader packs",
+            Group::Discover => "Discover",
             Group::Settings => "Settings",
             Group::Shortcuts => "Keyboard shortcuts",
         })
@@ -56,6 +59,10 @@ pub(crate) enum Target {
     /// An installed mod, by its name: Mods › Installed, showing it.
     Mod(String),
     Pack(PackKind, String),
+    /// A mod in the Sunrise registry, by its project id: its page in Discover.
+    RegistryMod(String),
+    /// Discover's Mods tab, searching for these words.
+    DiscoverQuery(String),
     /// The search itself: it is open already, and stays.
     Search,
     /// Shows or hides the sidebar.
@@ -72,6 +79,8 @@ pub(crate) enum Art {
     World(Option<PathBuf>, u64),
     /// A mod, by its id, and its icon's address in the registry.
     Mod(String, Option<String>),
+    /// A registry mod, by its project id, and its icon's path in the signed index.
+    Registry(String, Option<String>),
     /// A pack, by its file's name, and its picture.
     Pack(String, Option<Arc<gpui::Image>>),
 }
@@ -154,7 +163,7 @@ pub(crate) fn destinations() -> Vec<Entry> {
                 "browse",
                 "find",
             ],
-            ..Entry::page(tr("Discover").to_string(), "puzzle", Page::Discover)
+            ..Entry::page(tr("Discover").to_string(), "compass", Page::Discover)
         },
         Entry {
             target: Target::SavedServers,
@@ -172,14 +181,14 @@ pub(crate) fn destinations() -> Vec<Entry> {
             )
         },
         Entry::page(tr("Skins").to_string(), "shirt", Page::Skins),
-        Entry::page(tr("Settings").to_string(), "sliders", Page::Settings),
+        Entry::page(tr("Settings").to_string(), "settings", Page::Settings),
     ];
     all.extend(Section::ALL.map(|section| Entry {
         target: Target::Section(section),
         quiet: true,
         ..Entry::page(
             under(crate::i18n::tr_key("Settings"), section.label()),
-            "sliders",
+            "settings",
             Page::Settings,
         )
     }));
@@ -191,7 +200,7 @@ pub(crate) fn destinations() -> Vec<Entry> {
             "Worlds on Home" => Target::WorldsOnHome,
             _ => Target::SettingsRow(section, title),
         },
-        art: Art::Glyph("sliders"),
+        art: Art::Glyph("settings"),
         quiet: true,
         keywords: &[],
     }));
@@ -215,7 +224,7 @@ fn common_settings() -> Vec<Entry> {
         label: tr(label).to_string(),
         hint: under(section),
         target: Target::SettingsRow(section, key),
-        art: Art::Glyph("sliders"),
+        art: Art::Glyph("settings"),
         quiet: true,
         keywords,
     };
@@ -256,7 +265,7 @@ fn common_settings() -> Vec<Entry> {
             label: tr("Check for updates").to_string(),
             hint: under(Section::Launcher),
             target: Target::CheckForUpdates,
-            art: Art::Glyph("sliders"),
+            art: Art::Glyph("settings"),
             quiet: true,
             keywords: &["update", "new version", "upgrade", "launcher"],
         },
@@ -265,7 +274,7 @@ fn common_settings() -> Vec<Entry> {
             label: tr("Sign in").to_string(),
             hint: under(Section::Account),
             target: Target::SignIn,
-            art: Art::Glyph("sliders"),
+            art: Art::Glyph("settings"),
             quiet: true,
             keywords: &["account", "microsoft", "login", "log in", "add account"],
         },

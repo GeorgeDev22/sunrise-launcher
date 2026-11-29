@@ -325,7 +325,7 @@ impl Launcher {
             ))
             .child(act(
                 "account-menu-settings",
-                "sliders-horizontal",
+                "settings-01",
                 tr("Settings"),
                 Action::Settings,
             ))

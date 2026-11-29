@@ -3257,5 +3257,7 @@
   "All mods": "All mods",
   "Categories": "Categories",
   "Only mods that fit": "Only mods that fit",
-  "Show": "Show"
+  "Show": "Show",
+  "Search Discover for “{query}”": "Search Discover for “{query}”",
+  "In Discover": "In Discover"
 }
