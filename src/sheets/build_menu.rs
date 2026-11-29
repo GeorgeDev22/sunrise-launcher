@@ -220,16 +220,29 @@ impl Launcher {
             .version_of(instance)
             .map(|tag| backend::builtins::resolve(&backend::version_dir(tag), &home))
             .unwrap_or_default();
-        let extras_section = if let Some(error) = resolved.error {
-            extras_error(error, cx)
+        let mut body = div().flex().flex_col().gap(px(10.));
+        if let Some(error) = resolved.error {
+            body = body.child(extras_error(error, cx));
         } else if resolved.extras.is_empty() {
-            extras_placeholder().px(px(10.))
+            body = body.child(extras_placeholder().px(px(10.)));
         } else {
-            extras_list(resolved.extras, &home, cx)
-        };
+            // Only the extras list scrolls when the window is short: the heading and the
+            // profile folder row stay in view, matching build_sheet and account_menu.
+            body = body
+                .child(
+                    div()
+                        .flex_none()
+                        .px(px(10.))
+                        .text_size(px(tokens::CAPTION))
+                        .text_color(rgb(palette().muted))
+                        .child(tr("SUNRISE EXTRAS")),
+                )
+                .child(extras_list(resolved.extras, &home, cx));
+        }
         let folder = div()
             .id("alt-profile-folder")
             .reach()
+            .flex_none()
             .flex()
             .items_center()
             .gap(px(12.))
@@ -252,12 +265,8 @@ impl Launcher {
                 crate::toast::open(cx, &home);
                 cx.notify();
             }));
-        let body = div()
-            .flex()
-            .flex_col()
-            .gap(px(10.))
-            .child(extras_section)
-            .child(div().h(px(1.)).bg(rgb(palette().line)))
+        let body = body
+            .child(div().flex_none().h(px(1.)).bg(rgb(palette().line)))
             .child(folder);
         let at = self.ui.home.menu_at();
         self.popover(("alt-profile-menu", "alt-profile-menu-body"), body, at, cx)
@@ -393,14 +402,15 @@ fn extras_list(
     rows: Vec<backend::builtins::ExtraRow>,
     home: &std::path::Path,
     cx: &mut Context<Launcher>,
-) -> Div {
-    let mut section = div().flex().flex_col().gap(px(4.)).child(
-        div()
-            .px(px(10.))
-            .text_size(px(tokens::CAPTION))
-            .text_color(rgb(palette().muted))
-            .child(tr("SUNRISE EXTRAS")),
-    );
+) -> Stateful<Div> {
+    let mut list = div()
+        .id("alt-profile-extras")
+        .flex()
+        .flex_col()
+        .gap(px(4.))
+        .min_h_0()
+        .overflow_y_scroll()
+        .track_scroll(&crate::frame::scrolls("profile-extras"));
     for (index, row) in rows.into_iter().enumerate() {
         let locked = !row.required_by.is_empty();
         let subtitle = if locked {
@@ -413,6 +423,7 @@ fn extras_list(
         };
         let mut item = div()
             .id(("alt-extra", index))
+            .flex_none()
             .flex()
             .items_start()
             .justify_between()
@@ -453,9 +464,9 @@ fn extras_list(
                     cx.notify();
                 }));
         }
-        section = section.child(item);
+        list = list.child(item);
     }
-    section
+    list
 }
 
 /// The pinned preview has room for two lines. Every error can open in the scrollable notice.
