@@ -29,7 +29,10 @@ impl Launcher {
             .flex_1()
             .min_h_0()
             .overflow_hidden()
-            .child(crate::widgets::feedback::skeleton_cards(1, 6))
+            .child(crate::widgets::feedback::skeleton_tiles(
+                tile_columns(self.discover_list_width()),
+                4,
+            ))
     }
 
     /// The registry can't be read and nothing saved is shown: why, and Try again.

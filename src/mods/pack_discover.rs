@@ -226,6 +226,12 @@ impl Launcher {
     }
 
     /// The scope's categories, once Modrinth has given them.
+    /// Whether this kind's categories have arrived from Modrinth.
+    fn pack_categories_known(&self) -> bool {
+        let p = &self.mods_state.packs;
+        matches!(&p.categories, Some((scope, _)) if *scope == p.scope)
+    }
+
     fn pack_category_keys(&self) -> Vec<String> {
         let p = &self.mods_state.packs;
         match &p.categories {
@@ -325,6 +331,7 @@ impl Launcher {
                 fit_label: tr("Only packs that fit"),
                 fit_on: !f.show_all,
                 flip_fit: flip_pack_fit,
+                loading: !self.pack_categories_known(),
             },
             cx,
         )
@@ -584,7 +591,7 @@ impl Launcher {
     fn pack_body(&mut self, shared: Option<&str>, cx: &mut Context<Self>) -> AnyElement {
         let cols = tile_columns(self.discover_list_width());
         match &self.mods_state.packs.status {
-            Status::Searching | Status::Idle => crate::widgets::feedback::skeleton_cards(cols, 4),
+            Status::Searching | Status::Idle => crate::widgets::feedback::skeleton_tiles(cols, 4),
             Status::Failed(e) => card()
                 .p(px(20.))
                 .flex()

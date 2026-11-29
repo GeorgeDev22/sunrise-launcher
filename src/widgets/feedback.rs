@@ -402,6 +402,95 @@ fn skeleton_card() -> Div {
         .child(bone(px(72.), 32.).rounded(r(R_CONTROL)))
 }
 
+/// A placeholder in the shape of a Discover tile: the artwork beside a name and author, two
+/// lines of summary, then the foot's line and the action.
+fn skeleton_tile() -> Div {
+    let p = palette();
+    div()
+        .flex()
+        .flex_col()
+        .gap(px(12.))
+        .min_w_0()
+        .p(px(14.))
+        .rounded(r(R_CARD))
+        .border_1()
+        .border_color(c(p.line))
+        .bg(c(p.card_color))
+        .child(
+            div()
+                .flex()
+                .items_center()
+                .gap(px(12.))
+                .child(bone(px(44.), 44.).rounded(r(R_CONTROL)))
+                .child(
+                    div()
+                        .flex_1()
+                        .flex()
+                        .flex_col()
+                        .gap(px(7.))
+                        .child(bone(relative(0.55), 13.))
+                        .child(bone(relative(0.35), 10.)),
+                ),
+        )
+        .child(
+            div()
+                .flex()
+                .flex_col()
+                .gap(px(7.))
+                .child(bone(relative(0.95), 10.))
+                .child(bone(relative(0.7), 10.)),
+        )
+        .child(
+            div()
+                .flex()
+                .items_center()
+                .justify_between()
+                .child(bone(relative(0.4), 10.))
+                .child(bone(px(64.), 28.).rounded(r(R_CONTROL))),
+        )
+}
+
+/// Placeholder tiles for a Discover grid that is still loading: `rows` rows of `columns`,
+/// breathing gently together, held still under reduced motion.
+pub(crate) fn skeleton_tiles(columns: usize, rows: usize) -> AnyElement {
+    let columns = columns.max(1);
+    breathing(
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(12.))
+            .w_full()
+            .children((0..rows).map(|_| {
+                let mut row = div().grid().grid_cols(columns as u16).gap(px(12.));
+                for _ in 0..columns {
+                    row = row.child(skeleton_tile());
+                }
+                row
+            })),
+    )
+}
+
+/// Placeholder lines for a list of choices still loading (a filter column's categories): bars
+/// of a few widths, in the rows' own height.
+pub(crate) fn skeleton_lines(lines: usize) -> AnyElement {
+    const WIDTHS: [f32; 4] = [0.62, 0.48, 0.7, 0.4];
+    breathing(
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(2.))
+            .w_full()
+            .children((0..lines).map(|n| {
+                div()
+                    .h(px(31.))
+                    .px(px(10.))
+                    .flex()
+                    .items_center()
+                    .child(bone(relative(WIDTHS[n % WIDTHS.len()]), 11.))
+            })),
+    )
+}
+
 /// Placeholder cards for a result list that is still loading: `rows` rows of `columns` cards,
 /// breathing gently together. They hold still under reduced motion.
 pub(crate) fn skeleton_cards(columns: usize, rows: usize) -> AnyElement {

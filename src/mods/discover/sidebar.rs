@@ -27,6 +27,8 @@ pub(in crate::mods) struct FilterColumn {
     pub fit_label: &'static str,
     pub fit_on: bool,
     pub flip_fit: fn(&mut Launcher),
+    /// The categories haven't arrived yet: placeholder lines stand where they will be.
+    pub loading: bool,
 }
 
 impl Launcher {
@@ -84,6 +86,8 @@ impl Launcher {
                 this.mods_state.filters.show_all = !this.mods_state.filters.show_all;
                 this.mods_state.limit = 0;
             },
+            // The registry's categories come with its list: the column draws once it is read.
+            loading: false,
         };
         filter_column(column, cx)
     }
@@ -97,6 +101,7 @@ pub(in crate::mods) fn filter_column(rows: FilterColumn, cx: &mut Context<Launch
         fit_label,
         fit_on,
         flip_fit,
+        loading,
     } = rows;
     let mut column = div()
         .flex_none()
@@ -105,7 +110,10 @@ pub(in crate::mods) fn filter_column(rows: FilterColumn, cx: &mut Context<Launch
         .flex_col()
         .gap(px(2.))
         .child(category_row(("discover-category-all", 0), all, cx))
-        .child(heading(tr("Categories")));
+        .child(heading(tr("Categories")))
+        .when(loading, |d| {
+            d.child(crate::widgets::feedback::skeleton_lines(8))
+        });
     for (n, row) in categories.into_iter().enumerate() {
         column = column.child(category_row(("discover-category", n), row, cx));
     }
