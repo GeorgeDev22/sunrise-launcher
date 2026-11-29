@@ -262,10 +262,22 @@ impl Launcher {
         .collect();
         let submenu = open.and_then(|channel| {
             let index = CHANNELS.iter().position(|&(_, c)| c == channel)?;
+            // The menu is as wide as the field: the submenu hangs beyond its right edge, or
+            // beyond its left one where the window has no room on the right.
+            let (field_left, width, window_width) = crate::widgets::dropdown::field_span(
+                "new-build",
+            )
+            .unwrap_or((0., MENU_WIDTH, f32::MAX));
+            let width = width.max(MENU_WIDTH);
+            let room = field_left + width + SUB_GAP + SUB_WIDTH <= window_width - 8.;
             let place = Place {
-                left: 0.,
+                left: if room {
+                    0.
+                } else {
+                    -(width + 2. * SUB_GAP + SUB_WIDTH)
+                },
                 top: crate::tokens::FIELD + crate::widgets::dropdown::GAP,
-                width: MENU_WIDTH,
+                width,
                 window: None,
             };
             self.build_submenu(Chooses::Dialog, &facts, channel, index, place, cx)

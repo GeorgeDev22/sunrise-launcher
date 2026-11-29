@@ -35,10 +35,18 @@ const FILTER_MAX: usize = 40;
 /// its menu opens on, and how wide it is.
 #[derive(Clone, Copy)]
 struct Place {
+    left: f32,
     top: f32,
     bottom: f32,
     width: f32,
     window: f32,
+    window_width: f32,
+}
+
+/// Where the field `id` was last laid out across the window: its left edge and width, and the
+/// window's width. For a menu of its own that hangs beside the field's (the build submenu).
+pub(crate) fn field_span(id: &str) -> Option<(f32, f32, f32)> {
+    PLACES.with_borrow(|m| m.get(id).map(|at| (at.left, at.width, at.window_width)))
 }
 
 thread_local! {
@@ -278,10 +286,12 @@ fn marker(id: SharedString) -> impl IntoElement {
     gpui::canvas(
         move |bounds, window, _| {
             let place = Place {
+                left: f32::from(bounds.left()),
                 top: f32::from(bounds.top()),
                 bottom: f32::from(bounds.bottom()),
                 width: f32::from(bounds.size.width) + 2.,
                 window: f32::from(window.viewport_size().height),
+                window_width: f32::from(window.viewport_size().width),
             };
             PLACES.with_borrow_mut(|m| {
                 m.insert(id, place);
