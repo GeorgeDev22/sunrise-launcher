@@ -1609,6 +1609,8 @@ fn pre_launch_hook_runs_outside_the_manifest_lock_and_reacquires_before_spawn() 
     // Exercise both First Play (which carries an owned `VerifiedSnapshot` holding its own
     // `HomeLockGuard`) and repeat Play (`proof == None`). Because the hook runs unlocked
     // before verification, both paths perform one full verification after the hook returns.
+    let log_dir = backend::data_dir().join("play-log");
+    crate::launcher_log::init(&log_dir);
     for first_play in [true, false] {
         if marker.exists() {
             fs::remove_file(&marker).unwrap();
@@ -1643,6 +1645,22 @@ fn pre_launch_hook_runs_outside_the_manifest_lock_and_reacquires_before_spawn() 
         }
         assert!(marker.is_file(), "hook did not acquire the manifest lock");
         assert_eq!(FULL_VERIFICATIONS.take(), 0);
+    }
+    // Each step between the file check and sign-in says how long it took (#701), in order.
+    let log = fs::read_to_string(log_dir.join("launcher.log")).unwrap();
+    let mut rest = log.as_str();
+    for step in [
+        "Verifying the game and its prepared files: done in ",
+        "Checking the game's data file: done in ",
+        "Setting up the game's run folder: done in ",
+        #[cfg(windows)]
+        "Checking the game's run copy: done in ",
+        "Locking the game's folders: done in ",
+    ] {
+        let at = rest
+            .find(step)
+            .unwrap_or_else(|| panic!("{step}missing:\n{log}"));
+        rest = &rest[at + step.len()..];
     }
 }
 
