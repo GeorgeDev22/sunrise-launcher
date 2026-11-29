@@ -144,20 +144,7 @@ impl Launcher {
             .play_after_build
             .as_ref()
             .is_some_and(|play| play.instance == instance.id);
-        // What asked for this build, so a log read later says why one ran.
-        sunrise_launcher::launcher_log::line(format!(
-            "Native build started by {} on {base}{}",
-            match (for_play, newer) {
-                (true, _) => "Play",
-                (false, true) => "a choice of a newer build",
-                (false, false) => "Build",
-            },
-            if leave_out {
-                ", leaving out mods worlds were saved with"
-            } else {
-                ""
-            }
-        ));
+        log_started(&base, for_play, newer, leave_out);
         let mut run = crate::mods::build_run::Run::start(
             instance.id.clone(),
             instance.name.clone(),
@@ -170,29 +157,65 @@ impl Launcher {
         if for_play || std::mem::take(&mut self.mods_state.build_wanted) {
             self.open_sheet(crate::sheets::Sheet::ModBuild);
         }
-        let tx = self.tx.clone();
         // The release list the window already has: the build reads it and asks GitHub for none.
         let catalogue = match &self.releases {
             Load::Ready(releases) => Some(releases.clone()),
             _ => None,
         };
-        std::thread::spawn(move || {
-            let result = native_mods::build_installed(
-                &base,
-                &instance,
-                None,
-                leave_out,
-                &cancellation,
-                |step| {
-                    let _ = tx.send(Msg::NativeProgress(step));
-                },
-                move || catalogue,
-            );
-            let _ = tx.send(Msg::Native(
-                result.map(native_mods::ClientBuild::into_version),
-            ));
-        });
+        spawn_build(
+            self.tx.clone(),
+            base,
+            instance,
+            leave_out,
+            cancellation,
+            catalogue,
+        );
     }
+}
+
+/// Says in the launcher log what asked for a build on `base`, so a log read later says why one
+/// ran: Play, Build, or a choice of a newer build; and whether mods saved in worlds were left out.
+fn log_started(base: &str, for_play: bool, newer: bool, leave_out: bool) {
+    sunrise_launcher::launcher_log::line(format!(
+        "Native build started by {} on {base}{}",
+        match (for_play, newer) {
+            (true, _) => "Play",
+            (false, true) => "a choice of a newer build",
+            (false, false) => "Build",
+        },
+        if leave_out {
+            ", leaving out mods worlds were saved with"
+        } else {
+            ""
+        }
+    ));
+}
+
+/// Builds `instance`'s native mods on `base` off the UI thread, sending its steps and result.
+fn spawn_build(
+    tx: Sender<Msg>,
+    base: String,
+    instance: instances::Instance,
+    leave_out: bool,
+    cancellation: native_mods::Cancellation,
+    catalogue: Option<Vec<Release>>,
+) {
+    std::thread::spawn(move || {
+        let result = native_mods::build_installed(
+            &base,
+            &instance,
+            None,
+            leave_out,
+            &cancellation,
+            |step| {
+                let _ = tx.send(Msg::NativeProgress(step));
+            },
+            move || catalogue,
+        );
+        let _ = tx.send(Msg::Native(
+            result.map(native_mods::ClientBuild::into_version),
+        ));
+    });
 }
 
 /// What a failed build says, and the mods that stopped it: a mod's own compile failure, or the
