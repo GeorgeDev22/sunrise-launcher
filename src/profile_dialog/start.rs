@@ -565,6 +565,7 @@ fn launcher_card(n: usize, launcher: &ImportLauncher) -> Stateful<Div> {
 /// The file of a launcher's logo under `assets/media/launchers/` (its sources are listed there).
 fn logo_file(name: &str) -> Option<&'static str> {
     Some(match name {
+        "Horizon" => "horizon.png",
         "Prism Launcher" => "prism.png",
         "MultiMC" => "multimc.png",
         "Modrinth App" => "modrinth.png",
@@ -579,6 +580,7 @@ fn logo_file(name: &str) -> Option<&'static str> {
 /// The bytes of a launcher's logo, served to `img` as `launchers/<file>`.
 pub(crate) fn launcher_logo_asset(path: &str) -> Option<&'static [u8]> {
     Some(match path.strip_prefix("launchers/")? {
+        "horizon.png" => include_bytes!("../../assets/media/launchers/horizon.png"),
         "prism.png" => include_bytes!("../../assets/media/launchers/prism.png"),
         "multimc.png" => include_bytes!("../../assets/media/launchers/multimc.png"),
         "modrinth.png" => include_bytes!("../../assets/media/launchers/modrinth.png"),

@@ -6,6 +6,7 @@ logos are their owners' trademarks and stay under their own terms, not the launc
 
 | File | Launcher | From | Terms |
 | --- | --- | --- | --- |
+| `horizon.png` | Horizon (this launcher's earlier name) | Horizon's own app icon, `horizon.png` (256 px) as its launcher installs it under `icons/hicolor` | This project's own earlier logo |
 | `prism.png` | Prism Launcher | `PrismLauncher/PrismLauncher`, `program_info/org.prismlauncher.PrismLauncher.svg` | CC BY-SA 4.0 (`program_info/LICENSE`), © the Prism Launcher contributors |
 | `multimc.png` | MultiMC | `MultiMC/Launcher`, `branding/logo.svg` | MultiMC's branding |
 | `modrinth.png` | Modrinth App | `modrinth/code`, `apps/app/icons/Square142x142Logo.png` | Modrinth's brand |
