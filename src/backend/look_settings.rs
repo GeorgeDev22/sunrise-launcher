@@ -66,14 +66,16 @@ pub(super) fn settle(settings: &mut Settings) {
     }
     settings.look_version = LOOK_VERSION;
 
-    // Old Dawn saved its pink default like a picked accent. If it wasn't saved under
-    // the theme as a choice, follow the updated default instead of keeping the old one.
-    use crate::themes::DAWN_THEME;
+    // Older launchers saved their default like a picked accent: Dawn's pink, and the violet
+    // every launcher up to 1.3 started on (`"accent": "violet"`), which on Sunrise's orange
+    // look paints Play blue. If it wasn't saved under the theme as a choice, follow the theme's
+    // own instead of keeping the old default.
+    use crate::themes::{Accent, DAWN_THEME};
     if settings
         .theme
         .as_deref()
         .is_none_or(|id| id == DAWN_THEME.id)
-        && settings.accent.rgb() == 0xc2366f
+        && (settings.accent.rgb() == 0xc2366f || settings.accent == Accent::VIOLET)
         && !settings.theme_accents.contains_key(DAWN_THEME.id)
     {
         settings.accent = DAWN_THEME.accent.accent();
@@ -345,5 +347,29 @@ mod tests {
                 assert!(saved.get(key).is_none(), "{key} is not written again");
             }
         }
+    }
+
+    /// A launcher up to 1.3 saved its violet default as the accent. On Sunrise's look that
+    /// painted Play blue: it follows the theme's own orange now, unless violet was picked under
+    /// Sunrise, or another theme is chosen.
+    #[test]
+    fn an_old_saved_violet_default_follows_sunrise_orange() {
+        let dawn = crate::themes::DAWN_THEME.accent.accent();
+        for text in [
+            r#"{"accent": "violet"}"#,
+            r#"{"accent": "violet", "theme": "dawn"}"#,
+        ] {
+            assert_eq!(Settings::parse(text).accent, dawn, "{text}");
+        }
+        let picked = Settings::parse(
+            r#"{"accent": "violet", "theme": "dawn", "theme_accents": {"dawn": "violet"}}"#,
+        );
+        assert_eq!(picked.accent, crate::themes::Accent::VIOLET);
+        let other = Settings::parse(r#"{"accent": "violet", "theme": "nord"}"#);
+        assert_eq!(other.accent, crate::themes::Accent::VIOLET);
+        assert_eq!(
+            Settings::parse(r#"{"accent": "teal"}"#).accent,
+            crate::themes::Accent::TEAL
+        );
     }
 }
