@@ -112,6 +112,7 @@ impl Launcher {
         let instance = instances::selected();
         self.native_for = Some(instance.id.clone());
         let plays = self.version_of(&instance).cloned();
+        let newer = base.is_some();
         let base = base.or_else(|| native_mods::base_for(plays.as_deref(), &self.installed, false));
         let Some(base) = base else {
             let error = tr("Install Sunrise first.").to_string();
@@ -143,6 +144,20 @@ impl Launcher {
             .play_after_build
             .as_ref()
             .is_some_and(|play| play.instance == instance.id);
+        // What asked for this build, so a log read later says why one ran.
+        sunrise_launcher::launcher_log::line(format!(
+            "Native build started by {} on {base}{}",
+            match (for_play, newer) {
+                (true, _) => "Play",
+                (false, true) => "a choice of a newer build",
+                (false, false) => "Build",
+            },
+            if leave_out {
+                ", leaving out mods worlds were saved with"
+            } else {
+                ""
+            }
+        ));
         let mut run = crate::mods::build_run::Run::start(
             instance.id.clone(),
             instance.name.clone(),
