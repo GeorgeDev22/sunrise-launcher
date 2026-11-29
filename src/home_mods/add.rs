@@ -23,9 +23,13 @@ impl Launcher {
         ))
     }
 
-    /// A tab with nothing in it: what it is for. Install and Add file stay in the tab row, so
-    /// the body holds no second copy of them.
-    pub(super) fn home_installed_empty(&mut self, collection: Collection) -> Div {
+    /// A tab with nothing in it: what it is for, over Install and Add file (`actions`), which
+    /// leave the tab row while it is empty, as Worlds does with its buttons.
+    pub(super) fn home_installed_empty(
+        &mut self,
+        collection: Collection,
+        actions: Stateful<Div>,
+    ) -> Div {
         let (title, line) = match collection {
             Collection::Resource => (
                 tr("No resource packs yet"),
@@ -40,6 +44,6 @@ impl Launcher {
                 tr("Mods you add to this profile show up here."),
             ),
         };
-        crate::widgets::feedback::empty_state(title, line, None)
+        crate::widgets::feedback::empty_state(title, line, Some(actions.into_any_element()))
     }
 }
