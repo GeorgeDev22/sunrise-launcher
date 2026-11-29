@@ -1067,7 +1067,6 @@
   "Reduced graphics": "Reduced graphics",
   "There are no mods to build. Add a mod to this profile's mods folder first.": "There are no mods to build. Add a mod to this profile's mods folder first.",
   "Collection": "Collection",
-  "Part of {collection}": "Part of {collection}",
   "This collection can't be shown.": "This collection can't be shown.",
   "Collection · {count} mods": "Collection · {count} mods",
   "{picked} of {all} selected": "{picked} of {all} selected",
@@ -1576,7 +1575,6 @@
   "Sunrise's registry lists only mods.": "Sunrise's registry lists only mods.",
   "{mod} isn't in Sunrise's registry.": "{mod} isn't in Sunrise's registry.",
   "{title} came from Sunrise's old mod registry, which has closed, so it can't be updated. It keeps working as it is.": "{title} came from Sunrise's old mod registry, which has closed, so it can't be updated. It keeps working as it is.",
-  "{version} · Fits build (checked on this computer)": "{version} · Fits build (checked on this computer)",
   "Doesn't fit {build} (checked on this computer)": "Doesn't fit {build} (checked on this computer)",
   "Checking fit for {build}…": "Checking fit for {build}…",
   "Fits this build (checked on this computer)": "Fits this build (checked on this computer)",
@@ -3255,5 +3253,9 @@
   "{a}, {b}, {c}, and {d}": "{a}, {b}, {c}, and {d}",
   "Horizon's own files are never changed.": "Horizon's own files are never changed.",
   "Sunrise's registry lists mods and modpacks: use --kind mod or --kind modpack.": "Sunrise's registry lists mods and modpacks: use --kind mod or --kind modpack.",
-  "Not for this build": "Not for this build"
+  "Not for this build": "Not for this build",
+  "All mods": "All mods",
+  "Categories": "Categories",
+  "Only mods that fit": "Only mods that fit",
+  "Show": "Show"
 }

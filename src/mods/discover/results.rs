@@ -30,7 +30,12 @@ impl Launcher {
         if shown.is_empty() {
             return results;
         }
-        let mut grid = self.discover_grid();
+        let cols = if self.discover_list_width() >= 560. {
+            2
+        } else {
+            1
+        };
+        let mut grid = div().grid().grid_cols(cols).gap(px(12.));
         for (n, &i) in shown.iter().enumerate() {
             let collection = &collections[i];
             let id = collection.id.clone();
@@ -39,13 +44,19 @@ impl Launcher {
                 .as_deref()
                 .and_then(|rel| self.v2_mod_image(&id, rel, images::ICON));
             let (fitting, all) = (collection.fitting(cards), collection.members.len());
-            let fit = match fitting {
-                0 => unfit_pill(tr("No mod in it fits this build").to_owned()),
-                _ => fit_pill(trf(
-                    "{fitting} of {all} mods fit build",
-                    &[("fitting", &fitting.to_string()), ("all", &all.to_string())],
-                )),
-            };
+            let members: Vec<AnyElement> = collection
+                .members
+                .iter()
+                .take(3)
+                .map(|&(m, _)| {
+                    let card = &cards[m];
+                    let picture = card
+                        .icon
+                        .as_deref()
+                        .and_then(|rel| self.v2_mod_image(&card.id, rel, images::ICON));
+                    tile(picture, &card.id, &card.name, 30.).into_any_element()
+                })
+                .collect();
             let installed = self.discover_installed();
             let is_installed = |project: &str| {
                 installed.is_some_and(|rows| rows.registry_entry(project).is_some())
@@ -58,13 +69,28 @@ impl Launcher {
             // Install takes the members on by default that fit, as the page opens picked.
             let to_install =
                 collection.to_install(cards, &collection.initial_picks(cards), &is_installed);
-            let mut facts = vec![fit, tag(tr("Collection"), chip::Kind::Neutral)];
+            let mut meta = match fitting {
+                0 => tr("No mod in it fits this build").to_owned(),
+                f if f == all => trf("{count} mods", &[("count", &all.to_string())]),
+                _ => trf(
+                    "{fitting} of {all} mods fit build",
+                    &[("fitting", &fitting.to_string()), ("all", &all.to_string())],
+                ),
+            };
             if added > 0 {
-                facts.push(muted(trf(
-                    "{added} of {total} added",
-                    &[("added", &added.to_string()), ("total", &all.to_string())],
-                )));
+                meta = format!(
+                    "{meta} · {}",
+                    trf(
+                        "{added} of {total} added",
+                        &[("added", &added.to_string()), ("total", &all.to_string())],
+                    )
+                );
             }
+            let members = if members.is_empty() {
+                vec![tile(picture, &id, &collection.name, 30.).into_any_element()]
+            } else {
+                members
+            };
             let control = match self.card_working_label(&id) {
                 Some(label) => {
                     dim(secondary(format!("alt-collection-add-{}", n), label)).into_any_element()
@@ -91,16 +117,12 @@ impl Launcher {
                 }
             };
             let note = self.registry_card_note(&id);
-            let card = browse_card(
+            let card = collection_card(
                 ("alt-collection-card", n),
-                picture,
-                &id,
+                members,
                 &collection.name,
-                &collection.publisher,
-                &collection.summary,
-                facts,
-                None,
-                Some(control),
+                format!("{meta} · {}", collection.publisher),
+                control,
                 note,
             )
             .when(fitting == 0, |card| card.opacity(0.62))
@@ -123,10 +145,6 @@ impl Launcher {
             )
             .child(grid)
             .child(results)
-    }
-
-    pub(in crate::mods) fn discover_grid(&self) -> Div {
-        div().flex().flex_col().gap(px(10.))
     }
 
     pub(in crate::mods) fn discover_results(
@@ -174,4 +192,61 @@ impl Launcher {
             );
         crate::scrollbar::wrap_page_in_margin(scroll_key, results, &self.theme)
     }
+}
+
+/// A collection above the mods: its first members' icons overlapped, its name, what it holds and
+/// who publishes it, and Install all.
+fn collection_card(
+    id: (&'static str, usize),
+    members: Vec<AnyElement>,
+    name: &str,
+    meta: String,
+    control: AnyElement,
+    note: Option<String>,
+) -> Stateful<Div> {
+    let mut stack = div().flex_none().flex();
+    for (k, member) in members.into_iter().enumerate() {
+        stack = stack.child(
+            div()
+                .when(k > 0, |d| d.ml(px(-10.)))
+                .rounded(tokens::r(tokens::R_SMALL))
+                .border_2()
+                .border_color(palette().card())
+                .child(member),
+        );
+    }
+    div()
+        .id(id)
+        .flex()
+        .items_center()
+        .gap(px(12.))
+        .px(px(12.))
+        .py(px(10.))
+        .min_w_0()
+        .rounded(tokens::r(tokens::R_CARD))
+        .border_1()
+        .border_color(palette().input_edge())
+        .bg(palette().card())
+        .cursor_pointer()
+        .hover(|s| s.border_color(c(palette().muted)))
+        .tab_index(0)
+        .seen()
+        .focus_visible(|s| s.border_color(c(palette().focus)))
+        .child(stack)
+        .child(
+            div()
+                .flex_1()
+                .min_w_0()
+                .flex()
+                .flex_col()
+                .child(
+                    div()
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .truncate()
+                        .child(name.to_owned()),
+                )
+                .child(muted(meta).truncate())
+                .children(note.map(|note| muted(note).truncate())),
+        )
+        .child(div().flex_none().child(control))
 }

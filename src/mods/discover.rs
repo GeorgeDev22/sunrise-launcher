@@ -8,7 +8,6 @@ use super::*;
 use crate::paint::palette;
 use crate::widgets::button::{primary, secondary};
 use crate::widgets::check::switch;
-use crate::widgets::chip::{self, tag};
 use crate::widgets::feedback::empty_state_icon;
 use gpui::MouseButton;
 use sunrise_launcher::browser::details::category_label;
@@ -18,9 +17,9 @@ mod cards;
 mod catalog;
 mod filters;
 mod results;
+mod sidebar;
 
 pub(super) use cards::install_fact;
-use cards::{fit_pill, unfit_pill};
 use filters::summary_count_line;
 pub(super) use filters::{menu_parts, KindTab};
 

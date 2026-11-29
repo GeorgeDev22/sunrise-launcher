@@ -149,3 +149,25 @@ pub(in crate::mods) fn hidden_other_build_count(cards: &[V2Card], filters: &V2Fi
         .filter(|c| card_matches_query(c, &words))
         .count()
 }
+
+/// How many cards each of `categories` holds under `filters`, its own category pick aside: what the
+/// filter column counts beside each category, so a count never changes with the pick.
+pub(in crate::mods) fn category_counts(
+    cards: &[V2Card],
+    categories: &[String],
+    filters: &V2Filters,
+) -> Vec<(String, usize)> {
+    let words = query_words(&filters.text);
+    let kept: Vec<&V2Card> = cards
+        .iter()
+        .filter(|c| filters.show_all || c.fit.fits())
+        .filter(|c| card_matches_query(c, &words))
+        .collect();
+    categories
+        .iter()
+        .map(|k| {
+            let n = kept.iter().filter(|c| c.categories.contains(k)).count();
+            (k.clone(), n)
+        })
+        .collect()
+}

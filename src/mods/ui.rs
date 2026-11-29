@@ -152,6 +152,125 @@ pub(super) fn browse_card(
         )
 }
 
+/// How many tiles fit side by side in a grid `width` wide: a tile never gets narrower than its
+/// name and two lines of summary need.
+pub(super) fn tile_columns(width: f32) -> usize {
+    (((width + 12.) / 236.).floor() as usize).clamp(1, 4)
+}
+
+/// What a tile says of its mod: the project id (for the fallback artwork), name, author and
+/// summary.
+pub(super) struct TileText<'a> {
+    pub project: &'a str,
+    pub name: &'a str,
+    pub author: &'a str,
+    pub summary: &'a str,
+}
+
+/// One mod in Discover's grid: artwork beside its name and author, two lines of what it is, then
+/// `foot` (its version and fit) with the control at the end. Every tile in a row is as tall as the
+/// tallest, so the controls line up.
+pub(super) fn browse_tile(
+    id: impl Into<ElementId>,
+    picture: Option<impl Into<gpui::ImageSource>>,
+    text: TileText<'_>,
+    foot: Div,
+    control: Option<AnyElement>,
+    note: Option<String>,
+) -> Stateful<Div> {
+    let TileText {
+        project,
+        name,
+        author,
+        summary,
+    } = text;
+    let head = div()
+        .flex()
+        .items_center()
+        .gap(px(12.))
+        .min_w_0()
+        .child(tile(picture, project, name, 44.))
+        .child(
+            div()
+                .flex_1()
+                .min_w_0()
+                .flex()
+                .flex_col()
+                .child(
+                    div()
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .truncate()
+                        .child(name.to_owned()),
+                )
+                .child(muted(author.to_owned()).truncate()),
+        );
+    let lines = 2. * tokens::LABEL * 1.45;
+    div()
+        .id(id)
+        .flex()
+        .flex_col()
+        .gap(px(10.))
+        .p(px(14.))
+        .min_w_0()
+        .h_full()
+        .overflow_hidden()
+        .rounded(crate::tokens::r(crate::tokens::R_CARD))
+        .border_1()
+        .border_color(palette().input_edge())
+        .bg(palette().card())
+        .cursor_pointer()
+        .hover(|s| s.border_color(c(palette().muted)))
+        .tab_index(0)
+        .seen()
+        .focus_visible(|s| s.border_color(c(palette().focus)))
+        .child(head)
+        .child(
+            div()
+                .min_h(px(lines))
+                .text_size(px(tokens::LABEL))
+                .text_color(c(palette().muted))
+                .line_clamp(2)
+                .text_ellipsis()
+                .child(summary.to_owned()),
+        )
+        .children(note.map(|note| {
+            muted(note.clone())
+                .id("note")
+                .line_clamp(2)
+                .text_ellipsis()
+                .tooltip(crate::glass_ui::tip(note))
+        }))
+        .child(
+            div()
+                .mt_auto()
+                .flex()
+                .items_center()
+                .justify_between()
+                .gap(px(8.))
+                .min_w_0()
+                .child(foot.flex_1().min_w_0())
+                .children(control.map(|c| div().flex_none().child(c))),
+        )
+}
+
+/// A tile's foot for a mod that fits: a green dot and the version, then what kind of mod it is.
+pub(super) fn fit_foot(version: &str, kind: &str) -> Div {
+    div()
+        .flex()
+        .items_center()
+        .gap(px(6.))
+        .text_size(px(tokens::SMALL))
+        .text_color(c(palette().muted))
+        .child(
+            div()
+                .flex_none()
+                .size(px(7.))
+                .rounded_full()
+                .bg(c(palette().success)),
+        )
+        .child(div().truncate().child(format!("{version} · {kind}")))
+}
+
 /// "Installed", where a card's control would be.
 pub(super) fn added_mark() -> AnyElement {
     div()

@@ -28,16 +28,6 @@ impl InstalledRows {
     }
 }
 
-/// A fit fact: a tag that says the mod fits this build.
-pub(in crate::mods) fn fit_pill(label: String) -> Div {
-    tag(label, chip::Kind::Neutral)
-}
-
-/// A fit fact for a mod that doesn't fit: the same tag, its words quiet.
-pub(in crate::mods) fn unfit_pill(label: String) -> Div {
-    tag(label, chip::Kind::Neutral).text_color(c(palette().muted))
-}
-
 pub(in crate::mods) fn install_fact(version: &str, pending: bool) -> Div {
     let text = if pending {
         trf(

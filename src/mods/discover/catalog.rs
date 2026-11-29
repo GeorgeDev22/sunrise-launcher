@@ -60,16 +60,19 @@ impl Launcher {
             _ => return page,
         };
         let f = self.mods_state.filters.clone();
-        let mut shown = discover_v2::discover(&cards, &f);
+        let matching = discover_v2::discover(&cards, &f);
+        // The count line counts every mod that matches, the ones a collection card holds too.
+        let matched = matching.len();
+        let fitting_shown = if f.show_all {
+            matching.iter().filter(|&&i| cards[i].fit.fits()).count()
+        } else {
+            matched
+        };
+        let other_shown = matched.saturating_sub(fitting_shown);
+        let mut shown = matching;
         discover_v2::fold_members(&mut shown, &collections, &f);
         let total = shown.len();
         let hidden_other_builds = discover_v2::hidden_other_build_count(&cards, &f);
-        let fitting_shown = if f.show_all {
-            shown.iter().filter(|&&i| cards[i].fit.fits()).count()
-        } else {
-            total
-        };
-        let other_shown = total.saturating_sub(fitting_shown);
         let profile_name = self
             .selected_instance()
             .map(|i| i.name.clone())
@@ -99,30 +102,48 @@ impl Launcher {
             None,
             cx,
         );
-        let mut page = page.child(self.filter_bar(
-            search,
-            category_menu,
-            f.show_all,
-            |this| {
-                this.mods_state.filters.show_all = !this.mods_state.filters.show_all;
-                this.mods_state.limit = 0;
-            },
-            sort_menu,
-            cx,
-        ));
-        page = page.children(self.discover_notices(cx));
-        if total > 0 {
+        let wide = self.discover_sidebar_shown();
+        let filter_row = if wide {
+            div()
+                .flex()
+                .items_center()
+                .gap(px(12.))
+                .child(search.max_w(px(640.)))
+                .child(sort_menu)
+        } else {
+            self.filter_bar(
+                search,
+                category_menu,
+                f.show_all,
+                |this| {
+                    this.mods_state.filters.show_all = !this.mods_state.filters.show_all;
+                    this.mods_state.limit = 0;
+                },
+                sort_menu,
+                cx,
+            )
+        };
+        let mut body = div()
+            .flex_1()
+            .min_w_0()
+            .min_h_0()
+            .flex()
+            .flex_col()
+            .gap(px(14.))
+            .child(filter_row)
+            .children(self.discover_notices(cx));
+        if matched > 0 {
             let count = CountLine {
-                total,
+                total: matched,
                 fitting: fitting_shown,
                 other: other_shown,
                 show_all: f.show_all,
                 profile: &profile_name,
                 build: build_label.as_deref(),
             };
-            page = page.child(count_line(count));
+            body = body.child(count_line(count));
         }
-        let (grid, ungrouped_cards) = self.discover_list(&shown, &cards, &collections, cx);
+        let (grid, ungrouped_cards) = self.discover_list(&shown, &cards, cx);
         // Competing ports sharing an in-game ID render as alternatives, never as one install.
         let port_groups = self.discover_port_groups();
         let profile_target = self.adding_to_name();
@@ -137,7 +158,28 @@ impl Launcher {
         let shown_collections = discover_v2::discover_collections(&collections, &cards, &f);
         let results = self.with_collections(results, &collections, &shown_collections, &cards, cx);
         let shown_total = total.max(port_groups.len()).max(shown_collections.len());
-        page.child(self.discover_results(results, shown_total, "discover", empty, cx))
+        let body = body.child(self.discover_results(results, shown_total, "discover", empty, cx));
+        if !wide {
+            return page.child(body);
+        }
+        let all = discover_v2::discover(
+            &cards,
+            &discover_v2::V2Filters {
+                category: None,
+                ..f.clone()
+            },
+        )
+        .len();
+        let counts = discover_v2::category_counts(&cards, &categories, &f);
+        page.child(
+            div()
+                .flex_1()
+                .min_h_0()
+                .flex()
+                .gap(px(20.))
+                .child(self.discover_sidebar(all, counts, cx))
+                .child(body),
+        )
     }
 
     /// Notices above the list: a stale or cached registry, a fit check that stopped, a build the
@@ -209,7 +251,6 @@ impl Launcher {
         &mut self,
         shown: &[usize],
         cards: &[discover_v2::V2Card],
-        collections: &[discover_v2::V2Collection],
         cx: &mut Context<Self>,
     ) -> (Div, usize) {
         let limit = self.mods_state.limit.max(PAGE).min(shown.len());
@@ -232,15 +273,20 @@ impl Launcher {
             hash.finish()
         });
         let scroll = crate::widgets::scrolls::scrolls("discover");
+        let cols = tile_columns(self.discover_list_width());
         let grid = cull.column(
             &scroll,
-            visible.len(),
-            10.,
+            visible.len().div_ceil(cols),
+            12.,
             |_| false,
             |row_idx| {
-                let (n, i) = visible[row_idx];
-                self.discover_grid()
-                    .child(self.discover_card(n, i, cards, collections, cx))
+                let start = row_idx * cols;
+                let end = (start + cols).min(visible.len());
+                let mut row = div().grid().grid_cols(cols as u16).gap(px(12.));
+                for &(n, i) in &visible[start..end] {
+                    row = row.child(self.discover_card(n, i, cards, cx));
+                }
+                row
             },
         );
         (grid, visible.len())
@@ -252,7 +298,6 @@ impl Launcher {
         n: usize,
         i: usize,
         cards: &[discover_v2::V2Card],
-        collections: &[discover_v2::V2Collection],
         cx: &mut Context<Self>,
     ) -> Stateful<Div> {
         let card_data = &cards[i];
@@ -273,34 +318,21 @@ impl Launcher {
         let issue = self.registry_card_note(&id);
         let control = self.card_control(n, &id, card_data.fit.fits(), working, cx);
 
-        let mut facts: Vec<Div> = vec![tag(tr("Sunrise"), chip::Kind::Sunrise)];
-        if let Some(pill) = card_data.fit.fit_pill() {
-            facts.push(fit_pill(pill));
-            facts.push(tag(card_data.make.label(), chip::Kind::Neutral));
-        } else if let Some(reason) = card_data.fit.reason() {
-            facts.push(match card_data.fit {
-                discover_v2::CardFit::Checking { .. } => muted(reason),
-                _ => unfit_pill(reason),
-            });
-        }
-        if let Some(collection) = collections
-            .iter()
-            .find(|c| c.members.iter().any(|&(member, _)| member == i))
-        {
-            facts.push(muted(trf(
-                "Part of {collection}",
-                &[("collection", &collection.name)],
-            )));
-        }
-        let mut card_el = browse_card(
+        let foot = match (card_data.fit.fitting_version(), card_data.fit.reason()) {
+            (Some(version), _) => fit_foot(version, card_data.make.label()),
+            (None, Some(reason)) => muted(reason).truncate(),
+            (None, None) => div(),
+        };
+        let mut card_el = browse_tile(
             ("alt-card", n),
             mod_artwork(picture, package),
-            &id,
-            &card_data.name,
-            &card_data.authors,
-            &card_data.summary,
-            facts,
-            None,
+            TileText {
+                project: &id,
+                name: &card_data.name,
+                author: &card_data.authors,
+                summary: &card_data.summary,
+            },
+            foot,
             control,
             issue,
         );
