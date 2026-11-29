@@ -214,6 +214,7 @@ impl Launcher {
                 Msg::Exit(_, _) => self.on_game_exit_message(msg, cx),
             }
         }
+        changed |= self.horizon_import_drain();
         changed |= self.servers_tick();
         changed |= self.mods_tick();
         changed |= self.mods_drain();
