@@ -257,23 +257,11 @@ impl Launcher {
         )
     }
 
-    /// The profile's name, with its build in brackets when it has one.
+    /// The name of the profile mods are added to.
     pub(in crate::mods) fn adding_to_name(&self) -> String {
-        let profile = self
-            .selected_instance()
+        self.selected_instance()
             .map(|i| i.name.clone())
-            .unwrap_or_else(|| tr("Default").to_owned());
-        match self
-            .selected_exact_build()
-            .as_deref()
-            .map(crate::sheets::build_name)
-        {
-            Some(build) => trf(
-                "{profile} ({build})",
-                &[("profile", profile.as_str()), ("build", &build)],
-            ),
-            None => profile,
-        }
+            .unwrap_or_else(|| tr("Default").to_owned())
     }
 
     /// Discover's filter row, the same for mods and packs: the search field and the category

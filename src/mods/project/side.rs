@@ -26,7 +26,7 @@ fn fact_row(label: &'static str, value: Div) -> Div {
             div()
                 .flex_none()
                 .text_color(c(palette().muted))
-                .child(label),
+                .child(crate::selectable::selectable(label)),
         )
         .child(value.min_w_0().truncate())
 }
@@ -66,7 +66,7 @@ fn pill(icon: &'static str, text: String, ink: Hsla) -> Div {
         .font_weight(FontWeight::SEMIBOLD)
         .text_color(ink)
         .child(crate::glass_ui::icon(icon, 13., ink))
-        .child(div().min_w_0().child(text))
+        .child(div().min_w_0().child(crate::selectable::selectable(text)))
 }
 
 fn link_url(link: &Option<SourceLink>) -> Option<String> {
@@ -118,18 +118,19 @@ impl Launcher {
             tr("In-game ID"),
             div()
                 .font_family(crate::theme::MONO)
-                .child(vp.mod_id.clone()),
+                .child(crate::selectable::selectable(vp.mod_id.clone())),
         ));
         if !vp.updated.is_empty() {
             facts = facts.child(rule()).child(fact_row(
                 tr("Updated"),
-                div().child(updated_ago(&vp.updated)),
+                div().child(crate::selectable::selectable(updated_ago(&vp.updated))),
             ));
         }
         if !vp.license.is_empty() {
-            facts = facts
-                .child(rule())
-                .child(fact_row(tr("Licence"), div().child(vp.license.clone())));
+            facts = facts.child(rule()).child(fact_row(
+                tr("Licence"),
+                div().child(crate::selectable::selectable(vp.license.clone())),
+            ));
         }
         let mut kind = vp.make.label().to_owned();
         if let Some(category) = vp.categories.first() {
@@ -138,9 +139,10 @@ impl Launcher {
                 sunrise_launcher::browser::details::category_label(category)
             );
         }
-        facts = facts
-            .child(rule())
-            .child(fact_row(tr("Kind"), div().child(kind)));
+        facts = facts.child(rule()).child(fact_row(
+            tr("Kind"),
+            div().child(crate::selectable::selectable(kind)),
+        ));
         let details = div()
             .flex()
             .flex_col()
@@ -150,7 +152,7 @@ impl Launcher {
                     .text_size(px(tokens::SMALL))
                     .font_weight(FontWeight::SEMIBOLD)
                     .text_color(c(p.muted))
-                    .child(tr("Details")),
+                    .child(crate::selectable::selectable(tr("Details"))),
             )
             .child(facts);
 
@@ -172,7 +174,7 @@ impl Launcher {
                     .child(
                         div()
                             .font_weight(FontWeight::MEDIUM)
-                            .child(tr("Reviewed by Sunrise")),
+                            .child(crate::selectable::selectable(tr("Reviewed by Sunrise"))),
                     ),
             );
         let repository = link_url(&vp.repository_url).or_else(|| link_url(&vp.source));
@@ -249,7 +251,7 @@ impl Launcher {
                             div()
                                 .text_size(px(20.))
                                 .font_weight(FontWeight::BOLD)
-                                .child(line.version.clone()),
+                                .child(crate::selectable::selectable(line.version.clone())),
                         )
                         .child(muted(model::size(line.size))),
                 )
@@ -268,7 +270,7 @@ impl Launcher {
         if let Some(url) = source {
             links.push(link_button(
                 "alt-v2-source-link",
-                "source-code",
+                "github",
                 tr("Source"),
                 url,
                 cx,
@@ -293,14 +295,15 @@ impl Launcher {
             ));
         }
 
+        // The links under the facts of the release, then the one action under them.
         action_card()
             .when(has_top, |d| d.child(top))
+            .when(!links.is_empty(), |d| {
+                d.child(div().flex().items_center().gap(px(8.)).children(links))
+            })
             .child(action)
             .children(self.registry_card_outcome(&vp.id, cx))
             .children(installed_id.and_then(|id| self.registry_card_outcome(id, cx)))
             .children(controls)
-            .when(!links.is_empty(), |d| {
-                d.child(div().flex().items_center().gap(px(8.)).children(links))
-            })
     }
 }

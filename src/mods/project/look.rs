@@ -34,7 +34,7 @@ pub(in crate::mods) fn muted(text: impl Into<SharedString>) -> Div {
     div()
         .text_size(px(tokens::SMALL))
         .text_color(c(palette().muted))
-        .child(text.into())
+        .child(crate::selectable::selectable(text.into()))
 }
 
 /// `muted` text a reader may want to copy: an error, a reason, a note.

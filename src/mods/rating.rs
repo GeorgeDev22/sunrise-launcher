@@ -1,7 +1,7 @@
 //! A registry mod's ratings on its page: the average and count everyone sees, and five stars the
 //! selected account rates with (`browser::sunrise::ratings`). The totals are read once a run, when
 //! the first mod page opens; the account's own rating once per mod and account.
-use super::ui::{c, muted, note};
+use super::ui::{c, note};
 use super::*;
 use crate::paint::palette;
 use sunrise_launcher::browser::sunrise::ratings::{self, Totals};
@@ -150,9 +150,9 @@ impl Launcher {
                 div()
                     .font_weight(FontWeight::SEMIBOLD)
                     .text_size(px(tokens::LABEL))
-                    .child(title),
+                    .child(crate::selectable::selectable(title)),
             )
-            .children(beside.map(muted));
+            .children(beside.map(note));
         let mut row = div()
             .flex()
             .items_center()
@@ -163,7 +163,7 @@ impl Launcher {
         if account.is_none() {
             return block
                 .child(row)
-                .child(muted(tr("Sign in to rate this mod.")));
+                .child(note(tr("Sign in to rate this mod.")));
         }
         let mut stars = div().flex().flex_none().items_center().gap(px(2.));
         for n in 1..=5u8 {
