@@ -5,7 +5,7 @@
 use super::widgets::start_off_reason;
 use super::*;
 use crate::join::{group_digits, more_button, no_tick, section, server_row, RowParts};
-use crate::widgets::button::{button, icon_button, icon_only, Look, Size, Style};
+use crate::widgets::button::{icon_button, icon_only, Look, Size, Style};
 use crate::widgets::label::name_over;
 
 const ICON: f32 = 40.;
@@ -39,37 +39,20 @@ impl Launcher {
     }
 
     /// The "Hosted on this computer" group of the Servers tab: a card for each server `query`
-    /// (lower case, as the tab's search holds it) finds, or, with nothing hosted yet, one quiet
-    /// line with a Create button. None while a search finds none.
+    /// (lower case, as the tab's search holds it) finds. None while a search finds none, and with
+    /// nothing hosted unless hosting has a problem to say.
     pub(crate) fn hosted_section(&mut self, query: &str, cx: &mut Context<Self>) -> Option<Div> {
         self.load_hosted();
         let problem = self
             .host_problem(cx)
             .filter(|_| self.servers.create.is_none());
-        let body = div().flex().flex_col().gap(px(8.)).children(problem);
+        // With nothing hosted the group is left out (Host, top right, makes one), unless
+        // hosting has a problem to say.
         if self.servers.list.is_empty() {
-            if !query.is_empty() {
-                return None;
-            }
-            let create = button(
-                "home-host-create",
-                tr("Create"),
-                Look::new(Style::Secondary, Size::Medium),
-            )
-            .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
-                this.open_host_create(cx);
-                cx.notify();
-            }));
-            let hint = div()
-                .flex()
-                .items_center()
-                .gap(px(12.))
-                .child(crate::home::muted(tr(
-                    "Host a world for friends on this computer.",
-                )))
-                .child(create);
-            return Some(section(tr("Hosted on this computer"), body.child(hint)));
+            let problem = problem.filter(|_| query.is_empty())?;
+            return Some(section(tr("Hosted on this computer"), div().child(problem)));
         }
+        let body = div().flex().flex_col().gap(px(8.)).children(problem);
         let mut cards = div().flex().flex_col().gap(px(crate::home::tabs::GAP));
         let mut shown = 0;
         for (i, entry) in self.servers.list.clone().into_iter().enumerate() {
