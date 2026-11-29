@@ -588,6 +588,9 @@ impl Launcher {
             // Mods › Installed is Home's Mods tab now.
             "installed" => return self.show_home_tab(crate::home::tabs::Collection::Mods),
             "packs" => crate::frame::Page::Packs,
+            // `pack-find:shader` and `pack-find:resource` open that kind's tab.
+            "pack-find" if section == "shader" => return self.show_shader_pack_discover(),
+            "pack-find" if section == "resource" => return self.show_resource_pack_discover(),
             "pack-find" => crate::frame::Page::PackFind,
             "join" => return self.show_saved_servers(),
             "hosting" => crate::frame::Page::Hosting,
