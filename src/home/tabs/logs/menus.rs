@@ -2,7 +2,7 @@
 //! as compact dropdowns, the search field, then the level, Follow and a "…" menu on the right.
 use super::sources::{file_label, pick_index};
 use super::*;
-use crate::widgets::button::{icon_button_opening, icon_only};
+use crate::widgets::button::{icon_button, icon_button_opening, icon_only};
 use crate::widgets::dropdown::{self, row_when, trigger, with_keys, Close, Face};
 use crate::widgets::focus::c;
 use gpui::{AnyElement, App, ElementId};
@@ -46,7 +46,6 @@ impl Choice {
 /// What a row of the "…" menu does.
 #[derive(Clone)]
 enum More {
-    CopyAll,
     Share,
     Shared,
     OpenFile(PathBuf),
@@ -246,6 +245,24 @@ impl Launcher {
         )
     }
 
+    /// Copy all, an icon beside Follow: the whole log as the view shows it, in one press.
+    fn copy_button(&self, home: &Path, cx: &mut Context<Self>) -> Stateful<Div> {
+        let home = home.to_path_buf();
+        icon_button(
+            "home-logs-copy",
+            "copy-01",
+            tr("Copy all"),
+            Style::Secondary,
+        )
+        .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+            let text = this.copy_text(&home);
+            crate::selectable::clipboard::copy_to_clipboard(
+                cx,
+                gpui::ClipboardItem::new_string(text),
+            );
+        }))
+    }
+
     /// Follow, an icon beside the menu: lit while the view keeps the newest line in sight.
     fn follow_button(&self, cx: &mut Context<Self>) -> Stateful<Div> {
         let style = match self.ui.home.tabs.logs.follow {
@@ -266,7 +283,7 @@ impl Launcher {
         }))
     }
 
-    /// The "…" menu: Copy all, Share log, Open file, Open logs folder. It hangs from the button's
+    /// The "…" menu: Share log, Shared logs, Open file, Open logs folder. It hangs from the button's
     /// right edge, so it stays inside the window.
     fn more_menu(&self, home: &Path, folder: &Path, cx: &mut Context<Self>) -> Div {
         let logs = &self.ui.home.tabs.logs;
@@ -286,8 +303,7 @@ impl Launcher {
         if !open {
             return wrap;
         }
-        let mut rows = vec![(tr("Copy all"), true, More::CopyAll)];
-        rows.push((tr("Share log…"), !logs.sharing, More::Share));
+        let mut rows = vec![(tr("Share log…"), !logs.sharing, More::Share)];
         rows.push((tr("Shared logs"), !logs.shared.is_empty(), More::Shared));
         if let Some(file) = logs.target(home).filter(|path| path.is_file()) {
             rows.push((tr("Open file"), true, More::OpenFile(file)));
@@ -297,7 +313,7 @@ impl Launcher {
             true,
             More::OpenFolder(folder.to_path_buf()),
         ));
-        let (entity, home) = (cx.entity(), home.to_path_buf());
+        let entity = cx.entity();
         let rows = rows
             .into_iter()
             .enumerate()
@@ -312,11 +328,11 @@ impl Launcher {
                 if !enabled {
                     return line.into_any_element();
                 }
-                let (entity, close, home) = (entity.clone(), close.clone(), home.clone());
+                let (entity, close) = (entity.clone(), close.clone());
                 line.on_click(move |_, window, cx| {
                     close(window, cx);
                     entity.update(cx, |this, cx| {
-                        this.run_more(&home, &action, cx);
+                        this.run_more(&action, cx);
                         cx.notify();
                     });
                 })
@@ -325,16 +341,9 @@ impl Launcher {
         wrap.children(more_layer(rows.collect(), close))
     }
 
-    /// What a row of the "…" menu does for the profile at `home`.
-    fn run_more(&mut self, home: &Path, action: &More, cx: &mut Context<Self>) {
+    /// What a row of the "…" menu does.
+    fn run_more(&mut self, action: &More, cx: &mut Context<Self>) {
         match action {
-            More::CopyAll => {
-                let text = self.copy_text(home);
-                crate::selectable::clipboard::copy_to_clipboard(
-                    cx,
-                    gpui::ClipboardItem::new_string(text),
-                );
-            }
             More::Share => self.ui.home.tabs.logs.confirm = true,
             More::Shared => {
                 let logs = &mut self.ui.home.tabs.logs;
@@ -412,6 +421,7 @@ impl Launcher {
         let search = has_lines.then(|| self.log_search(focus, window, cx));
         let level = has_lines.then(|| self.level_picker(cx));
         let follow = has_lines.then(|| self.follow_button(cx));
+        let copy = has_lines.then(|| self.copy_button(home, cx));
         let more = has_lines.then(|| self.more_menu(home, folder, cx));
         div()
             .flex()
@@ -429,6 +439,7 @@ impl Launcher {
             .child(div().flex_1().min_w_0())
             .children(level)
             .children(follow)
+            .children(copy)
             .children(more)
     }
 }
