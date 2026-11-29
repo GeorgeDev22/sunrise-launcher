@@ -17,12 +17,12 @@ use sunrise_launcher::native_mods::Cancellation;
 /// packs, screenshots, shader packs, servers. Mods are never among them.
 const LABELS: [&str; 7] = [
     i18n::tr_key("Keep play time"),
-    i18n::tr_key("Import worlds"),
-    i18n::tr_key("Import game options and keys"),
-    i18n::tr_key("Import resource packs"),
-    i18n::tr_key("Import screenshots"),
-    i18n::tr_key("Import shader packs"),
-    i18n::tr_key("Import servers"),
+    i18n::tr_key("Worlds"),
+    i18n::tr_key("Options and keys"),
+    i18n::tr_key("Resource packs"),
+    i18n::tr_key("Screenshots"),
+    i18n::tr_key("Shader packs"),
+    i18n::tr_key("Servers"),
 ];
 
 /// The dialog's state while it starts from another launcher.
