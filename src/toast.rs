@@ -480,45 +480,7 @@ fn toast_card(card: Card, layer: Option<gpui::WeakEntity<Layer>>) -> impl IntoEl
         ..
     } = card;
     let p = crate::paint::palette();
-    // An info line is one line, never taller: a part too long for the card is cut off with an
-    // ellipsis. An error wraps over up to three lines, the rest cut off.
-    let line = if tone == Tone::Danger {
-        let text: String = parts
-            .iter()
-            .map(|(t, _)| t.trim())
-            .collect::<Vec<_>>()
-            .join(" ");
-        div()
-            .min_w_0()
-            .overflow_hidden()
-            .line_height(px(ROW_H))
-            .line_clamp(ERROR_ROWS)
-            .child(text)
-    } else {
-        let mut line = div()
-            .flex()
-            .items_baseline()
-            .gap_x(px(6.))
-            .min_w_0()
-            .overflow_hidden()
-            .line_height(px(ROW_H))
-            .whitespace_nowrap();
-        for (part, mono) in parts {
-            let part = part.trim().to_string();
-            line = line.child(if mono {
-                div()
-                    .flex_1()
-                    .min_w_0()
-                    .truncate()
-                    .font_family(crate::theme::MONO)
-                    .text_color(gpui::rgb(p.accent_ink))
-                    .child(part)
-            } else {
-                div().min_w_0().truncate().child(part)
-            });
-        }
-        line
-    };
+    let line = toast_line(parts, tone);
     // The bar shrinks over the time left, and waits while the pointer holds the card. Under
     // reduced motion there is none: the card is simply there, then not.
     let timer = countdown
@@ -581,6 +543,50 @@ fn toast_card(card: Card, layer: Option<gpui::WeakEntity<Layer>>) -> impl IntoEl
             crate::motion::eased(SLIDE),
             |d, t| d.opacity(t).left(px(SLIDE_PX * (1. - t))),
         )
+    }
+}
+
+/// A toast's words: an info line is one line, never taller (a part too long for the card is cut
+/// off with an ellipsis, a mono part in the accent ink); an error wraps over up to three lines,
+/// the rest cut off.
+fn toast_line(parts: Parts, tone: Tone) -> Div {
+    let p = crate::paint::palette();
+    if tone == Tone::Danger {
+        let text: String = parts
+            .iter()
+            .map(|(t, _)| t.trim())
+            .collect::<Vec<_>>()
+            .join(" ");
+        div()
+            .min_w_0()
+            .overflow_hidden()
+            .line_height(px(ROW_H))
+            .line_clamp(ERROR_ROWS)
+            .child(text)
+    } else {
+        let mut line = div()
+            .flex()
+            .items_baseline()
+            .gap_x(px(6.))
+            .min_w_0()
+            .overflow_hidden()
+            .line_height(px(ROW_H))
+            .whitespace_nowrap();
+        for (part, mono) in parts {
+            let part = part.trim().to_string();
+            line = line.child(if mono {
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .truncate()
+                    .font_family(crate::theme::MONO)
+                    .text_color(gpui::rgb(p.accent_ink))
+                    .child(part)
+            } else {
+                div().min_w_0().truncate().child(part)
+            });
+        }
+        line
     }
 }
 

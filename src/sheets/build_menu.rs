@@ -310,19 +310,10 @@ impl Launcher {
         } else {
             target
         };
-        let age: String = match (&facts.pinned, pinned_here) {
-            (Some(pin), true) => self.version_label(pin),
-            _ => match tag {
-                Some(tag) => self
-                    .build_age(tag)
-                    .or_else(|| channel_build(tag).map(|(_, version)| version))
-                    .unwrap_or_default(),
-                None => tr("none yet").into(),
-            },
-        };
+        let age = self.row_age(facts.pinned.as_ref().filter(|_| pinned_here), tag);
         let unavailable = facts.locked || target.is_none();
         let has_choices = !facts.locked && !self.profile_build_choices(channel).is_empty();
-        div()
+        let row = div()
             .id(id)
             .reach()
             .flex_none()
@@ -337,21 +328,7 @@ impl Launcher {
             .text_color(rgb(p.text))
             .hover(move |d| d.bg(rgb(p.hover)))
             .when(open == Some(channel), |d| d.bg(rgb(p.hover)))
-            .child(
-                div()
-                    .flex_none()
-                    .size(px(14.))
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .rounded_full()
-                    .border_1()
-                    .border_color(rgb(if selected { p.accent } else { p.muted }))
-                    .when(selected, |d| {
-                        d.bg(rgb(p.accent))
-                            .child(div().size(px(6.)).rounded_full().bg(rgb(p.accent_ink)))
-                    }),
-            )
+            .child(radio(selected))
             .child(div().flex_none().child(channel_name(channel)))
             .child(
                 div()
@@ -362,25 +339,7 @@ impl Launcher {
                     .text_color(rgb(p.muted))
                     .child(age),
             )
-            .children(pinned_here.then(|| {
-                div()
-                    .flex_none()
-                    .text_size(px(tokens::SMALL))
-                    .text_color(rgb(p.muted))
-                    .child(tr("Pinned"))
-            }))
-            .children(has_choices.then(|| {
-                crate::glass_ui::icon(
-                    "arrow-right-01",
-                    14.,
-                    rgb(if open == Some(channel) {
-                        p.text
-                    } else {
-                        p.muted
-                    })
-                    .into(),
-                )
-            }))
+            .children(row_marks(pinned_here, has_choices, open == Some(channel)))
             .when(unavailable, |d| d.opacity(0.5))
             .when(unavailable || current, |d| d.cursor_default())
             // A row with nothing to press and no builds to open is skipped by Tab.
@@ -406,28 +365,57 @@ impl Launcher {
                         cx.notify();
                     }
                 }))
-            })
-            // Right opens the channel's builds, and the arrows move between the rows.
-            .on_key_down(
-                cx.listener(move |this, ev: &gpui::KeyDownEvent, window, cx| {
-                    match ev.keystroke.key.as_str() {
-                        "right" if has_choices => this.build_sub_open_by_key(channel, window, cx),
-                        "down" => window.focus_next(cx),
-                        "up" => window.focus_prev(cx),
-                        _ => return,
-                    }
-                    cx.stop_propagation();
-                }),
-            )
-            .on_hover(cx.listener(move |this, hovered: &bool, _, cx| {
-                if !*hovered {
-                    this.build_sub_row_left(channel, cx);
-                } else if has_choices {
-                    this.build_sub_enter(channel, cx);
-                } else {
-                    this.build_sub_close_now(channel, cx);
-                }
-            }))
+            });
+        row_moves(row, channel, has_choices, cx)
+    }
+
+    /// The profile menu's Sunrise Extras, as the profile's build stages them: its switches, or why
+    /// there are none.
+    fn extras_section(
+        &self,
+        instance: &instances::Instance,
+        home: &std::path::Path,
+        cx: &mut Context<Self>,
+    ) -> Div {
+        let p = palette();
+        let resolved = self
+            .version_of(instance)
+            .map(|tag| backend::builtins::resolve(&backend::version_dir(tag), home))
+            .unwrap_or_default();
+        if let Some(error) = resolved.error {
+            extras_error(error, cx)
+        } else if resolved.extras.is_empty() {
+            extras_placeholder()
+        } else {
+            // Only the extras list scrolls when the window is short: the rows under it stay in
+            // view.
+            div()
+                .flex()
+                .flex_col()
+                .gap(px(4.))
+                .child(
+                    div()
+                        .flex_none()
+                        .px(px(10.))
+                        .text_size(px(tokens::CAPTION))
+                        .text_color(rgb(p.muted))
+                        .child(tr("SUNRISE EXTRAS")),
+                )
+                .child(extras_list(resolved.extras, home, cx))
+        }
+    }
+
+    /// What a channel's row says after its name: the build it is pinned to (`pin`), else how old
+    /// the channel's build `tag` is, else that it has none yet.
+    fn row_age(&self, pin: Option<&String>, tag: Option<&String>) -> String {
+        match (pin, tag) {
+            (Some(pin), _) => self.version_label(pin),
+            (None, Some(tag)) => self
+                .build_age(tag)
+                .or_else(|| channel_build(tag).map(|(_, version)| version))
+                .unwrap_or_default(),
+            (None, None) => tr("none yet").into(),
+        }
     }
 
     pub(super) fn build_sheet(&mut self, cx: &mut Context<Self>) -> Stateful<Div> {
@@ -781,32 +769,7 @@ impl Launcher {
                 .flex_none()
                 .child(crate::glass_ui::icon(name, 15., rgb(p.muted).into()))
         };
-        // Sunrise Extras as the profile's build stages them: its switches, or why there are none.
-        let resolved = self
-            .version_of(&instance)
-            .map(|tag| backend::builtins::resolve(&backend::version_dir(tag), &home))
-            .unwrap_or_default();
-        let extras = if let Some(error) = resolved.error {
-            extras_error(error, cx)
-        } else if resolved.extras.is_empty() {
-            extras_placeholder()
-        } else {
-            // Only the extras list scrolls when the window is short: the rows under it stay in
-            // view.
-            div()
-                .flex()
-                .flex_col()
-                .gap(px(4.))
-                .child(
-                    div()
-                        .flex_none()
-                        .px(px(10.))
-                        .text_size(px(tokens::CAPTION))
-                        .text_color(rgb(p.muted))
-                        .child(tr("SUNRISE EXTRAS")),
-                )
-                .child(extras_list(resolved.extras, &home, cx))
-        };
+        let extras = self.extras_section(&instance, &home, cx);
         let folder = row(
             "alt-profile-folder",
             glyph("folder-01"),
@@ -1077,4 +1040,74 @@ pub(super) fn build_menu_error(
                 .child(error.clone()),
         )
         .child(details(error))
+}
+
+/// A channel row's radio: filled with a dot when it is the one marked.
+fn radio(selected: bool) -> Div {
+    let p = palette();
+    div()
+        .flex_none()
+        .size(px(14.))
+        .flex()
+        .items_center()
+        .justify_center()
+        .rounded_full()
+        .border_1()
+        .border_color(rgb(if selected { p.accent } else { p.muted }))
+        .when(selected, |d| {
+            d.bg(rgb(p.accent))
+                .child(div().size(px(6.)).rounded_full().bg(rgb(p.accent_ink)))
+        })
+}
+
+/// What ends a channel row: Pinned when it is, and the arrow to its builds (lit while they are
+/// `open`) when it has some.
+fn row_marks(pinned: bool, has_choices: bool, open: bool) -> Vec<AnyElement> {
+    let p = palette();
+    let mut marks = Vec::new();
+    if pinned {
+        marks.push(
+            div()
+                .flex_none()
+                .text_size(px(tokens::SMALL))
+                .text_color(rgb(p.muted))
+                .child(tr("Pinned"))
+                .into_any_element(),
+        );
+    }
+    if has_choices {
+        let ink = rgb(if open { p.text } else { p.muted });
+        marks.push(crate::glass_ui::icon("arrow-right-01", 14., ink.into()).into_any_element());
+    }
+    marks
+}
+
+/// A channel row's keys and pointer: Right opens its builds and the arrows move between the
+/// rows; the pointer on it opens its builds (when it has some) or closes another's.
+fn row_moves(
+    row: Stateful<Div>,
+    channel: instances::Channel,
+    has_choices: bool,
+    cx: &mut Context<Launcher>,
+) -> Stateful<Div> {
+    row.on_key_down(
+        cx.listener(move |this, ev: &gpui::KeyDownEvent, window, cx| {
+            match ev.keystroke.key.as_str() {
+                "right" if has_choices => this.build_sub_open_by_key(channel, window, cx),
+                "down" => window.focus_next(cx),
+                "up" => window.focus_prev(cx),
+                _ => return,
+            }
+            cx.stop_propagation();
+        }),
+    )
+    .on_hover(cx.listener(move |this, hovered: &bool, _, cx| {
+        if !*hovered {
+            this.build_sub_row_left(channel, cx);
+        } else if has_choices {
+            this.build_sub_enter(channel, cx);
+        } else {
+            this.build_sub_close_now(channel, cx);
+        }
+    }))
 }
