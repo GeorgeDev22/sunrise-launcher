@@ -157,8 +157,8 @@ impl Launcher {
         rows.push(
             Row::new(
                 "profile-menu-edit",
-                "settings-01",
-                tr("Profile settings…"),
+                "pencil-edit-02",
+                tr("Edit profile…"),
                 p.text,
             )
             .on_hover(away(cx))

@@ -378,14 +378,18 @@ impl Launcher {
         cx: &mut Context<Self>,
     ) -> Div {
         let p = palette();
-        let resolved = self
-            .version_of(instance)
+        let tag = self.version_of(instance);
+        let resolved = tag
             .map(|tag| backend::builtins::resolve(&backend::version_dir(tag), home))
             .unwrap_or_default();
         if let Some(error) = resolved.error {
             extras_error(error, cx)
         } else if resolved.extras.is_empty() {
-            extras_placeholder()
+            extras_placeholder(if tag.is_some() {
+                tr("This build has no extras")
+            } else {
+                tr("Install a build first")
+            })
         } else {
             // Only the extras list scrolls when the window is short: the rows under it stay in
             // view.
@@ -792,8 +796,8 @@ impl Launcher {
         }));
         let settings = row(
             "alt-profile-settings",
-            glyph("settings-01"),
-            tr("Profile settings…").into(),
+            glyph("pencil-edit-02"),
+            tr("Edit profile…").into(),
         )
         .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
             this.close_sheet();
@@ -882,25 +886,29 @@ impl Launcher {
     }
 }
 
-/// Sunrise Extras' switch, shown off and dim when the selected build has no staged built-ins.
-fn extras_placeholder() -> Div {
+/// Sunrise Extras' switch, shown off and dim when the selected build has no staged built-ins,
+/// with `why` under its name.
+fn extras_placeholder(why: &str) -> Div {
+    let name = div().flex_1().min_w_0().flex().flex_col();
     div()
-        .h(px(32.))
+        .min_h(px(32.))
+        .py(px(4.))
         .flex()
         .items_center()
         .gap(px(10.))
         .px(px(10.))
-        .opacity(0.55)
         .text_size(px(tokens::LABEL))
-        .child(div().flex_none().child(crate::mark(15.)))
+        .child(div().flex_none().opacity(0.55).child(crate::mark(15.)))
         .child(
-            div()
-                .flex_1()
-                .min_w_0()
-                .truncate()
-                .child(tr("Sunrise Extras")),
+            name.child(div().opacity(0.55).truncate().child(tr("Sunrise Extras")))
+                .child(
+                    div()
+                        .text_size(px(tokens::CAPTION))
+                        .text_color(rgb(palette().muted))
+                        .child(why.to_owned()),
+                ),
         )
-        .child(extra_switch_pill(false, true))
+        .child(div().opacity(0.55).child(extra_switch_pill(false, true)))
 }
 
 fn extras_error(error: String, cx: &mut Context<Launcher>) -> Div {

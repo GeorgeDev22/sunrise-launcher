@@ -132,7 +132,10 @@ impl Launcher {
             .gap(px(16.))
             .px(px(24.))
             .child(self.profile_name_row(cx));
-        if !editing {
+        if editing {
+            // The build an edit keeps (Save writes it with the name), under Name and Group.
+            body = body.child(self.profile_build_row(cx));
+        } else {
             // Game build and Start from side by side, each half the form. An import says where
             // it starts from in its own box below, so the build has the line to itself.
             let importing = self

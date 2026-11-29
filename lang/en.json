@@ -2675,7 +2675,6 @@
   "No line matches": "No line matches",
   "Open file": "Open file",
   "Open logs folder": "Open logs folder",
-  "Profile settings…": "Profile settings…",
   "Search the log": "Search the log",
   "Share log…": "Share log…",
   "Shared: {url}": "Shared: {url}",
@@ -3260,5 +3259,7 @@
   "Show": "Show",
   "Search Discover for “{query}”": "Search Discover for “{query}”",
   "In Discover": "In Discover",
-  "Only packs that fit": "Only packs that fit"
+  "Only packs that fit": "Only packs that fit",
+  "This build has no extras": "This build has no extras",
+  "Install a build first": "Install a build first"
 }
