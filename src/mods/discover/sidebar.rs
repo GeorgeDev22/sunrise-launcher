@@ -1,6 +1,7 @@
-//! Discover's filter column: every category with how many mods it holds, and the switch that
-//! keeps to the mods that fit the profile's build. Below `WIDE` of content it gives way to the
-//! category dropdown and the Show all switch in the filter row.
+//! Discover's filter column, for mods and packs alike: All, every category (with how many it
+//! holds, when that is known), and the switch that keeps to what fits the profile's build. Below
+//! `WIDE` of content it gives way to the category dropdown and the Show all switch in the filter
+//! row.
 use super::*;
 
 /// The content width from which the column shows.
@@ -9,12 +10,31 @@ const WIDE: f32 = 720.;
 const COLUMN: f32 = 196.;
 const GAP: f32 = 20.;
 
+/// One row of the column: its name, how many it holds (None: not counted), whether it is the
+/// pick, and what a press does.
+pub(in crate::mods) struct FilterRow {
+    pub label: String,
+    pub count: Option<usize>,
+    pub on: bool,
+    pub pick: Pick,
+}
+
+/// What the column shows: the All row, the categories, and the fit switch (its words, whether it
+/// is on, and what flipping it does).
+pub(in crate::mods) struct FilterColumn {
+    pub all: FilterRow,
+    pub categories: Vec<FilterRow>,
+    pub fit_label: &'static str,
+    pub fit_on: bool,
+    pub flip_fit: fn(&mut Launcher),
+}
+
 impl Launcher {
     pub(in crate::mods) fn discover_sidebar_shown(&self) -> bool {
         self.content_width() >= WIDE
     }
 
-    /// How wide the grid of mods is: the content, less the filter column when it shows.
+    /// How wide the grid is: the content, less the filter column when it shows.
     pub(in crate::mods) fn discover_list_width(&self) -> f32 {
         let width = self.content_width();
         if self.discover_sidebar_shown() {
@@ -24,8 +44,8 @@ impl Launcher {
         }
     }
 
-    /// The column: All mods, the categories that hold a mod (the picked one always), most first,
-    /// then the fit switch.
+    /// Mods' column: All mods, the categories that hold a mod (the picked one always), most
+    /// first, then the fit switch.
     pub(in crate::mods) fn discover_sidebar(
         &self,
         all: usize,
@@ -35,57 +55,89 @@ impl Launcher {
         let f = &self.mods_state.filters;
         counts.retain(|(k, n)| *n > 0 || f.category.as_ref() == Some(k));
         counts.sort_by_key(|&(_, n)| std::cmp::Reverse(n));
-        let mut column = div()
-            .flex_none()
-            .w(px(COLUMN))
-            .flex()
-            .flex_col()
-            .gap(px(2.))
-            .child(category_row(
-                ("discover-category-all", 0),
-                tr("All mods").to_owned(),
-                all,
-                f.category.is_none(),
-                None,
-                cx,
-            ))
-            .child(heading(tr("Categories")));
-        for (n, (key, count)) in counts.into_iter().enumerate() {
-            let on = f.category.as_ref() == Some(&key);
-            column = column.child(category_row(
-                ("discover-category", n),
-                category_label(&key),
-                count,
-                on,
-                Some(key),
-                cx,
-            ));
-        }
-        column.child(heading(tr("Show"))).child(self.fit_switch(cx))
-    }
-
-    /// "Only mods that fit": on keeps the list to the build's mods; off is Show all.
-    fn fit_switch(&self, cx: &mut Context<Self>) -> Stateful<Div> {
-        let only_fitting = !self.mods_state.filters.show_all;
-        div()
-            .id("discover-fit-only")
-            .flex()
-            .items_center()
-            .justify_between()
-            .gap(px(8.))
-            .px(px(10.))
-            .py(px(6.))
-            .cursor_pointer()
-            .text_size(px(tokens::LABEL))
-            .text_color(c(palette().muted))
-            .child(div().min_w_0().child(tr("Only mods that fit")))
-            .child(switch("discover-fit-only-switch", only_fitting).tab_stop(false))
-            .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
+        let pick = |key: Option<String>| -> Pick {
+            Box::new(move |this: &mut Launcher| {
+                this.mods_state.filters.category = key.clone();
+                this.mods_state.limit = 0;
+            })
+        };
+        let categories = counts
+            .into_iter()
+            .map(|(key, count)| FilterRow {
+                label: category_label(&key),
+                count: Some(count),
+                on: f.category.as_ref() == Some(&key),
+                pick: pick(Some(key)),
+            })
+            .collect();
+        let column = FilterColumn {
+            all: FilterRow {
+                label: tr("All mods").to_owned(),
+                count: Some(all),
+                on: f.category.is_none(),
+                pick: pick(None),
+            },
+            categories,
+            fit_label: tr("Only mods that fit"),
+            fit_on: !f.show_all,
+            flip_fit: |this| {
                 this.mods_state.filters.show_all = !this.mods_state.filters.show_all;
                 this.mods_state.limit = 0;
-                cx.notify();
-            }))
+            },
+        };
+        filter_column(column, cx)
     }
+}
+
+/// The column `rows` describe: All, the categories under their heading, then the fit switch.
+pub(in crate::mods) fn filter_column(rows: FilterColumn, cx: &mut Context<Launcher>) -> Div {
+    let FilterColumn {
+        all,
+        categories,
+        fit_label,
+        fit_on,
+        flip_fit,
+    } = rows;
+    let mut column = div()
+        .flex_none()
+        .w(px(COLUMN))
+        .flex()
+        .flex_col()
+        .gap(px(2.))
+        .child(category_row(("discover-category-all", 0), all, cx))
+        .child(heading(tr("Categories")));
+    for (n, row) in categories.into_iter().enumerate() {
+        column = column.child(category_row(("discover-category", n), row, cx));
+    }
+    column
+        .child(heading(tr("Show")))
+        .child(fit_switch(fit_label, fit_on, flip_fit, cx))
+}
+
+/// The switch that keeps to what fits: on keeps the list to the build's; off is Show all.
+fn fit_switch(
+    label: &'static str,
+    on: bool,
+    flip: fn(&mut Launcher),
+    cx: &mut Context<Launcher>,
+) -> Stateful<Div> {
+    div()
+        .id("discover-fit-only")
+        .flex()
+        .items_center()
+        .justify_between()
+        .gap(px(8.))
+        .px(px(10.))
+        .py(px(6.))
+        .cursor_pointer()
+        .text_size(px(tokens::LABEL))
+        .text_color(c(palette().muted))
+        .child(div().min_w_0().child(label))
+        .child(switch("discover-fit-only-switch", on).tab_stop(false))
+        .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+            flip(this);
+            cx.notify();
+        }))
 }
 
 fn heading(label: &str) -> Div {
@@ -99,16 +151,18 @@ fn heading(label: &str) -> Div {
         .child(label.to_owned())
 }
 
-/// One row of the column: its name and count, filled when it is the pick. A click picks `key`
-/// (None: every category).
+/// One row of the column: its name and count, filled when it is the pick.
 fn category_row(
     id: (&'static str, usize),
-    label: String,
-    count: usize,
-    on: bool,
-    key: Option<String>,
+    row: FilterRow,
     cx: &mut Context<Launcher>,
 ) -> Stateful<Div> {
+    let FilterRow {
+        label,
+        count,
+        on,
+        pick,
+    } = row;
     let p = palette();
     div()
         .id(id)
@@ -127,15 +181,14 @@ fn category_row(
         .tab_index(0)
         .focus_visible(|s| s.border_1().border_color(c(p.focus)))
         .child(div().min_w_0().truncate().child(label))
-        .child(
+        .children(count.map(|count| {
             div()
                 .flex_none()
                 .text_size(px(tokens::SMALL))
-                .child(count.to_string()),
-        )
+                .child(count.to_string())
+        }))
         .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
-            this.mods_state.filters.category = key.clone();
-            this.mods_state.limit = 0;
+            pick(this);
             cx.notify();
         }))
 }

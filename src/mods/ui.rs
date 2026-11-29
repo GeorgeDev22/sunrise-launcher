@@ -28,12 +28,6 @@ pub(super) fn dim(b: Stateful<Div>) -> Stateful<Div> {
 
 pub(super) use crate::mod_icons::tile;
 
-/// How many cards fit side by side in a Discover list `width` wide: three on a roomy window,
-/// fewer as it narrows, so a card never gets narrower than its own text needs.
-pub(super) fn columns(width: f32) -> u16 {
-    (((width + 12.) / 332.).floor() as u16).clamp(1, 3)
-}
-
 /// Prefer the catalogue picture, then the exact installed package's validated artwork.
 pub(super) fn mod_artwork(
     catalogue: Option<PathBuf>,
@@ -42,114 +36,6 @@ pub(super) fn mod_artwork(
     catalogue
         .map(Into::into)
         .or_else(|| package.map(Into::into))
-}
-
-/// One thing to add in a Discover list, for mods and packs alike: artwork, name and author, one
-/// line of what it is, then its tags, with the numbers (`stats`) and the control in a column on
-/// the right, and under the tags a sentence when there is something to say (why it can't be
-/// added, how well it runs). Every text shortens or wraps inside the card, whatever its width.
-#[allow(clippy::too_many_arguments)]
-pub(super) fn browse_card(
-    id: impl Into<ElementId>,
-    picture: Option<impl Into<gpui::ImageSource>>,
-    project: &str,
-    name: &str,
-    author: &str,
-    summary: &str,
-    facts: Vec<Div>,
-    stats: Option<Div>,
-    control: Option<AnyElement>,
-    note: Option<String>,
-) -> Stateful<Div> {
-    div()
-        .id(id)
-        .flex()
-        .items_start()
-        .gap(px(14.))
-        .p(px(12.))
-        .min_w_0()
-        .overflow_hidden()
-        .rounded(crate::tokens::r(crate::tokens::R_CARD))
-        .border_1()
-        .border_color(palette().input_edge())
-        .bg(palette().card())
-        .cursor_pointer()
-        .hover(|s| s.border_color(c(palette().muted)))
-        .tab_index(0)
-        .seen()
-        .focus_visible(|s| s.border_color(c(palette().focus)))
-        .child(tile(picture, project, name, 64.))
-        .child(
-            div()
-                .flex_1()
-                .min_w_0()
-                .flex()
-                .flex_col()
-                .gap(px(6.))
-                .child(
-                    div()
-                        .flex()
-                        .items_baseline()
-                        .gap(px(8.))
-                        .min_w_0()
-                        .child(
-                            div()
-                                .min_w_0()
-                                .font_weight(FontWeight::SEMIBOLD)
-                                .truncate()
-                                .child(name.to_owned()),
-                        )
-                        .child(
-                            div()
-                                .flex_1()
-                                .min_w_0()
-                                .text_size(px(tokens::SMALL))
-                                .text_color(c(palette().muted))
-                                .truncate()
-                                .child(author.to_owned()),
-                        ),
-                )
-                .child(
-                    div()
-                        .text_size(px(tokens::LABEL))
-                        .text_color(c(palette().muted))
-                        .line_clamp(2)
-                        .text_ellipsis()
-                        .child(summary.to_owned()),
-                )
-                .child(
-                    div()
-                        .flex()
-                        .flex_wrap()
-                        .items_center()
-                        .gap_x(px(8.))
-                        .gap_y(px(4.))
-                        .children(facts),
-                )
-                // Two lines at most: the whole sentence is the tooltip.
-                .children(note.map(|note| {
-                    muted(note.clone())
-                        .id("note")
-                        .line_clamp(2)
-                        .text_ellipsis()
-                        .tooltip(crate::glass_ui::tip(note))
-                })),
-        )
-        .child(
-            div()
-                .flex_none()
-                .w(px(136.))
-                .flex()
-                .flex_col()
-                .items_end()
-                .gap(px(8.))
-                .children(stats.map(|stats| {
-                    stats
-                        .text_size(px(tokens::SMALL))
-                        .text_color(c(palette().muted))
-                }))
-                .children(control.map(|c| div().flex_none().child(c))),
-        )
 }
 
 /// How many tiles fit side by side in a grid `width` wide: a tile never gets narrower than its
@@ -284,6 +170,32 @@ pub(super) fn fit_foot(version: &str, kind: &str, downloads: Option<u64>) -> Div
                 .bg(c(palette().success)),
         )
         .child(div().truncate().child(text))
+}
+
+/// A tile's foot for a pack: a dot (green when it runs fully here, else the warning colour), how
+/// well it runs when that is worth saying (`label`), its downloads and, for a data pack, how many
+/// of the profile's worlds hold it. One line that truncates when crowded.
+pub(super) fn pack_foot(works: bool, label: Option<&str>, downloads: u64, worlds: usize) -> Div {
+    let mut parts: Vec<String> = label.map(str::to_owned).into_iter().collect();
+    parts.push(super::model::downloads(downloads));
+    match worlds {
+        0 => {}
+        1 => parts.push(tr("In 1 world").to_owned()),
+        n => parts.push(trf("In {count} worlds", &[("count", &n.to_string())])),
+    }
+    let dot = if works {
+        palette().success
+    } else {
+        palette().warning
+    };
+    div()
+        .flex()
+        .items_center()
+        .gap(px(6.))
+        .text_size(px(tokens::SMALL))
+        .text_color(c(palette().muted))
+        .child(div().flex_none().size(px(7.)).rounded_full().bg(c(dot)))
+        .child(div().truncate().child(parts.join(" · ")))
 }
 
 /// "Installed", where a card's control would be.
