@@ -1427,22 +1427,25 @@ fn verify_packages_installs_unflattened_tree_and_refuses_traversal() {
     fs::create_dir_all(&work).unwrap();
     fs::create_dir_all(&package.runtime).unwrap();
 
-    let staged_root = work.join("builtins/sunrise_controllers");
+    let staged_root = work.join("sunrise-native-mods/sunrise_controllers");
     let files = [
         (
-            "builtins/sunrise_controllers/sunrise-mod.toml",
+            "sunrise-native-mods/sunrise_controllers/sunrise-mod.toml",
             b"id = 'sunrise_controllers'\n".as_slice(),
         ),
         (
-            "builtins/sunrise_controllers/assets/sunrise_controllers/lang/en_us.json",
+            "sunrise-native-mods/sunrise_controllers/assets/sunrise_controllers/lang/en_us.json",
             b"{}",
         ),
         (
-            "builtins/sunrise_controllers/data/sunrise_controllers/config.json",
+            "sunrise-native-mods/sunrise_controllers/data/sunrise_controllers/config.json",
             b"{}",
         ),
-        ("builtins/sunrise_controllers/runtime/layout.json", b"{}"),
-        ("builtins/sunrise_controllers/icon.png", b"PNG"),
+        (
+            "sunrise-native-mods/sunrise_controllers/runtime/layout.json",
+            b"{}",
+        ),
+        ("sunrise-native-mods/sunrise_controllers/icon.png", b"PNG"),
     ];
     let mut package_files = Vec::new();
     for (relative, bytes) in files {
@@ -1477,18 +1480,20 @@ fn verify_packages_installs_unflattened_tree_and_refuses_traversal() {
         assert_eq!(fs::read(dest.join(relative)).unwrap(), bytes);
     }
 
-    // Traversal and outside-root sources are refused.
-    built.packages = vec![tool::PackageFile {
-        source: work.join("builtins/sunrise_controllers/icon.png"),
-        relative: PathBuf::from("../escape.png"),
-    }];
-    assert!(stage.verify_packages(&built, &package).is_err());
+    // Traversal, paths outside sunrise-native-mods/, and outside-root sources are refused.
+    for relative in ["../escape.png", "native-mods.json"] {
+        built.packages = vec![tool::PackageFile {
+            source: work.join("sunrise-native-mods/sunrise_controllers/icon.png"),
+            relative: PathBuf::from(relative),
+        }];
+        assert!(stage.verify_packages(&built, &package).is_err());
+    }
 
     let outside = dir.path().join("outside.txt");
     fs::write(&outside, b"nope").unwrap();
     built.packages = vec![tool::PackageFile {
         source: outside,
-        relative: PathBuf::from("builtins/sunrise_controllers/outside.txt"),
+        relative: PathBuf::from("sunrise-native-mods/sunrise_controllers/outside.txt"),
     }];
     assert!(stage.verify_packages(&built, &package).is_err());
 }

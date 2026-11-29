@@ -1,4 +1,4 @@
-//! Staged built-in mods (`<build>/builtins/<id>/`) for the Sunrise Extras menu
+//! Staged built-in mods (`<build>/sunrise-native-mods/<id>/`) for the Sunrise Extras menu
 //! and the Installed page's required-library rows.
 //!
 //! Built-in toggles are stored as explicit `mod.<id>:true` / `mod.<id>:false`
@@ -18,7 +18,6 @@ pub struct ExtraRow {
     pub id: String,
     pub name: String,
     pub description: Option<String>,
-    pub version: String,
     /// Whether the built-in will load on the next launch (either on by choice or required).
     pub enabled: bool,
     /// Display names of enabled mods that require this built-in; non-empty locks the switch on.
@@ -31,7 +30,6 @@ pub struct ExtraRow {
 pub struct RequiredLibrary {
     pub id: String,
     pub name: String,
-    pub description: Option<String>,
     pub version: String,
     /// Display names of enabled mods that require this library.
     pub required_by: Vec<String>,
@@ -46,9 +44,9 @@ pub struct ResolvedBuiltins {
     pub error: Option<String>,
 }
 
-/// Read all valid built-in manifests staged under `<build_dir>/builtins/`.
+/// Read all valid built-in manifests (`builtin = true`) staged under `<build_dir>/sunrise-native-mods/`.
 pub fn staged(build_dir: &Path) -> Vec<Manifest> {
-    let dir = build_dir.join(mod_list::BUILTINS_DIR);
+    let dir = build_dir.join(mod_list::NATIVE_DIR);
     let Ok(entries) = std::fs::read_dir(&dir) else {
         return Vec::new();
     };
@@ -172,7 +170,6 @@ fn resolve_from(
                 libraries.push(RequiredLibrary {
                     id: b.id.clone(),
                     name: b.name.clone(),
-                    description,
                     version: b.version.clone(),
                     required_by,
                 });
@@ -182,7 +179,6 @@ fn resolve_from(
                 id: b.id.clone(),
                 name: b.name.clone(),
                 description,
-                version: b.version.clone(),
                 enabled,
                 required_by,
             });
@@ -240,7 +236,7 @@ mod tests {
     use crate::native_status;
 
     fn write_builtin(build_dir: &Path, id: &str, toml: &str) {
-        let dir = build_dir.join(mod_list::BUILTINS_DIR).join(id);
+        let dir = build_dir.join(mod_list::NATIVE_DIR).join(id);
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(dir.join(manifest::MANIFEST), toml).unwrap();
     }
@@ -372,5 +368,65 @@ mod tests {
             .expect("missing dependency must surface an error");
         assert!(error.contains("broken_mod"), "{error}");
         assert!(error.contains("missing_dep"), "{error}");
+    }
+
+    #[test]
+    fn staged_and_third_party_native_mods_partition_strictly_by_builtin_flag() {
+        let root = tempfile::tempdir().unwrap();
+        // Built-in directory (`builtin = true`) and third-party directory + `.smod` (`builtin = false`)
+        // sharing the same `sunrise-native-mods/` folder.
+        write_builtin(
+            root.path(),
+            "sunrise_controllers",
+            "id = 'sunrise_controllers'\nname = 'Controller Support'\nversion = '1.0.0'\n\
+             builtin = true\ndefault_enabled = true\n",
+        );
+        write_builtin(
+            root.path(),
+            "third_party_dir",
+            "id = 'third_party_dir'\nname = 'Third Party Dir'\nversion = '1.0.0'\n\
+             api = '0.2'\ncapabilities = ['registries']\n",
+        );
+        let smod_bytes = Package::write_files(
+            "id = 'third_party_native'\nname = 'Third Party Native'\nversion = '1.0.0'\n\
+             api = '0.2'\ncapabilities = ['registries']\n\
+             [native]\ngame = '26.3'\nsunrise = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'\n\
+             mixins = 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb'\n",
+            &[
+                (
+                    "Cargo.toml",
+                    b"[package]\nname = 'third_party_native'\nversion = '1.0.0'\n\
+                      [dependencies]\nsunrise-client = '0.1'\n",
+                ),
+                ("src/lib.rs", b"pub fn init() {}\n"),
+            ],
+        )
+        .unwrap();
+        std::fs::write(
+            root.path()
+                .join(mod_list::NATIVE_DIR)
+                .join("third_party_native.smod"),
+            smod_bytes,
+        )
+        .unwrap();
+        mod_list::set_builtin_enabled(root.path(), "sunrise_controllers", true).unwrap();
+        mod_list::set_builtin_enabled(root.path(), "third_party_native", true).unwrap();
+
+        // `builtins::staged` sees only `builtin = true` packages.
+        let found: Vec<String> = staged(root.path()).into_iter().map(|m| m.id).collect();
+        assert_eq!(found, vec!["sunrise_controllers"]);
+
+        // Third-party native mod discovery (`native_status::enabled` and `untracked`) never
+        // picks up the `builtin = true` package.
+        let enabled_native: Vec<String> = native_status::enabled(root.path())
+            .into_iter()
+            .map(|(id, _, _)| id)
+            .collect();
+        assert_eq!(enabled_native, vec!["third_party_native"]);
+        let untracked_native: Vec<String> = native_status::untracked(root.path())
+            .into_iter()
+            .map(|m| m.id)
+            .collect();
+        assert_eq!(untracked_native, vec!["third_party_native"]);
     }
 }

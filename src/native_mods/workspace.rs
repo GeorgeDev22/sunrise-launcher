@@ -617,7 +617,10 @@ impl Workspace {
                 relative.push(name);
                 key_parts.push(name.to_ascii_lowercase());
             }
-            if key_parts.is_empty() || !seen.insert(key_parts.join("/")) {
+            if key_parts.len() < 2
+                || key_parts[0] != sunrise_launcher_smod::mod_list::NATIVE_DIR
+                || !seen.insert(key_parts.join("/"))
+            {
                 return Err(invalid());
             }
             let source = crate::backend::plain(entry.source.clone());
