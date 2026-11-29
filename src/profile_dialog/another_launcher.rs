@@ -1,4 +1,4 @@
-//! "Another launcher…" under Start from: the profiles other launchers keep, found on this
+//! Starting from another launcher (the dialog's first step, `start.rs`): the profiles other launchers keep, found on this
 //! computer (or in a folder the player points at), and what of one to bring into the new
 //! profile. Creating it runs in the background, with its progress and Stop in the status strip;
 //! a stop leaves no profile behind.
@@ -37,6 +37,8 @@ pub(crate) struct ImportState {
     /// The launchers on this computer (`start.rs`), and the one whose profiles are shown.
     pub(super) launchers: Vec<instances::ImportLauncher>,
     pub(super) launcher: Option<usize>,
+    /// More was pressed: every launcher found is shown, not only the first few.
+    pub(super) more: bool,
     /// Counts the launchers opened, so a read that ends after another was opened is dropped.
     pub(super) scan: u64,
     /// The name the pick put in the name field: a name the player typed over it is kept.

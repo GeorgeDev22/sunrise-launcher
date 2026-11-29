@@ -180,17 +180,16 @@ impl Launcher {
         row
     }
 
-    /// "Start from": an empty profile, or a copy of one that exists.
+    /// "Start from": an empty profile, or a copy of one that exists. Another launcher is the
+    /// dialog's first step (`start.rs`), so it is not offered here.
     pub(super) fn profile_start_row(&mut self, cx: &mut Context<Self>) -> Div {
         let Some(d) = self.instances.dialog.as_ref() else {
             return div();
         };
         let open = d.menu == Some(DialogMenu::Start);
         let source = d.copy.as_ref().map(|c| c.source().id.clone());
-        let importing = d.import.is_some();
         let shown = match d.copy.as_ref() {
             Some(copy) => trf("Copy “{name}”", &[("name", &copy.source().name)]),
-            None if importing => tr("Another launcher…").to_owned(),
             None => tr("Empty profile").to_owned(),
         };
         let field = dropdown_field("new-start", open, None, shown, None, true).on_click(
@@ -208,7 +207,7 @@ impl Launcher {
                 "new-start-empty",
                 tr("Empty profile").into(),
                 Some(tr("No mods, packs or worlds").into()),
-                source.is_none() && !importing,
+                source.is_none(),
             )
             .on_click(cx.listener(|this, _, _, cx| {
                 if let Some(d) = this.instances.dialog.as_mut().filter(|d| !d.busy) {
@@ -220,19 +219,6 @@ impl Launcher {
                 cx.notify();
             }))
             .into_any_element()];
-            rows.push(
-                menu_row(
-                    "new-start-import",
-                    tr("Another launcher…").into(),
-                    Some(tr("Worlds, options and packs from Prism, Modrinth and others").into()),
-                    importing,
-                )
-                .on_click(cx.listener(|this, _, _, cx| {
-                    this.import_start(cx);
-                    cx.notify();
-                }))
-                .into_any_element(),
-            );
             let profiles: Vec<Instance> = self
                 .instances
                 .list
@@ -242,9 +228,8 @@ impl Launcher {
                 .collect();
             // The row to show on open: Empty profile is first, the copies follow it.
             let current = Some(match source.as_deref() {
-                None if importing => 1,
                 None => 0,
-                Some(id) => 2 + profiles.iter().position(|p| p.id == id).unwrap_or(0),
+                Some(id) => 1 + profiles.iter().position(|p| p.id == id).unwrap_or(0),
             });
             for (idx, profile) in profiles.into_iter().enumerate() {
                 let sub = match profile.last_played {

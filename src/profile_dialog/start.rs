@@ -13,6 +13,9 @@ const LEAST_LOOK: Duration = Duration::from_millis(450);
 /// The lists' height: the same for the placeholders, the profiles and a note, so a step keeps
 /// its size while its list comes in.
 const LIST_HEIGHT: f32 = 292.;
+/// The launchers' grid shows two rows of three: with more launchers than fit beside Another
+/// folder, the first `FIRST_LAUNCHERS` and a More card that shows the rest.
+const FIRST_LAUNCHERS: usize = 4;
 /// More profiles than this get a search over them.
 const SEARCH_FROM: usize = 6;
 
@@ -153,21 +156,30 @@ impl Launcher {
 
     /// The launchers on this computer, then a folder chosen by hand.
     fn import_launchers(&mut self, cx: &mut Context<Self>) -> AnyElement {
-        let launchers = self
+        let state = self
             .instances
             .dialog
             .as_ref()
-            .and_then(|d| d.import.as_ref())
-            .map(|s| s.launchers.clone())
-            .unwrap_or_default();
+            .and_then(|d| d.import.as_ref());
+        let launchers = state.map(|s| s.launchers.clone()).unwrap_or_default();
+        let more = state.is_some_and(|s| s.more);
+        let folded = !more && launchers.len() > FIRST_LAUNCHERS + 1;
+        let shown = if folded {
+            FIRST_LAUNCHERS
+        } else {
+            launchers.len()
+        };
         let mut grid = div().grid().grid_cols(3).gap(px(10.));
-        for (n, launcher) in launchers.iter().enumerate() {
+        for (n, launcher) in launchers.iter().enumerate().take(shown) {
             grid = grid.child(launcher_card(n, launcher).on_click(cx.listener(
                 move |this, _, _, cx| {
                     this.import_open_launcher(n, cx);
                     cx.notify();
                 },
             )));
+        }
+        if folded {
+            grid = grid.child(self.import_more_card(launchers.len() - shown, cx));
         }
         let grid = grid.child(self.import_folder_card(cx));
         div()
@@ -280,6 +292,31 @@ impl Launcher {
             .child(card_name(tr("Another folder…")))
             .on_click(cx.listener(|this, _, _, cx| {
                 this.import_find_folder(cx);
+                cx.notify();
+            }))
+    }
+
+    /// More: the launchers past the first few, `hidden` of them.
+    fn import_more_card(&self, hidden: usize, cx: &mut Context<Self>) -> Stateful<Div> {
+        let p = palette();
+        card("new-import-more", 0)
+            .child(tile(
+                crate::glass_ui::icon("more-horizontal", 20., rgb(p.text).into()),
+                p.hover,
+            ))
+            .child(card_name(&trf(
+                "{count} more",
+                &[("count", &hidden.to_string())],
+            )))
+            .on_click(cx.listener(|this, _, _, cx| {
+                if let Some(state) = this
+                    .instances
+                    .dialog
+                    .as_mut()
+                    .and_then(|d| d.import.as_mut())
+                {
+                    state.more = true;
+                }
                 cx.notify();
             }))
     }
@@ -561,6 +598,8 @@ fn card(id: &'static str, n: usize) -> Stateful<Div> {
         .reach()
         .flex()
         .flex_col()
+        .items_center()
+        .justify_center()
         .gap(px(12.))
         .h(px(104.))
         .p(px(14.))
@@ -575,6 +614,7 @@ fn card(id: &'static str, n: usize) -> Stateful<Div> {
 /// A card's name, cut short when it doesn't fit.
 fn card_name(name: &str) -> Div {
     div()
+        .max_w_full()
         .truncate()
         .text_size(px(tokens::LABEL))
         .font_weight(FontWeight::SEMIBOLD)

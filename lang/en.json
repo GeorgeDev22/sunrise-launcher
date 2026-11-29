@@ -3021,8 +3021,6 @@
   "Mods aren't imported: other launchers' mods don't run in Sunrise ({count} left behind).": "Mods aren't imported: other launchers' mods don't run in Sunrise ({count} left behind).",
   "Another import is still running.": "Another import is still running.",
   "Choose a profile to import.": "Choose a profile to import.",
-  "Another launcher…": "Another launcher…",
-  "Worlds, options and packs from Prism, Modrinth and others": "Worlds, options and packs from Prism, Modrinth and others",
   "Importing {name}": "Importing {name}",
   "Copying": "Copying",
   "Game output": "Game output",

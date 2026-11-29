@@ -131,13 +131,20 @@ impl Launcher {
             .px(px(24.))
             .child(self.profile_name_row(cx));
         if !editing {
-            // Game build and Start from side by side, each half the form.
+            // Game build and Start from side by side, each half the form. An import says where
+            // it starts from in its own box below, so the build has the line to itself.
+            let importing = self
+                .instances
+                .dialog
+                .as_ref()
+                .is_some_and(|d| d.import.is_some());
+            let start = (!importing).then(|| self.profile_start_row(cx).flex_1().min_w_0());
             body = body.child(
                 div()
                     .flex()
                     .gap(px(12.))
                     .child(self.profile_build_row(cx).flex_1().min_w_0())
-                    .child(self.profile_start_row(cx).flex_1().min_w_0()),
+                    .children(start),
             );
             body = body.children(self.copy_box(cx));
             body = body.children(self.import_body(cx));
