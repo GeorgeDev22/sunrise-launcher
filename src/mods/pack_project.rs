@@ -158,10 +158,7 @@ impl Launcher {
             tag(super::pack_discover::source_label(p.source), source_kind).into_any_element(),
             tag(support.label(), chip::Kind::Neutral).into_any_element(),
         ];
-        let mut facts = vec![trf(
-            "Downloads: {count}",
-            &[("count", &p.downloads.to_string())],
-        )];
+        let mut facts = vec![model::downloads(p.downloads)];
         if let Some(d) = details.filter(|d| !d.updated.is_empty()) {
             facts.push(trf("Updated: {day}", &[("day", &day(&d.updated))]));
         }

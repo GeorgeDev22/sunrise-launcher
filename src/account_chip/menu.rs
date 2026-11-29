@@ -2,9 +2,9 @@
 //! opens beside a row with that account's actions.
 //!
 //! The card is the shared menu look (`widgets::dropdown`, the profile menu): raised fill, line
-//! border, `R_CONTROL` corners, 4 px padding, 32 px rows filled on hover. Each account row ends
-//! with a "…" button, as the launcher's other rows with a menu do; the pointer resting on the row,
-//! or a press on the "…", opens the submenu to the
+//! border, `R_CONTROL` corners, 4 px padding, 32 px rows filled on hover. Each account row starts
+//! with a chevron pointing left, the way its submenu opens; the pointer resting on the row, or a
+//! press on the chevron, opens the submenu to the
 //! left of the card (the card hangs from the window's right edge). It fades and slides in on
 //! `QUICK`, and closes a moment after the pointer has left both the row and the submenu, so a path
 //! across the gap between them doesn't lose it.
@@ -109,7 +109,7 @@ impl Launcher {
         .detach();
     }
 
-    /// One account's row: the "…" opens its submenu; press the face and name to play as it.
+    /// One account's row: the chevron opens its submenu; press the face and name to play as it.
     fn account_row(&self, n: usize, row: Row, cx: &mut Context<Self>) -> Stateful<Div> {
         let p = palette();
         let open = self.account_menu.sub.as_deref() == Some(row.uuid.as_str());
@@ -157,8 +157,8 @@ impl Launcher {
             .justify_center()
             .cursor_pointer()
             .child(crate::glass_ui::icon(
-                "more-horizontal",
-                16.,
+                "arrow-left-01",
+                14.,
                 rgb(if open { p.text } else { p.muted }).into(),
             ))
             .on_click(cx.listener(move |this, _, _, cx| {
@@ -173,8 +173,8 @@ impl Launcher {
             .flex()
             .items_center()
             .h(px(ACCOUNT_ROW))
-            .pl(px(4.))
-            .pr(px(2.))
+            .pl(px(2.))
+            .pr(px(4.))
             .rounded(crate::tokens::r(crate::tokens::R_SMALL))
             .when(open, |d| d.bg(rgb(p.hover)))
             .hover(|s| s.bg(rgb(p.hover)))
@@ -188,8 +188,8 @@ impl Launcher {
                 .absolute()
                 .inset_0(),
             )
-            .child(main)
             .child(chevron)
+            .child(main)
             .on_hover(cx.listener(move |this, hovered: &bool, _, cx| {
                 if *hovered {
                     this.sub_enter(&enter, cx);

@@ -241,7 +241,26 @@ impl Launcher {
         }
         if let Stage::Choose(choice) = self.github.stage {
             let body = self.choose_body(choice, window, cx);
-            return sheets::frame("github-add-sheet", 560., body, cx);
+            return sheets::frame("github-add-sheet", 560., body, cx).on_key_down(cx.listener(
+                move |this, ev: &KeyDownEvent, _, cx| {
+                    match ev.keystroke.key.as_str() {
+                        "enter" => match choice {
+                            SourceChoice::Repository => actions::start_repository(this),
+                            SourceChoice::LocalFile => actions::read_local(this, cx),
+                        },
+                        "left" | "right" => {
+                            let next = match choice {
+                                SourceChoice::Repository => SourceChoice::LocalFile,
+                                SourceChoice::LocalFile => SourceChoice::Repository,
+                            };
+                            this.github.stage = Stage::Choose(next);
+                        }
+                        _ => return,
+                    }
+                    cx.stop_propagation();
+                    cx.notify();
+                },
+            ));
         }
         if matches!(self.github.stage, Stage::ReadingLocal { .. }) {
             let body = self.reading_body(cx);

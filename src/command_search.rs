@@ -171,32 +171,47 @@ impl Launcher {
                 keywords: &[],
             }
         }));
-        all.extend(
-            self.mods_for_search()
-                .into_iter()
-                .map(|(id, title, icon)| Entry {
-                    group: Group::Mods,
-                    label: title.clone(),
-                    hint: tr("Mod").to_string(),
-                    target: Target::Mod(title),
-                    art: Art::Mod(id, icon),
-                    quiet: false,
-                    keywords: &[],
-                }),
-        );
-        all.extend(
-            self.registry_for_search()
-                .into_iter()
-                .map(|(id, name, icon)| Entry {
-                    group: Group::Discover,
-                    label: name,
-                    hint: tr("In Discover").to_string(),
-                    target: Target::RegistryMod(id.clone()),
-                    art: Art::Registry(id, icon),
-                    quiet: true,
-                    keywords: &[],
-                }),
-        );
+        let registry = self.registry_for_search();
+        let by_id: std::collections::HashMap<String, (String, String)> = registry
+            .iter()
+            .filter_map(|(id, _, icon)| icon.clone().map(|rel| (id.clone(), (id.clone(), rel))))
+            .collect();
+        let by_name: std::collections::HashMap<String, (String, String)> = registry
+            .iter()
+            .filter_map(|(id, name, icon)| {
+                icon.clone()
+                    .map(|rel| (name.to_lowercase(), (id.clone(), rel)))
+            })
+            .collect();
+        all.extend(self.mods_for_search().into_iter().map(|(id, title, icon)| {
+            let art = if icon.is_none() {
+                by_id
+                    .get(&id)
+                    .or_else(|| by_name.get(&title.to_lowercase()))
+                    .map(|(rid, rel)| Art::Registry(rid.clone(), Some(rel.clone())))
+                    .unwrap_or_else(|| Art::Mod(id, None))
+            } else {
+                Art::Mod(id, icon)
+            };
+            Entry {
+                group: Group::Mods,
+                label: title.clone(),
+                hint: tr("Mod").to_string(),
+                target: Target::Mod(title),
+                art,
+                quiet: false,
+                keywords: &[],
+            }
+        }));
+        all.extend(registry.into_iter().map(|(id, name, icon)| Entry {
+            group: Group::Discover,
+            label: name,
+            hint: tr("In Discover").to_string(),
+            target: Target::RegistryMod(id.clone()),
+            art: Art::Registry(id, icon),
+            quiet: true,
+            keywords: &[],
+        }));
         all.extend(
             self.packs_for_search()
                 .into_iter()

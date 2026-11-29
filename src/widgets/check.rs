@@ -166,7 +166,12 @@ fn box_base(id: ElementId, on: bool, radius: gpui::Pixels) -> Stateful<Div> {
         .flex_none()
         .tab_index(0)
         .seen()
-        .focus_visible(|s| s.shadow(focus_ring(palette().focus)))
+        .when(on, |d| {
+            d.focus_visible(|s| s.shadow(focus_ring(palette().focus)))
+        })
+        .when(!on, |d| {
+            d.focus_visible(|s| s.border_color(c(palette().focus)))
+        })
         .relative()
         .flex()
         .items_center()

@@ -8,7 +8,7 @@ use std::f32::consts::{FRAC_PI_2, PI};
 use gpui::{px, rgb, AnimationExt, AnyElement, ElementId, Hsla, InteractiveElement, IntoElement};
 use sunrise_launcher_theme::{Motion, MOVE};
 
-use super::focus::{c, focus_ring, Reach};
+use super::focus::{c, Reach};
 use crate::paint::palette;
 
 /// The copy tick's pop: it grows from a little under its size and fades in.
@@ -81,11 +81,13 @@ pub(crate) fn copy_face(id: &'static str, label: &str, shown: Option<usize>) -> 
         .h(px(28.))
         .px(px(10.))
         .rounded(crate::tokens::r(crate::tokens::R_CONTROL))
+        .border_1()
+        .border_color(gpui::transparent_black())
         .text_color(rgb(palette().text))
         .text_size(px(crate::tokens::LABEL))
         .font_weight(FontWeight::MEDIUM)
         .cursor_pointer()
-        .focus_visible(|s| s.shadow(focus_ring(palette().focus)))
+        .focus_visible(|s| s.border_color(c(palette().focus)))
         .seen()
         .child(fill)
         .child(glyph)
@@ -141,8 +143,10 @@ pub(crate) fn copy_icon(id: &'static str, text: String) -> Stateful<Div> {
         // As tall as the line it sits on: the card keeps its height.
         .my(px(-4.))
         .rounded(crate::tokens::r(crate::tokens::R_CONTROL))
+        .border_1()
+        .border_color(gpui::transparent_black())
         .cursor_pointer()
-        .focus_visible(|s| s.shadow(focus_ring(palette().focus)))
+        .focus_visible(|s| s.border_color(c(palette().focus)))
         .seen()
         .child(fill)
         .child(glyph)

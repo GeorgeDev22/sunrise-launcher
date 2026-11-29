@@ -152,7 +152,7 @@ impl Launcher {
             .size(px(CHIP))
             .child(chip)
             .children(
-                open.then(|| self.colour_picker(shown, window, cx))
+                open.then(|| self.colour_picker(i, shown, window, cx))
                     .into_iter()
                     .flatten(),
             );
@@ -195,6 +195,7 @@ impl Launcher {
     /// The open picker's popover: its parts, and the hex field that goes with it.
     fn colour_picker(
         &mut self,
+        slot: usize,
         shown: u32,
         window: &Window,
         cx: &mut Context<Self>,
@@ -250,12 +251,18 @@ impl Launcher {
                 })
             }),
         };
+        // Lower rows (Text and Accents) open upward so the picker stays inside the dialog/window.
+        let drop = if matches!(slot, 3 | 4 | 5 | 7 | 8) {
+            -DROP
+        } else {
+            DROP
+        };
         colour_picker::popover(
             Spec {
                 id: "alt-colour-picker",
                 now,
                 before,
-                drop: DROP,
+                drop,
                 areas: &areas,
                 focus: &focus,
             },

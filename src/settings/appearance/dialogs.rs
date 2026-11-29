@@ -6,7 +6,7 @@ use super::preview::theme_card;
 use super::state::Dialog;
 use super::*;
 use crate::sheets::{frame, title};
-use crate::widgets::button::{primary, secondary};
+use crate::widgets::button::{button, secondary, Look, Size, Style};
 use gpui::SharedString;
 use sunrise_launcher::themes::library;
 use sunrise_launcher::themes::share;
@@ -73,14 +73,18 @@ impl Launcher {
         ready: bool,
         cx: &mut Context<Self>,
     ) -> Stateful<Div> {
-        let ok = primary("alt-dialog-ok", label);
+        let ok = button(
+            "alt-dialog-ok",
+            label,
+            Look::new(Style::Primary, Size::Medium).disabled(!ready),
+        );
         if ready {
             ok.on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
                 this.dialog_confirm(window, cx);
                 cx.notify();
             }))
         } else {
-            off(ok)
+            ok
         }
     }
 

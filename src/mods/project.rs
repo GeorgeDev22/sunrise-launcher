@@ -165,7 +165,7 @@ pub(super) fn about_row(key: &'static str, value: String) -> Div {
     div()
         .flex()
         .justify_between()
-        .gap(px(12.))
+        .gap(px(16.))
         .py(px(5.))
         .text_size(px(tokens::LABEL))
         .child(div().flex_none().text_color(c(palette().muted)).child(key))

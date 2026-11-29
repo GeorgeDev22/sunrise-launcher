@@ -284,7 +284,17 @@ impl Launcher {
         }
         let open = self.ui.sheet == Some(Sheet::AccountMenu);
         let who = self.accounts.selected();
+        let signed_out = who.is_some_and(|a| {
+            self.auth_status
+                .get(&a.uuid)
+                .is_some_and(|s| s.state == account::session::State::SignInRequired)
+        });
         let name = who.map_or_else(|| tr("Choose who plays").to_string(), |a| a.name.clone());
+        let tip_text = if signed_out {
+            format!("{name} · {}", tr("Sign in again"))
+        } else {
+            name.clone()
+        };
         let face = match who {
             Some(account) => self.face(&account.uuid, CHIP_FACE),
             // Accounts are here, but the one that played signed out: none is picked yet.
@@ -306,7 +316,11 @@ impl Launcher {
             .when(!compact, |d| d.pl(px(6.)).pr(px(8.)))
             .rounded(crate::tokens::r(crate::tokens::R_CONTROL))
             .border_1()
-            .border_color(palette().input_edge())
+            .border_color(if signed_out {
+                rgb(palette().warning).into()
+            } else {
+                palette().input_edge()
+            })
             .bg(palette().input_fill())
             .when(open, |d| d.bg(rgb(palette().chrome_raised)))
             .hover(|s| s.bg(rgb(palette().chrome_raised)))
@@ -318,8 +332,8 @@ impl Launcher {
                     .inset_0(),
             )
             .child(face)
-            .when(compact, |chip| {
-                chip.tooltip(crate::glass_ui::tip_unless(open, name.clone()))
+            .when(compact || signed_out, |chip| {
+                chip.tooltip(crate::glass_ui::tip_unless(open, tip_text))
             })
             .when(!compact, |chip| {
                 chip.child(
@@ -331,6 +345,15 @@ impl Launcher {
                             .text_color(rgb(palette().chrome_text))
                             .child(name),
                     ),
+                )
+            })
+            .when(signed_out, |chip| {
+                chip.child(
+                    div()
+                        .flex_none()
+                        .size(px(7.))
+                        .rounded_full()
+                        .bg(rgb(palette().warning)),
                 )
             })
             .child(crate::widgets::motion_bits::chevron(

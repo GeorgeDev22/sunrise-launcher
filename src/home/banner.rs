@@ -718,9 +718,8 @@ fn wash_band(panel: u32) -> std::sync::Arc<gpui::RenderImage> {
             let t = x as f32 / (WIDE - 1) as f32;
             let ramp = (t / RISE).min((1. - t) / RISE).clamp(0., 1.);
             let alpha = ramp * CENTRE_WASH;
-            let lit = |v: u8| (f32::from(v) * alpha).round() as u8;
-            // Premultiplied BGRA, as GPUI paints pictures.
-            pixel.0 = [lit(b), lit(g), lit(r), (alpha * 255.).round() as u8];
+            // Straight BGRA, as GPUI's RenderImage expects.
+            pixel.0 = [b, g, r, (alpha * 255.).round() as u8];
         }
         let band = std::sync::Arc::new(gpui::RenderImage::new([image::Frame::new(pixels)]));
         *cell.borrow_mut() = Some((panel, band.clone()));

@@ -337,8 +337,18 @@ impl Launcher {
             })
             .child(picture(&roles, 1.))
             .child(ring);
-        if selected {
-            frame = frame.child(
+        let group = key.clone();
+        let customize = match saved {
+            Some((n, slug)) => {
+                frame = frame.children(self.saved_overlays(n, slug, &group, cx));
+                None
+            }
+            None => Some(self.customize_button(&key, &name, &roles, cx)),
+        };
+        // A div's border paints over its children in GPUI, so the badge stands outside the
+        // bordered frame to sit cleanly on top of the selection ring.
+        let frame = div().relative().child(frame).when(selected, |d| {
+            d.child(
                 div()
                     .absolute()
                     .top(px(-6.))
@@ -352,16 +362,8 @@ impl Launcher {
                     .border_color(c(p.background))
                     .bg(c(p.text))
                     .child(blocks::icon("check", 12., c(p.background))),
-            );
-        }
-        let group = key.clone();
-        let customize = match saved {
-            Some((n, slug)) => {
-                frame = frame.children(self.saved_overlays(n, slug, &group, cx));
-                None
-            }
-            None => Some(self.customize_button(&key, &name, &roles, cx)),
-        };
+            )
+        });
         let look = if roles.light { "Light" } else { "Dark" };
         let label = div()
             .flex()

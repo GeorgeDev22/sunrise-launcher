@@ -7,7 +7,7 @@ use crate::line_edit::{self, Key, LineEdit};
 use crate::multiplayer_page::{ServerDialog, ServerMenu};
 use crate::paint::palette;
 use crate::sheets::{modal_frame, title};
-use crate::widgets::button::{danger, primary, secondary};
+use crate::widgets::button::{button, danger, secondary, Look, Size, Style};
 use crate::widgets::focus::Reach as _;
 use crate::widgets::menu::{self, Row};
 
@@ -21,11 +21,6 @@ fn address_edit(this: &mut Launcher) -> &mut LineEdit {
 
 fn close_server_menu(this: &mut Launcher) {
     this.multiplayer.menu = None;
-}
-
-/// A button that does nothing now: dimmed, and out of the Tab order.
-fn dimmed(button: Stateful<Div>) -> Stateful<Div> {
-    button.opacity(0.4).cursor_default().tab_stop(false)
 }
 
 impl Launcher {
@@ -230,14 +225,18 @@ impl Launcher {
             window,
             cx,
         );
-        let save = primary("server-form-save", tr("Save"));
+        let save = button(
+            "server-form-save",
+            tr("Save"),
+            Look::new(Style::Primary, Size::Medium).disabled(!saves),
+        );
         let save = if saves {
             save.on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
                 this.save_server_form();
                 cx.notify();
             }))
         } else {
-            dimmed(save)
+            save
         };
         let cancel = secondary("server-form-cancel", tr("Cancel")).on_click(cx.listener(
             |this, _: &ClickEvent, _, cx| {
@@ -248,14 +247,18 @@ impl Launcher {
         // A one-off join belongs to a new server. An edit has nothing to join unless its address
         // box holds an invite code: Save is off for that, so Join is the way on.
         let join_now = (edit.is_none() || matches!(typed, Entry::Invite)).then(|| {
-            let join = secondary("server-form-join", tr("Join now"));
+            let join = button(
+                "server-form-join",
+                tr("Join now"),
+                Look::new(Style::Secondary, Size::Medium).disabled(!joins),
+            );
             if joins {
                 join.on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
                     this.join_typed();
                     cx.notify();
                 }))
             } else {
-                dimmed(join)
+                join
             }
         });
         let heading = if edit.is_some() {

@@ -266,11 +266,17 @@ pub(crate) fn popover(
                 .child(preview(id, before, now.to_rgb()))
                 .child(hex.flex_1().min_w_0()),
         );
-    let placed = div().absolute().top(px(drop)).left_0().child(
-        gpui::anchored()
-            .snap_to_window_with_margin(px(12.))
-            .child(panel(id, body, focus, handlers)),
-    );
+    let placed = div()
+        .absolute()
+        .when(drop >= 0., |d| d.top(px(drop)))
+        .when(drop < 0., |d| d.bottom(px(-drop)))
+        .left_0()
+        .child(
+            gpui::anchored()
+                .when(drop < 0., |a| a.anchor(gpui::Anchor::BottomLeft))
+                .snap_to_window_with_margin(px(12.))
+                .child(panel(id, body, focus, handlers)),
+        );
     [
         gpui::deferred(backdrop(handlers)).with_priority(9),
         gpui::deferred(placed).with_priority(10),
