@@ -143,6 +143,8 @@ impl Profile {
             .get_current_dir()
             .expect("verified client working directory");
         let image = Path::new(command.get_program());
+        // Ends with no result in the log if a step below fails; the error says which.
+        let locking = crate::launcher_log::step("Locking the game's folders");
         let mut trees = holder::managed_lease_paths(image, &selection, &data, cwd)
             .map_err(|error| super::at(image, error))?;
         // The runtime copy runs from its own folder; also retain the original install.
@@ -184,6 +186,7 @@ impl Profile {
                 .map_err(|error| error.to_string())?;
             leases
         };
+        locking.done("");
         #[cfg(unix)]
         if piped {
             use std::os::unix::process::CommandExt;
@@ -254,13 +257,33 @@ fn prepare(
     command.env_remove(crate::windows_runtime::SLOT);
     command.env("SUNRISE_HOME", home);
     run_leases::mark(&mut command, &source);
-    if !active.allow_accelerator() {
+    let checking = crate::launcher_log::step("Checking the game's data file");
+    let accelerated = active.allow_accelerator();
+    checking.done(if accelerated { "used" } else { "not used" });
+    if !accelerated {
         command.env("SUNRISE_NO_DATA_FILE", "1");
     }
-    let (command, runtime) = backend::prepare_command(command)?;
+    // On Windows this copies the game into its run folder.
+    let (command, runtime) = logged("Setting up the game's run folder", || {
+        backend::prepare_command(command)
+    })?;
     #[cfg(windows)]
-    active.verify_runtime_copy(runtime.windows()?.game())?;
+    logged("Checking the game's run copy", || {
+        active.verify_runtime_copy(runtime.windows()?.game())
+    })?;
     Ok((command, runtime))
+}
+
+/// Times one step between the file check and sign-in in the launcher log. A Windows player's
+/// log had 11-15 s there with no line saying where they went (#701).
+fn logged<T, E: AsRef<str>>(what: &str, run: impl FnOnce() -> Result<T, E>) -> Result<T, E> {
+    let step = crate::launcher_log::step(what);
+    let result = run();
+    match &result {
+        Ok(_) => step.done(""),
+        Err(error) => step.failed(error),
+    }
+    result
 }
 
 fn validate_selection(
