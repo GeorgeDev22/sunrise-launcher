@@ -577,11 +577,8 @@ impl Launcher {
                             let common =
                                 data && support.reason() == Some(browser::datapack_support());
                             let note = support.reason().filter(|_| !common).map(str::to_owned);
-                            let source_kind = match p.source {
-                                SourceId::Sunrise => chip::Kind::Sunrise,
-                                SourceId::Modrinth => chip::Kind::Modrinth,
-                            };
-                            let mut facts = vec![tag(source_label(p.source), source_kind)];
+                            // Where packs come from is said once, above the list.
+                            let mut facts = Vec::new();
                             if !matches!(support, browser::Support::Works) && !common {
                                 facts.push(tag(support.label(), chip::Kind::Neutral));
                             }

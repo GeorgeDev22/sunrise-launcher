@@ -265,7 +265,7 @@ impl Launcher {
     }
 
     /// Discover's filter row, the same for mods and packs: the search field and the category
-    /// dropdown, then the Show all switch and the sort dropdown.
+    /// dropdown, then the switch that keeps to what fits (off: show all) and the sort dropdown.
     pub(in crate::mods) fn filter_bar(
         &self,
         search: Stateful<Div>,
@@ -275,14 +275,20 @@ impl Launcher {
         sort_menu: Div,
         cx: &mut Context<Self>,
     ) -> Div {
+        // Said the way the filter column says it: on keeps to what fits.
+        let label = if self.ui.page == Page::PackFind {
+            tr("Only packs that fit")
+        } else {
+            tr("Only mods that fit")
+        };
         let show_all_toggle = div()
             .id("alt-show-all")
             .flex()
             .items_center()
             .gap(px(8.))
             .cursor_pointer()
-            .child(switch("alt-show-all-switch", show_all).tab_stop(false))
-            .child(div().text_size(px(tokens::LABEL)).child(tr("Show all")))
+            .child(switch("alt-show-all-switch", !show_all).tab_stop(false))
+            .child(div().text_size(px(tokens::LABEL)).child(label))
             .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
                 flip_show_all(this);
                 cx.notify();
