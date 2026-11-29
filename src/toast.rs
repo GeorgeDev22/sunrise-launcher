@@ -238,6 +238,15 @@ pub(super) fn say_copyable(en: &str, value: &str, full: String) {
 /// The longest start of a copy the toast shows, in characters, ellipsis included.
 const COPIED_SHOWN: usize = 40;
 
+/// Says a copy was made: [`copied`] for `text`, or that a picture was (no text). The clipboard
+/// says it through this (`selectable::clipboard::say_copies_with`).
+pub(crate) fn say_copy(text: Option<&str>) {
+    match text {
+        Some(text) => copied(text),
+        None => say(tr("Copied the picture")),
+    }
+}
+
 /// Says what was copied: "Copied" and the start of `text` in mono.
 pub(super) fn copied(text: &str) {
     say_with("Copied {text}", &copied_preview(text));

@@ -411,7 +411,7 @@ impl Element for Selectable {
                                 clipboard::copy_to_clipboard(cx, item);
                             } else {
                                 clipboard::copy_quietly(cx, item.clone());
-                                crate::toast::copied(&item.text().unwrap_or_default());
+                                clipboard::say_copied(Some(&item.text().unwrap_or_default()));
                             }
                         }
                     }

@@ -9,6 +9,7 @@ impl Launcher {
         startup_checks: bool,
     ) -> Self {
         crate::eta::preload_timings();
+        crate::selectable::clipboard::say_copies_with(crate::toast::say_copy);
         // A press on something that then leaves the page (a row that opens its page, a tab)
         // would leave the keyboard on nothing, and Tab dead until the next click.
         cx.on_focus_lost(window, |this, window, cx| {

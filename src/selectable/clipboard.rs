@@ -1,16 +1,33 @@
 //! Copying: the clipboard write every copy goes through, and the toast that says what it copied.
 
-use crate::i18n::tr;
-use crate::toast;
 use gpui::App;
+
+/// How a copy is said: with the text copied, or none for a picture.
+type SayCopy = fn(Option<&str>);
+
+thread_local! {
+    /// What says a copy was made, with its text (none for a picture): the window's toast, handed
+    /// in once as the window starts (`say_copies_with`). The toasts sit above this module, so it
+    /// doesn't name them.
+    static SAY: std::cell::Cell<Option<SayCopy>> = const { std::cell::Cell::new(None) };
+}
+
+/// Sets what says a copy was made: the window's toast.
+pub(crate) fn say_copies_with(say: SayCopy) {
+    SAY.set(Some(say));
+}
+
+/// Says that `text` (none for a picture) was copied, when the window has said how.
+pub(crate) fn say_copied(text: Option<&str>) {
+    if let Some(say) = SAY.get() {
+        say(text);
+    }
+}
 
 /// Copies to the clipboard, or into `SUNRISE_LAUNCHER_CLIPBOARD` when a test run sets it
 /// (`sunrise_launcher::desktop_seams`).
 pub(crate) fn copy_to_clipboard(cx: &mut App, item: gpui::ClipboardItem) {
-    match item.text() {
-        Some(text) => toast::copied(&text),
-        None => toast::say(tr("Copied the picture")),
-    }
+    say_copied(item.text().as_deref());
     copy_quietly(cx, item);
 }
 
