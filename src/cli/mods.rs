@@ -11,15 +11,15 @@ pub(super) enum ModsCmd {
         #[arg(long)]
         instance: Option<String>,
     },
-    /// Search for packs Sunrise loads, or the registry's mods and modpacks
+    /// Search the registry's mods (the default) and modpacks, or the packs Sunrise loads
     Search {
         text: Vec<String>,
-        #[arg(long, value_enum, default_value_t = KindArg::Resource)]
+        #[arg(long, value_enum, default_value_t = KindArg::Mod)]
         kind: KindArg,
         /// Also what was made for other versions or runs only partly, each marked
         #[arg(long)]
         everything: bool,
-        /// Where to search (default: Sunrise's registry for `--kind mod`, Modrinth otherwise)
+        /// Where to search (default: Sunrise's registry for mods and modpacks, Modrinth for packs)
         #[arg(long, value_enum)]
         source: Option<SourceArg>,
         /// The profile (default: the selected one)
@@ -133,10 +133,13 @@ pub(super) enum ModsCmd {
 
 #[derive(Clone, Copy, clap::ValueEnum)]
 pub(super) enum KindArg {
+    /// Mods from Sunrise's registry
     Mod,
+    /// Resource packs (Modrinth)
     Resource,
+    /// Modpacks: the registry's collections of mods
     Modpack,
-    /// Sunrise's own shader packs (Sunrise's registry only)
+    /// Shader packs in the Iris format (Modrinth), which Sunrise mostly reads
     Shader,
     /// Data packs (Modrinth): install one into a world with `mods install <pack> --world <name>`
     Datapack,
@@ -329,9 +332,10 @@ fn search(
     as_json: bool,
 ) -> Result<(), Error> {
     let Scope { game, .. } = scope;
-    // Modrinth's mods are Java mods, which Sunrise doesn't offer: a mod is the registry's.
+    // Modrinth's mods are Java mods, which Sunrise doesn't offer: a mod is the registry's, and
+    // so is a modpack (one of its collections).
     let source = source.unwrap_or(match kind {
-        KindArg::Mod => SourceArg::Sunrise,
+        KindArg::Mod | KindArg::Modpack => SourceArg::Sunrise,
         _ => SourceArg::Modrinth,
     });
     let kind = match kind {
@@ -685,11 +689,18 @@ fn registry_project<'a>(
 }
 
 fn search_registry(kind: Kind, text: Vec<String>, as_json: bool) -> Result<(), Error> {
-    if kind != Kind::Mod {
-        return Err(tr("Sunrise's registry lists only mods: use --kind mod.").into());
+    if !matches!(kind, Kind::Mod | Kind::Modpack) {
+        return Err(tr(
+            "Sunrise's registry lists mods and modpacks: use --kind mod or --kind modpack.",
+        )
+        .into());
     }
     let catalog = sunrise::v2::index().map_err(|error| error.to_string())?;
     let text = text.join(" ").to_lowercase();
+    if kind == Kind::Modpack {
+        search_collections(&catalog.index.collections, &text, as_json);
+        return Ok(());
+    }
     let found: Vec<_> = catalog
         .index
         .projects
@@ -724,6 +735,42 @@ fn search_registry(kind: Kind, text: Vec<String>, as_json: bool) -> Result<(), E
         }
     }
     Ok(())
+}
+
+/// The registry's collections (its modpacks) whose name, id or summary holds `text`.
+fn search_collections(
+    collections: &[sunrise_launcher_smod::index_v2::Collection],
+    text: &str,
+    as_json: bool,
+) {
+    let found = collections.iter().filter(|c| {
+        [&c.name, &c.id, &c.summary]
+            .iter()
+            .any(|field| field.to_lowercase().contains(text))
+    });
+    if as_json {
+        json(
+            found
+                .map(|c| {
+                    serde_json::json!({
+                        "id": c.id, "title": c.name, "summary": c.summary,
+                        "publisher": c.publisher, "mods": c.members.len(),
+                    })
+                })
+                .collect(),
+        );
+        return;
+    }
+    for c in found {
+        let mods = match c.members.len() {
+            1 => tr("1 mod").to_owned(),
+            n => trf("{count} mods", &[("count", &n.to_string())]),
+        };
+        println!(
+            "{}  ({})  {} · {mods}\n  {}",
+            c.name, c.id, c.publisher, c.summary
+        );
+    }
 }
 
 fn install_registry(

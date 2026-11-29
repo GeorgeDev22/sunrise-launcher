@@ -1575,7 +1575,6 @@
   "Registry refused: {error}": "Registry refused: {error}",
   "Required mod {mod} isn't installed. Install it from Discover first, then try again.": "Required mod {mod} isn't installed. Install it from Discover first, then try again.",
   "Sunrise's registry lists only mods.": "Sunrise's registry lists only mods.",
-  "Sunrise's registry lists only mods: use --kind mod.": "Sunrise's registry lists only mods: use --kind mod.",
   "{mod} isn't in Sunrise's registry.": "{mod} isn't in Sunrise's registry.",
   "{title} came from Sunrise's old mod registry, which has closed, so it can't be updated. It keeps working as it is.": "{title} came from Sunrise's old mod registry, which has closed, so it can't be updated. It keeps working as it is.",
   "{version} · Fits build (checked on this computer)": "{version} · Fits build (checked on this computer)",
@@ -3255,5 +3254,6 @@
   "{a} and {b}": "{a} and {b}",
   "{a}, {b}, and {c}": "{a}, {b}, and {c}",
   "{a}, {b}, {c}, and {d}": "{a}, {b}, {c}, and {d}",
-  "Horizon's own files are never changed.": "Horizon's own files are never changed."
+  "Horizon's own files are never changed.": "Horizon's own files are never changed.",
+  "Sunrise's registry lists mods and modpacks: use --kind mod or --kind modpack.": "Sunrise's registry lists mods and modpacks: use --kind mod or --kind modpack."
 }

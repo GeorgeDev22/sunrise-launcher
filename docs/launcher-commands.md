@@ -910,14 +910,14 @@ MCP: `mods_list`.
 
 ## `sunrise-launcher mods search`
 
-Search for packs Sunrise loads, or the registry's mods and modpacks.
+Search the registry's mods (the default) and modpacks, or the packs Sunrise loads.
 
     sunrise-launcher mods search [TEXT]...
 
 - `TEXT`
 - `--kind` (mod, resource, modpack, shader, datapack)
 - `--everything`: Also what was made for other versions or runs only partly, each marked
-- `--source` (modrinth, sunrise): Where to search (default: Sunrise's registry for `--kind mod`, Modrinth otherwise)
+- `--source` (modrinth, sunrise): Where to search (default: Sunrise's registry for mods and modpacks, Modrinth for packs)
 - `--instance`: The profile (default: the selected one)
 
 MCP: `mods_search`.
