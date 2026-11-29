@@ -11,7 +11,7 @@ use sunrise_launcher::browser::images;
 mod data;
 pub(in crate::mods) mod look;
 mod page;
-mod side;
+pub(in crate::mods) mod side;
 
 use crate::widgets::feedback::{banner, Tone};
 use look::{action_column, head, muted, note};
@@ -268,28 +268,36 @@ impl Launcher {
                     .and_then(|reason| reason.detail())
                     .map(|detail| note(detail.to_owned())),
             )
-            // The switch and its state on a line of their own: "Turned on" and "Turned off"
-            // differ in width, and the buttons must not move when it flips.
-            .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .gap(px(8.))
-                    .child(toggle)
-                    .child(note(if row.on {
-                        tr("Turned on")
-                    } else {
-                        tr("Turned off")
-                    })),
-            )
+            // The switch and its state on the left, Remove on the right of one row: the buttons
+            // sit at the row's end, so "Turned on" and "Turned off" differing in width never
+            // moves them.
             .child(
                 div()
                     .flex()
                     .flex_wrap()
                     .items_center()
+                    .justify_between()
                     .gap(px(8.))
-                    .children(manual_refresh)
-                    .children(remove),
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap(px(8.))
+                            .child(toggle)
+                            .child(note(if row.on {
+                                tr("Turned on")
+                            } else {
+                                tr("Turned off")
+                            })),
+                    )
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap(px(8.))
+                            .children(manual_refresh)
+                            .children(remove),
+                    ),
             )
     }
 

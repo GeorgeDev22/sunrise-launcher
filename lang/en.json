@@ -3266,5 +3266,9 @@
   "Previous build": "Previous build",
   "Last build": "Last build",
   "Previous build · {when}": "Previous build · {when}",
-  "Last build · {when}": "Last build · {when}"
+  "Last build · {when}": "Last build · {when}",
+  "Reviewed": "Reviewed",
+  "By Sunrise": "By Sunrise",
+  "Code": "Code",
+  "From": "From"
 }

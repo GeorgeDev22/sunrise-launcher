@@ -458,6 +458,11 @@ impl Launcher {
             self.pack_search();
         }
         let scope = self.mods_state.packs.scope;
+        // A note every pack found shares (shader packs: how Iris-format packs run) is said once,
+        // under where they come from, not on every card: the cards stay one height.
+        let shared = (scope != Scope::Data)
+            .then(|| shared_reason(&self.mods_state.packs.results, &self.mods_game()))
+            .flatten();
         let from: AnyElement = match scope {
             Scope::Data => self.data_pack_line(cx),
             Scope::Shader => muted(tr(
@@ -467,6 +472,27 @@ impl Launcher {
             Scope::Resource => {
                 muted(tr("From Modrinth, into this profile's resource packs.")).into_any_element()
             }
+        };
+        let from: AnyElement = match &shared {
+            Some(note) => div()
+                .flex()
+                .flex_col()
+                .gap(px(4.))
+                .child(from)
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(px(6.))
+                        .child(crate::glass_ui::icon(
+                            "information-circle",
+                            14.,
+                            c(palette().muted),
+                        ))
+                        .child(muted(note.clone())),
+                )
+                .into_any_element(),
+            None => from,
         };
         if scope == Scope::Data {
             self.data_list(cx);
@@ -574,8 +600,9 @@ impl Launcher {
                             };
                             // How well it runs here, in the source's words. What Sunrise runs of any
                             // data pack is said once, above the cards.
-                            let common =
-                                data && support.reason() == Some(browser::datapack_support());
+                            let common = (data
+                                && support.reason() == Some(browser::datapack_support()))
+                                || (shared.is_some() && support.reason() == shared.as_deref());
                             let note = support.reason().filter(|_| !common).map(str::to_owned);
                             // Where packs come from is said once, above the list.
                             let mut facts = Vec::new();
@@ -674,3 +701,14 @@ fn install(
 
 #[cfg(test)]
 mod tests;
+
+/// The note every one of `found` shares (`Support::reason`), when they all have the same one.
+fn shared_reason(found: &[Project], game: &str) -> Option<String> {
+    let mut reasons = found
+        .iter()
+        .map(|p| p.support(game).reason().map(str::to_owned));
+    let first = reasons.next().flatten()?;
+    reasons
+        .all(|reason| reason.as_deref() == Some(first.as_str()))
+        .then_some(first)
+}

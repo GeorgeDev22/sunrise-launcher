@@ -2,12 +2,13 @@
 //! resource, shader or data pack. What it says comes from the pack's source (`Source::details`
 //! and `Source::versions`), read in a worker; the action is the card's own (Add, or the world
 //! picker for a data pack). Back returns to the grid as it was left.
-use super::project::look::{action_column, card, head, muted, note, section};
-use super::project::{about_row, back, project_frame, prose};
+use super::project::look::{action_card, card, head, muted, note, section};
+use super::project::side::{card_links, details_list, link_button, pill, Fact};
+use super::project::{back, project_frame, prose};
 use super::ui::*;
 use super::*;
 use crate::paint::palette;
-use crate::widgets::button::{primary, secondary};
+use crate::widgets::button::primary;
 use crate::widgets::chip::{self, tag};
 use sunrise_launcher::browser::details::Details;
 use sunrise_launcher::browser::{self, images, Kind, Project, Source as _, Version};
@@ -221,38 +222,76 @@ impl Launcher {
             )),
         };
         let link = p.page.clone();
-        let mut action_col = action_column()
+        let mut links = Vec::new();
+        if link.starts_with("https://") {
+            let (icon, label) = match p.source {
+                SourceId::Sunrise => ("globe-02", tr("Registry page")),
+                SourceId::Modrinth => ("link-square-02", tr("Modrinth page")),
+            };
+            links.push(link_button("alt-pack-page-link", icon, label, link, cx));
+        }
+        // The newest version and how well it runs here, over the one action, as a mod's page has.
+        let ink = match &support {
+            browser::Support::Works => c(palette().success),
+            _ => c(palette().warning),
+        };
+        let fits = pill(
+            if matches!(support, browser::Support::Works) {
+                "tick-02"
+            } else {
+                "alert-circle"
+            },
+            tr(support.label()).to_owned(),
+            ink,
+        );
+        let top = div()
+            .flex()
+            .flex_wrap()
+            .items_center()
+            .justify_between()
+            .gap_x(px(10.))
+            .gap_y(px(6.))
+            .children(versions.first().map(|newest| {
+                div()
+                    .text_size(px(20.))
+                    .font_weight(FontWeight::BOLD)
+                    .child(crate::selectable::selectable(newest.number.clone()))
+            }))
+            .child(fits);
+        let panel = action_card()
+            .child(top)
             .child(action)
             .children(within.map(muted))
-            .children(support.reason().map(|why| note(why.to_owned())));
-        if link.starts_with("https://") {
-            let label = match p.source {
-                SourceId::Sunrise => tr("Registry page"),
-                SourceId::Modrinth => tr("Modrinth page"),
-            };
-            action_col = action_col.child(secondary("alt-pack-page-link", label).on_click(
-                cx.listener(move |_, _: &ClickEvent, _, cx| Launcher::open_url(&link, cx)),
-            ));
+            .children(support.reason().map(|why| {
+                div()
+                    .flex()
+                    .items_start()
+                    .gap(px(6.))
+                    .child(div().pt(px(2.)).child(crate::glass_ui::icon(
+                        "information-circle",
+                        14.,
+                        c(palette().muted),
+                    )))
+                    .child(note(why.to_owned()).flex_1().min_w_0())
+            }))
+            .when(!links.is_empty(), |d| d.child(card_links(links)));
+        let mut facts = vec![Fact::text(tr("Downloads"), model::downloads(p.downloads))];
+        if let Some(d) = details.filter(|d| !d.updated.is_empty()) {
+            facts.push(Fact::text(tr("Updated"), day(&d.updated)));
         }
-
-        let side = card()
-            .p(px(16.))
+        if !p.license.is_empty() {
+            facts.push(Fact::text(tr("Licence"), p.license.clone()));
+        }
+        facts.push(Fact::text(
+            tr("From"),
+            super::pack_discover::source_label(p.source),
+        ));
+        let side = div()
             .flex()
             .flex_col()
-            .child(
-                div()
-                    .text_size(px(tokens::CAPTION))
-                    .text_color(c(palette().muted))
-                    .pb(px(6.))
-                    .child(tr("ABOUT")),
-            )
-            .child(about_row(tr("Downloads"), p.downloads.to_string()))
-            .children(
-                details
-                    .filter(|d| !d.updated.is_empty())
-                    .map(|d| about_row(tr("Updated"), day(&d.updated))),
-            )
-            .children((!p.license.is_empty()).then(|| about_row(tr("Licence"), p.license.clone())));
+            .gap(px(20.))
+            .child(panel)
+            .child(details_list(facts));
 
         let shots = details
             .map(|d| {
@@ -345,7 +384,7 @@ impl Launcher {
             super::project::Layout {
                 header,
                 head: header_block,
-                action: Some(action_col),
+                action: None,
                 gallery,
                 side: Some(side),
                 side_first: false,
