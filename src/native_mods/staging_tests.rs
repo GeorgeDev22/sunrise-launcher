@@ -4,10 +4,33 @@ use super::*;
 #[cfg(unix)]
 mod concurrent {
     use super::*;
+    use std::ffi::CString;
+    use std::io::{BufRead, BufReader, Write};
+    use std::os::unix::ffi::OsStrExt;
     use std::os::unix::fs::PermissionsExt;
     use std::process::Command;
+    use std::sync::atomic::{AtomicBool, Ordering};
     use std::sync::Mutex;
-    use std::time::{Duration, Instant};
+
+    fn mkfifo(path: &Path) {
+        let c_path = CString::new(path.as_os_str().as_bytes()).unwrap();
+        let rc = unsafe { libc::mkfifo(c_path.as_ptr(), 0o600) };
+        assert_eq!(
+            rc,
+            0,
+            "mkfifo({}) failed: {}",
+            path.display(),
+            std::io::Error::last_os_error()
+        );
+    }
+
+    fn open_fifo_rw(path: &Path) -> fs::File {
+        fs::OpenOptions::new()
+            .read(true)
+            .write(true)
+            .open(path)
+            .unwrap()
+    }
 
     const PINNED: &str = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
     const MIXINS: &str = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
@@ -61,7 +84,6 @@ import hashlib
 import json
 from pathlib import Path
 import sys
-import time
 
 here = Path(__file__).parent
 plan = json.loads(input())
@@ -77,15 +99,20 @@ for mod in mod_ids:
     for rel in ('sunrise-mod.toml', 'Cargo.toml', 'src/lib.rs'):
         assert (mods_dir / mod / rel).is_file(), f'missing {mod}/{rel}'
 with (here / 'seen-builds.jsonl').open('a') as log:
-    print(json.dumps(mod_ids), file=log)
+    print(json.dumps({'mods': mod_ids, 'mods_dir': str(mods_dir)}), file=log)
 
-entered = here / 'first-in-build'
-release = here / 'release-first'
-if not entered.exists():
-    entered.write_text(','.join(mod_ids))
-    deadline = time.monotonic() + 10.0
-    while not release.exists() and time.monotonic() < deadline:
-        time.sleep(0.05)
+try:
+    with (here / 'first-in-build').open('x') as marker:
+        marker.write(','.join(mod_ids))
+    first = True
+except FileExistsError:
+    first = False
+if first:
+    with (here / 'entered.fifo').open('w') as entered:
+        entered.write('entered\n')
+        entered.flush()
+    with (here / 'release.fifo').open('r') as release:
+        release.readline()
 
 work = Path(plan['work'])
 work.mkdir(parents=True, exist_ok=True)
@@ -200,14 +227,28 @@ print(json.dumps({
         pack_smod(&profile_a.home, "alpha", "pub fn alpha() {}\n");
         pack_smod(&profile_b.home, "beta", "pub fn beta() {}\n");
 
-        let entered = fixture.join("first-in-build");
-        let release = fixture.join("release-first");
+        let entered_fifo = fixture.join("entered.fifo");
+        let release_fifo = fixture.join("release.fifo");
+        mkfifo(&entered_fifo);
+        mkfifo(&release_fifo);
+        let entered_read = open_fifo_rw(&entered_fifo);
+        let mut entered_exit = entered_read.try_clone().unwrap();
+        let release_write = Mutex::new(open_fifo_rw(&release_fifo));
+        let entered_seen = AtomicBool::new(false);
+        let released = AtomicBool::new(false);
+        let release_first = || {
+            if !released.swap(true, Ordering::AcqRel) {
+                let mut file = release_write.lock().unwrap();
+                let _ = file.write_all(b"go\n");
+                let _ = file.flush();
+            }
+        };
         let steps_a = Mutex::new(Vec::new());
         let steps_b = Mutex::new(Vec::new());
 
         let (res_a, res_b) = std::thread::scope(|scope| {
             let a = scope.spawn(|| {
-                build_installed(
+                let res = build_installed(
                     DEVELOPER,
                     &profile_a,
                     Some(Profile::Optimized),
@@ -215,15 +256,22 @@ print(json.dumps({
                     &Cancellation::default(),
                     |step| steps_a.lock().unwrap().push(step),
                     || None,
-                )
+                );
+                // If profile A failed before entering native-build, wake thread B so it cannot hang.
+                if !entered_seen.load(Ordering::Acquire) {
+                    let _ = entered_exit.write_all(b"exited\n");
+                    let _ = entered_exit.flush();
+                }
+                res
             });
             let b = scope.spawn(|| {
-                let deadline = Instant::now() + Duration::from_secs(10);
-                while !entered.exists() && Instant::now() < deadline {
-                    std::thread::sleep(Duration::from_millis(20));
+                let mut line = String::new();
+                BufReader::new(entered_read).read_line(&mut line).unwrap();
+                entered_seen.store(true, Ordering::Release);
+                if line.trim() != "entered" {
+                    return None;
                 }
-                assert!(entered.exists(), "first build never entered native-build");
-                build_installed(
+                let res = build_installed(
                     DEVELOPER,
                     &profile_b,
                     Some(Profile::Optimized),
@@ -235,12 +283,15 @@ print(json.dumps({
                                 !root().join("installed.incoming").exists(),
                                 "shared installed.incoming must not be created"
                             );
-                            let _ = fs::write(&release, b"go");
+                            release_first();
                         }
                         steps_b.lock().unwrap().push(step);
                     },
                     || None,
-                )
+                );
+                // If profile B finished or errored without hitting Step::Waiting, unblock profile A.
+                release_first();
+                Some(res)
             });
             (a.join().unwrap(), b.join().unwrap())
         });
@@ -248,7 +299,10 @@ print(json.dumps({
         let ClientBuild::Native(ver_a) = res_a.expect("profile A build failed") else {
             panic!("expected native build for profile A");
         };
-        let ClientBuild::Native(ver_b) = res_b.expect("profile B build failed") else {
+        let ClientBuild::Native(ver_b) = res_b
+            .expect("profile A exited before entering native-build")
+            .expect("profile B build failed")
+        else {
             panic!("expected native build for profile B");
         };
         assert_ne!(
@@ -266,14 +320,17 @@ print(json.dumps({
             "profile B must not report UpToDate against profile A's build: {steps_b:?}"
         );
 
-        let seen: Vec<Vec<String>> = fs::read_to_string(fixture.join("seen-builds.jsonl"))
+        let seen: Vec<serde_json::Value> = fs::read_to_string(fixture.join("seen-builds.jsonl"))
             .unwrap()
             .lines()
             .map(|line| serde_json::from_str(line).unwrap())
             .collect();
-        assert_eq!(
-            seen,
-            vec![vec!["alpha".to_string()], vec!["beta".to_string()]]
+        assert_eq!(seen.len(), 2, "{seen:?}");
+        assert_eq!(seen[0]["mods"], serde_json::json!(["alpha"]));
+        assert_eq!(seen[1]["mods"], serde_json::json!(["beta"]));
+        assert_ne!(
+            seen[0]["mods_dir"], seen[1]["mods_dir"],
+            "concurrent profiles must stage into distinct per-build mods directories"
         );
 
         let mods_a: Vec<String> = crate::native_status::included(&ver_a)
