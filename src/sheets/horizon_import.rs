@@ -88,7 +88,8 @@ impl Launcher {
                 }
                 Event::Done(result) => {
                     self.ui.sheets.horizon_import.running = None;
-                    self.ui.sheets.horizon_import.notice = Some(match result {
+                    let sheet_open = self.ui.sheet == Some(Sheet::HorizonImport);
+                    let notice = match result {
                         Ok(outcome) => {
                             self.settings = Settings::load();
                             self.accounts = Accounts::load();
@@ -100,7 +101,13 @@ impl Launcher {
                         }
                         Err(ImportError::Cancelled) => Notice::Cancelled,
                         Err(error) => Notice::Failed(error.to_string()),
-                    });
+                    };
+                    if sheet_open {
+                        self.ui.sheets.horizon_import.notice = Some(notice);
+                    } else {
+                        self.ui.sheets.horizon_import.notice = None;
+                        crate::toast::say(toast_message(&notice));
+                    }
                 }
             }
         }
@@ -170,9 +177,12 @@ impl Launcher {
         });
     }
 
-    /// Requests cancellation of an in-flight Horizon import.
+    /// Requests cancellation of an in-flight Horizon import (ignored once finishing).
     pub(crate) fn cancel_horizon_import(&mut self) {
         if let Some(running) = &mut self.ui.sheets.horizon_import.running {
+            if running.progress.step == Step::Finishing {
+                return;
+            }
             running.cancelling = true;
             running.cancel.cancel();
         }
@@ -201,7 +211,9 @@ impl Launcher {
                 ))
         };
         modal_frame("horizon-import", 540., body, cx, |this| {
-            if this.ui.sheets.horizon_import.running.is_none() {
+            if this.ui.sheets.horizon_import.running.is_some() {
+                this.ui.sheet = None;
+            } else {
                 this.dismiss_horizon_import();
             }
         })
@@ -252,21 +264,37 @@ impl Launcher {
             progress_label(&running.progress)
         };
         let fraction = progress_fraction(&running.progress);
+        let cancel_disabled = running.cancelling || running.progress.step == Step::Finishing;
         let cancel_btn = button("horizon-import-cancel", tr("Cancel"));
+        let cancel_btn = if cancel_disabled {
+            crate::widgets::disabled(cancel_btn)
+        } else {
+            cancel_btn.on_click(cx.listener(|this, _, _, cx| {
+                this.cancel_horizon_import();
+                cx.notify();
+            }))
+        };
         div()
             .flex()
             .flex_col()
             .child(title(tr("Importing from Horizon").into()))
             .child(muted(status))
             .child(crate::widgets::progress_bar(fraction, &self.theme))
-            .child(div().flex().justify_end().child(if running.cancelling {
-                cancel_btn.opacity(0.5)
-            } else {
-                cancel_btn.on_click(cx.listener(|this, _, _, cx| {
-                    this.cancel_horizon_import();
-                    cx.notify();
-                }))
-            }))
+            .child(
+                div()
+                    .flex()
+                    .justify_end()
+                    .gap(px(8.))
+                    .child(cancel_btn)
+                    .child(
+                        crate::frame::primary("horizon-import-hide", tr("Hide")).on_click(
+                            cx.listener(|this, _, _, cx| {
+                                this.ui.sheet = None;
+                                cx.notify();
+                            }),
+                        ),
+                    ),
+            )
     }
 
     fn horizon_import_notice_body(&self, notice: &Notice, cx: &mut Context<Self>) -> Div {
@@ -307,6 +335,20 @@ impl Launcher {
     }
 }
 
+fn toast_message(notice: &Notice) -> String {
+    match notice {
+        Notice::Done(outcome) => trf(
+            "Imported {files} files ({size}) from Horizon.",
+            &[
+                ("files", &outcome.files_copied.to_string()),
+                ("size", &storage::format_bytes(outcome.bytes_copied)),
+            ],
+        ),
+        Notice::Cancelled => tr("Horizon import cancelled.").to_string(),
+        Notice::Failed(error) => trf("Horizon import failed: {error}", &[("error", error)]),
+    }
+}
+
 pub(crate) fn preview_items(preview: &Preview) -> String {
     let mut parts = Vec::new();
     if preview.has_worlds {
@@ -321,14 +363,20 @@ pub(crate) fn preview_items(preview: &Preview) -> String {
     if preview.has_settings {
         parts.push(tr("settings"));
     }
-    if parts.is_empty() {
-        tr("worlds, packs, mods, and settings").to_string()
-    } else {
-        parts.join(", ")
+    match parts.as_slice() {
+        [] => tr("worlds, packs, mods, and settings").to_string(),
+        [a] => (*a).to_string(),
+        [a, b] => trf("{a} and {b}", &[("a", a), ("b", b)]),
+        [a, b, c] => trf("{a}, {b}, and {c}", &[("a", a), ("b", b), ("c", c)]),
+        [a, b, c, d] => trf(
+            "{a}, {b}, {c}, and {d}",
+            &[("a", a), ("b", b), ("c", c), ("d", d)],
+        ),
+        _ => parts.join(", "),
     }
 }
 
-fn progress_label(progress: &Progress) -> String {
+pub(crate) fn progress_label(progress: &Progress) -> String {
     match progress.step {
         Step::Scanning => tr("Scanning Horizon files…").to_string(),
         Step::Copying => trf(
@@ -344,7 +392,7 @@ fn progress_label(progress: &Progress) -> String {
     }
 }
 
-fn progress_fraction(progress: &Progress) -> Option<(f32, f32)> {
+pub(crate) fn progress_fraction(progress: &Progress) -> Option<(f32, f32)> {
     match progress.step {
         Step::Scanning => None,
         Step::Copying if progress.bytes_total > 0 => {
@@ -359,5 +407,47 @@ fn progress_fraction(progress: &Progress) -> Option<(f32, f32)> {
         }
         Step::Copying => None,
         Step::Finishing => Some((1.0, 1.0)),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn preview(worlds: bool, packs: bool, mods: bool, settings: bool) -> Preview {
+        Preview {
+            source: sunrise_launcher::data_location::Roots {
+                launcher: std::path::PathBuf::new(),
+                game: std::path::PathBuf::new(),
+                build: std::path::PathBuf::new(),
+            },
+            total_bytes: 0,
+            file_count: 0,
+            has_worlds: worlds,
+            has_packs: packs,
+            has_mods: mods,
+            has_settings: settings,
+        }
+    }
+
+    #[test]
+    fn preview_items_uses_conjunctions_for_every_count() {
+        assert_eq!(
+            preview_items(&preview(false, false, false, false)),
+            "worlds, packs, mods, and settings"
+        );
+        assert_eq!(preview_items(&preview(true, false, false, false)), "worlds");
+        assert_eq!(
+            preview_items(&preview(true, false, true, false)),
+            "worlds and mods"
+        );
+        assert_eq!(
+            preview_items(&preview(true, true, true, false)),
+            "worlds, packs, and mods"
+        );
+        assert_eq!(
+            preview_items(&preview(true, true, true, true)),
+            "worlds, packs, mods, and settings"
+        );
     }
 }

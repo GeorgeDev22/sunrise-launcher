@@ -210,9 +210,10 @@ impl Launcher {
     pub(crate) fn close_sheet(&mut self) {
         if self.ui.sheet == Some(Sheet::HorizonImport) {
             if self.ui.sheets.horizon_import.running.is_some() {
-                return;
+                self.ui.sheet = None;
+            } else {
+                self.dismiss_horizon_import();
             }
-            self.dismiss_horizon_import();
             self.ui.sheets.error = None;
             return;
         }

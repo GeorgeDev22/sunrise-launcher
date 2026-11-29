@@ -80,9 +80,11 @@ pub(crate) enum JobAct {
     StopNativeBuild,
     /// Cancels a build switch (`true`) or a provider switch.
     CancelSwitch(bool),
+    CancelHorizonImport,
     ShowNativeBuild,
     ShowSwitch(bool),
     ShowLauncherUpdate,
+    ShowHorizonImport,
     Go(Page),
 }
 
@@ -317,6 +319,27 @@ impl Launcher {
         if self.ui.settings.storage_clearing() {
             jobs.push(Job::new("clear", tr("Clearing downloads")).show(JobAct::Go(Page::Settings)));
         }
+        if let Some(running) = &self.ui.sheets.horizon_import.running {
+            let finishing = running.progress.step == sunrise_launcher::carry_over::Step::Finishing;
+            let step = if running.cancelling {
+                tr("Cancelling…").to_string()
+            } else {
+                crate::sheets::horizon_import::progress_label(&running.progress)
+            };
+            let mut job = Job::new("horizon-import", tr("Importing from Horizon"))
+                .step(step)
+                .show(JobAct::ShowHorizonImport);
+            if let Some((fraction, _)) =
+                crate::sheets::horizon_import::progress_fraction(&running.progress)
+            {
+                job = job.measured(fraction);
+            }
+            jobs.push(if finishing {
+                job
+            } else {
+                job.stop(JobAct::CancelHorizonImport, running.cancelling)
+            });
+        }
         if let Some((what, line)) = self.servers.job() {
             let job = Job::new("server", what).show(JobAct::Go(Page::Hosting));
             jobs.push(match line {
@@ -339,9 +362,11 @@ impl Launcher {
             JobAct::StopNativeBuild => self.stop_build(),
             JobAct::CancelSwitch(true) => self.cancel_switch(),
             JobAct::CancelSwitch(false) => self.cancel_provider_switch(),
+            JobAct::CancelHorizonImport => self.cancel_horizon_import(),
             JobAct::ShowNativeBuild => self.build_all(),
             JobAct::ShowSwitch(build) => self.show_switch(build),
             JobAct::ShowLauncherUpdate => self.open_sheet(crate::sheets::Sheet::LauncherUpdate),
+            JobAct::ShowHorizonImport => self.open_horizon_import(),
             JobAct::Go(page) => self.navigate(page),
         }
     }

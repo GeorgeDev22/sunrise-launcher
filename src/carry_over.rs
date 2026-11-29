@@ -391,40 +391,144 @@ fn merge_tree(staged: &Path, target: &Path) -> Result<(), ImportError> {
     Ok(())
 }
 
-/// Merges staged launcher state into `target` and marks `horizon_import_prompted = true` in
-/// Sunrise's `settings.json` so the one-time offer is not shown again.
+/// Merges staged launcher state into `target`: structured JSON files (`instances.json`,
+/// `servers.json`, `settings.json`) are merged at the data level so existing Sunrise entries
+/// stay intact while Horizon's profiles, servers and unset settings come over, and
+/// `horizon_import_prompted = true` is persisted atomically.
 fn merge_launcher_state(staged: &Path, target: &Path) -> Result<(), ImportError> {
+    merge_instances_json(
+        &staged.join("instances.json"),
+        &target.join("instances.json"),
+    )?;
+    merge_servers_json(&staged.join("servers.json"), &target.join("servers.json"))?;
+    merge_settings_json(
+        &staged.join(crate::paths::SETTINGS),
+        &target.join(crate::paths::SETTINGS),
+    )?;
     merge_tree(staged, target)?;
-    let path = target.join(crate::paths::SETTINGS);
-    let mut value = fs::read_to_string(&path)
-        .ok()
-        .and_then(|text| serde_json::from_str::<serde_json::Value>(&text).ok())
+    Ok(())
+}
+
+fn read_json_file(path: &Path) -> Option<serde_json::Value> {
+    let text = fs::read_to_string(path).ok()?;
+    serde_json::from_str(&text).ok()
+}
+
+fn write_json_atomic(
+    path: &Path,
+    value: &serde_json::Value,
+    private: bool,
+) -> Result<(), ImportError> {
+    let parent = path.parent().unwrap_or(Path::new("."));
+    fs::create_dir_all(parent)
+        .map_err(|e| ImportError::Failed(format!("{}: {e}", parent.display())))?;
+    let bytes = serde_json::to_vec_pretty(value).map_err(|e| ImportError::Failed(e.to_string()))?;
+    let mut temp = tempfile::Builder::new()
+        .prefix(".horizon-merge-")
+        .tempfile_in(parent)
+        .map_err(|e| ImportError::Failed(format!("{}: {e}", parent.display())))?;
+    #[cfg(unix)]
+    if private {
+        let _ = temp
+            .as_file()
+            .set_permissions(std::os::unix::fs::PermissionsExt::from_mode(0o600));
+    }
+    #[cfg(not(unix))]
+    let _ = private;
+    temp.write_all(&bytes)
+        .and_then(|()| temp.as_file().sync_all())
+        .map_err(|e| ImportError::Failed(format!("{}: {e}", path.display())))?;
+    temp.persist(path)
+        .map_err(|e| ImportError::Failed(format!("{}: {}", path.display(), e.error)))?;
+    Ok(())
+}
+
+/// Merges Horizon's `instances.json` into an existing Sunrise `instances.json` by instance id.
+fn merge_instances_json(staged: &Path, target: &Path) -> Result<(), ImportError> {
+    if !staged.is_file() || !target.is_file() {
+        return Ok(());
+    }
+    let (Some(mut dst), Some(src)) = (read_json_file(target), read_json_file(staged)) else {
+        return Ok(());
+    };
+    let (Some(dst_obj), Some(src_obj)) = (dst.as_object_mut(), src.as_object()) else {
+        return Ok(());
+    };
+    if let Some(src_instances) = src_obj
+        .get("instances")
+        .and_then(serde_json::Value::as_object)
+    {
+        let dst_instances = dst_obj
+            .entry("instances".to_string())
+            .or_insert_with(|| serde_json::json!({}));
+        if let Some(map) = dst_instances.as_object_mut() {
+            for (id, meta) in src_instances {
+                map.entry(id.clone()).or_insert_with(|| meta.clone());
+            }
+        }
+    }
+    for (key, value) in src_obj {
+        if key != "instances" {
+            dst_obj.entry(key.clone()).or_insert_with(|| value.clone());
+        }
+    }
+    write_json_atomic(target, &dst, false)
+}
+
+/// Appends non-duplicate server entries from Horizon's `servers.json` into Sunrise's.
+fn merge_servers_json(staged: &Path, target: &Path) -> Result<(), ImportError> {
+    if !staged.is_file() || !target.is_file() {
+        return Ok(());
+    }
+    let (Some(mut dst), Some(src)) = (read_json_file(target), read_json_file(staged)) else {
+        return Ok(());
+    };
+    let (Some(dst_entries), Some(src_entries)) = (dst.as_array_mut(), src.as_array()) else {
+        return Ok(());
+    };
+    for entry in src_entries {
+        let duplicate = dst_entries.iter().any(|existing| {
+            if entry.get("dir").is_some() {
+                existing.get("host") == entry.get("host") && existing.get("dir") == entry.get("dir")
+            } else {
+                existing == entry
+            }
+        });
+        if !duplicate {
+            dst_entries.push(entry.clone());
+        }
+    }
+    write_json_atomic(target, &dst, false)
+}
+
+/// Copies unset keys from Horizon's `settings.json` into Sunrise's and persists
+/// `horizon_import_prompted = true` atomically.
+fn merge_settings_json(staged: &Path, target: &Path) -> Result<(), ImportError> {
+    let mut dst = read_json_file(target)
         .filter(serde_json::Value::is_object)
         .unwrap_or_else(|| serde_json::json!({}));
-    if value.get("horizon_import_prompted") != Some(&serde_json::Value::Bool(true)) {
-        if let Some(fields) = value.as_object_mut() {
-            fields.insert(
-                "horizon_import_prompted".into(),
-                serde_json::Value::Bool(true),
-            );
+    if let Some(src_obj) = read_json_file(staged)
+        .as_ref()
+        .and_then(serde_json::Value::as_object)
+    {
+        if let Some(dst_obj) = dst.as_object_mut() {
+            for (key, value) in src_obj {
+                if key == "horizon_import_prompted" || value.is_null() {
+                    continue;
+                }
+                if dst_obj.get(key).is_none_or(serde_json::Value::is_null) {
+                    dst_obj.insert(key.clone(), value.clone());
+                }
+            }
         }
-        let body =
-            serde_json::to_string_pretty(&value).map_err(|e| ImportError::Failed(e.to_string()))?;
-        fs::create_dir_all(target)
-            .map_err(|e| ImportError::Failed(format!("{}: {e}", target.display())))?;
-        let mut options = fs::OpenOptions::new();
-        options.write(true).create(true).truncate(true);
-        #[cfg(unix)]
-        std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
-        let mut file = options
-            .open(&path)
-            .map_err(|e| ImportError::Failed(format!("{}: {e}", path.display())))?;
-        #[cfg(unix)]
-        let _ = file.set_permissions(std::os::unix::fs::PermissionsExt::from_mode(0o600));
-        file.write_all(body.as_bytes())
-            .map_err(|e| ImportError::Failed(format!("{}: {e}", path.display())))?;
     }
-    Ok(())
+    if let Some(dst_obj) = dst.as_object_mut() {
+        dst_obj.insert(
+            "horizon_import_prompted".into(),
+            serde_json::Value::Bool(true),
+        );
+    }
+    write_json_atomic(target, &dst, true)
 }
 
 fn move_entry(from: &Path, to: &Path) -> Result<(), ImportError> {

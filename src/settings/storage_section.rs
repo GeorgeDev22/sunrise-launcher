@@ -162,33 +162,7 @@ impl Launcher {
                 .then(|| hint(tr("A game is running. Files it may use are kept."))),
             busy.then(|| hint(tr("Counting, or clearing…"))),
         ];
-        let horizon_import = (!self.location_unavailable)
-            .then_some(self.ui.sheets.horizon_import.available.as_ref())
-            .flatten()
-            .map(|preview| {
-                let items = crate::sheets::horizon_import::preview_items(preview);
-                let size = storage::format_bytes(preview.total_bytes);
-                let detail = if self.ui.sheets.horizon_import.running.is_some() {
-                    tr("Importing from Horizon…").to_string()
-                } else {
-                    trf(
-                        "Copy your {items} ({size}) from Horizon. Horizon's own files are never changed.",
-                        &[("items", &items), ("size", &size)],
-                    )
-                };
-                group(vec![row(
-                    tr("Import from Horizon"),
-                    detail,
-                    div().child(
-                        button("alt-horizon-import", tr("Import from Horizon…")).on_click(
-                            cx.listener(|this, _: &ClickEvent, _, cx| {
-                                this.open_horizon_import();
-                                cx.notify();
-                            }),
-                        ),
-                    ),
-                )])
-            });
+        let horizon_import = self.horizon_import_group(cx);
         div()
             .flex()
             .flex_col()
@@ -200,5 +174,59 @@ impl Launcher {
             .child(group(vec![files]))
             .child(group(cache))
             .children(notes.into_iter().flatten())
+    }
+
+    fn horizon_import_group(&self, cx: &mut Context<Self>) -> Option<Div> {
+        if self.location_unavailable {
+            return None;
+        }
+        if let Some(running) = &self.ui.sheets.horizon_import.running {
+            let status = if running.cancelling {
+                tr("Cancelling…").to_string()
+            } else {
+                crate::sheets::horizon_import::progress_label(&running.progress)
+            };
+            let fraction = crate::sheets::horizon_import::progress_fraction(&running.progress);
+            let cancel_disabled = running.cancelling
+                || running.progress.step == sunrise_launcher::carry_over::Step::Finishing;
+            let cancel_btn = button("alt-horizon-import-cancel", tr("Cancel"));
+            let cancel_btn = if cancel_disabled {
+                off(cancel_btn)
+            } else {
+                cancel_btn.on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
+                    this.cancel_horizon_import();
+                    cx.notify();
+                }))
+            };
+            return Some(group(vec![div()
+                .flex()
+                .flex_col()
+                .gap(px(8.))
+                .child(row(
+                    tr("Importing from Horizon"),
+                    status,
+                    div().child(cancel_btn),
+                ))
+                .child(crate::widgets::progress_bar(fraction, &self.theme))]));
+        }
+        let preview = self.ui.sheets.horizon_import.available.as_ref()?;
+        let items = crate::sheets::horizon_import::preview_items(preview);
+        let size = storage::format_bytes(preview.total_bytes);
+        let detail = trf(
+            "Copy your {items} ({size}) from Horizon. Horizon's own files are never changed.",
+            &[("items", &items), ("size", &size)],
+        );
+        Some(group(vec![row(
+            tr("Import from Horizon"),
+            detail,
+            div().child(
+                button("alt-horizon-import", tr("Import from Horizon…")).on_click(cx.listener(
+                    |this, _: &ClickEvent, _, cx| {
+                        this.open_horizon_import();
+                        cx.notify();
+                    },
+                )),
+            ),
+        )]))
     }
 }

@@ -283,3 +283,102 @@ fn not_now_choice_is_persisted_in_settings() {
     assert!(!recovered.horizon_import_prompted);
     assert!(recovered.sidebar_expanded);
 }
+
+#[test]
+fn import_merges_instances_settings_and_servers_into_default_initialized_sunrise() {
+    let root = tempfile::tempdir().unwrap();
+    let (data, _config, source) = make_horizon_fixture(root.path());
+
+    // Add Horizon's named profile (with a path under Horizon's launcher folder), extra settings,
+    // and servers.json entries.
+    let horizon_java = source.launcher.join("java/21");
+    let horizon_server = source.launcher.join("servers/smp");
+    fs::write(
+        source.launcher.join("instances.json"),
+        serde_json::json!({
+            "instances": {
+                "sunrise": { "name": "Horizon Default", "channel": "dev" },
+                "modded": {
+                    "name": "Modded",
+                    "channel": "nightly",
+                    "java": { "home": horizon_java }
+                }
+            }
+        })
+        .to_string(),
+    )
+    .unwrap();
+    fs::write(
+        source.launcher.join("servers.json"),
+        serde_json::json!([
+            { "name": "Existing", "dir": "/srv/shared" },
+            { "name": "Horizon SMP", "dir": horizon_server }
+        ])
+        .to_string(),
+    )
+    .unwrap();
+
+    // Start from a default-initialized Sunrise profile + settings.json written by accepting import
+    // (horizon_import_prompted = true) + an existing Sunrise server entry.
+    let target = Roots {
+        launcher: crate::identity::launcher_folder_in(&data),
+        game: crate::identity::game_folder_in(&data),
+        build: crate::identity::launcher_folder_in(&data),
+    };
+    crate::instances::initialize_default_in(&target.game, &target.launcher).unwrap();
+    assert!(target.launcher.join("instances.json").is_file());
+
+    let sunrise_settings = crate::backend::Settings {
+        horizon_import_prompted: true,
+        theme: Some("twilight".to_string()),
+        ..crate::backend::Settings::default()
+    };
+    sunrise_settings.save_to(&target.launcher).unwrap();
+
+    fs::write(
+        target.launcher.join("servers.json"),
+        serde_json::json!([
+            { "name": "Existing", "dir": "/srv/shared" }
+        ])
+        .to_string(),
+    )
+    .unwrap();
+
+    import_into(&source, &target, &Cancel::default(), |_| {}).unwrap();
+
+    // instances.json keeps Sunrise's default entry and adds Horizon's named profile with rewritten path.
+    let instances_json: serde_json::Value =
+        serde_json::from_slice(&fs::read(target.launcher.join("instances.json")).unwrap()).unwrap();
+    assert_eq!(instances_json["instances"]["sunrise"]["channel"], "stable");
+    assert!(instances_json["instances"]["sunrise"].get("name").is_none());
+    assert_eq!(instances_json["instances"]["modded"]["name"], "Modded");
+    assert_eq!(
+        instances_json["instances"]["modded"]["java"]["home"]
+            .as_str()
+            .map(PathBuf::from),
+        Some(target.launcher.join("java/21"))
+    );
+
+    // settings.json merges Horizon's unset keys (rewritten) without clobbering Sunrise's choices.
+    let merged_settings: serde_json::Value =
+        serde_json::from_slice(&fs::read(target.launcher.join("settings.json")).unwrap()).unwrap();
+    assert_eq!(merged_settings["horizon_import_prompted"], true);
+    assert_eq!(merged_settings["theme"], "twilight");
+    assert_eq!(merged_settings["language"], "fr");
+    assert_eq!(
+        merged_settings["background"].as_str().map(PathBuf::from),
+        Some(target.game.join("screenshots/a.png"))
+    );
+
+    // servers.json appends Horizon's non-duplicate entry with rewritten path.
+    let merged_servers: serde_json::Value =
+        serde_json::from_slice(&fs::read(target.launcher.join("servers.json")).unwrap()).unwrap();
+    let entries = merged_servers.as_array().unwrap();
+    assert_eq!(entries.len(), 2);
+    assert_eq!(entries[0]["dir"], "/srv/shared");
+    assert_eq!(entries[1]["name"], "Horizon SMP");
+    assert_eq!(
+        entries[1]["dir"].as_str().map(PathBuf::from),
+        Some(target.launcher.join("servers/smp"))
+    );
+}
