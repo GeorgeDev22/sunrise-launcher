@@ -506,11 +506,18 @@ impl Launcher {
         };
         let tile_w = (avail - 10. * (columns - 1) as f32) / columns as f32;
         let max_h = if count == 1 { 320. } else { 240. };
-        let height = (tile_w * (9. / 16.)).clamp(110., max_h).round();
         let viewing = self.mods_state.viewer.is_some();
 
         let mut items = screenshots.iter().enumerate().map(|(i, shot)| {
             let photo = self.v2_mod_image(project_id, &shot.path, images::GALLERY);
+            // The tile takes the picture's own shape, as the viewer shows it: the column's width,
+            // or less when the picture is tall, so nothing is cropped and no bars are added.
+            let ratio = photo
+                .as_deref()
+                .and_then(super::viewer::picture_size)
+                .map_or(16. / 9., |(w, h)| w.max(1) as f32 / h.max(1) as f32);
+            let height = (tile_w / ratio).clamp(80., max_h).round();
+            let width = (height * ratio).min(tile_w).round();
             let all = pictures.clone();
             let tip_text = if shot.caption.is_empty() {
                 trf(
@@ -524,9 +531,8 @@ impl Launcher {
                 shot.caption.clone()
             };
             div()
-                .flex_1()
-                .min_w_0()
-                .max_w(px(height * (16. / 9.)))
+                .flex_none()
+                .w(px(tile_w))
                 .flex()
                 .flex_col()
                 .gap(px(6.))
@@ -535,7 +541,7 @@ impl Launcher {
                         .id(ElementId::named_usize("v2-gallery-picture", i))
                         .reach_edge()
                         .h(px(height))
-                        .w_full()
+                        .w(px(width))
                         .cursor_pointer()
                         .rounded(crate::tokens::r(crate::tokens::R_CONTROL))
                         .border_1()
