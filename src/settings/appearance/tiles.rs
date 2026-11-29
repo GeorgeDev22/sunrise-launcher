@@ -423,7 +423,7 @@ impl Launcher {
         let button = icon_button(
             SharedString::from(format!("{key}-customize")),
             "pencil-edit-02",
-            tr("Customize"),
+            tr("Customise"),
             Style::Ghost,
         )
         .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {

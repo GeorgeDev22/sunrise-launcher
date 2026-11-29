@@ -83,7 +83,7 @@ impl Section {
     fn about(self) -> &'static str {
         crate::i18n::tr_key(match self {
             Section::Account => "Who plays, and the Microsoft accounts signed in here.",
-            Section::Game => "How the game starts. Its build is chosen beside Play on Home.",
+            Section::Game => "How the game starts. Its build is chosen below Play on Home.",
             Section::Appearance => "The theme, its accent and the Home banner.",
             Section::Storage => "Manage game builds, downloads and where your files are kept.",
             Section::Privacy => "What Sunrise sends, and what it never does.",

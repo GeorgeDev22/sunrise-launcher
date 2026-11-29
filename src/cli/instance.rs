@@ -580,7 +580,7 @@ fn show(profile: Option<String>, as_json: bool) -> Result<(), Error> {
         }));
     } else {
         // A profile has no build of its own until it is first played. Say what it follows,
-        // as Home's picker does, rather than a bare "Not initialized" beside a window that
+        // as Home's picker does, rather than a bare "Not initialised" beside a window that
         // shows a build for it.
         let line = match (&active, &instance.version) {
             (Some(active), _) => trf("Profile game build: {build}", &[("build", active.base())]),

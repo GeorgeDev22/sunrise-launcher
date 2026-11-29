@@ -170,7 +170,7 @@ impl Launcher {
             reports.push(line(self, name, summary, what, toggle, cx));
         }
         let id = match consent.install_id.as_str() {
-            "" => tr("No install ID: nothing has been collected.").to_string(),
+            "" => tr("No install ID: nothing has been collected").to_string(),
             id => trf(
                 "Install ID {prefix}…{suffix}",
                 &[("prefix", &id[..4]), ("suffix", &id[id.len() - 4..])],

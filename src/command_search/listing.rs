@@ -119,7 +119,7 @@ pub(super) const SETTINGS_ROWS: [(&str, Section); 17] = [
     (crate::i18n::tr_key("Game arguments"), Section::Game),
     (crate::i18n::tr_key("Minecraft folder"), Section::Game),
     (crate::i18n::tr_key("Themes"), Section::Appearance),
-    (crate::i18n::tr_key("Customize"), Section::Appearance),
+    (crate::i18n::tr_key("Customise"), Section::Appearance),
     (crate::i18n::tr_key("Home header"), Section::Appearance),
     (
         crate::i18n::tr_key("Custom background"),
@@ -239,7 +239,7 @@ fn common_settings() -> Vec<Entry> {
             crate::i18n::tr_key("Accent"),
             &["colour", "color", "theme", "highlight"],
             Section::Appearance,
-            "Customize",
+            "Customise",
         ),
         row(
             crate::i18n::tr_key("Corner rounding"),

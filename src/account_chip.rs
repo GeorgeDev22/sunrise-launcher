@@ -177,7 +177,7 @@ pub(crate) fn account_entries(row: &Row, at: usize, total: usize) -> Vec<Entry> 
         ..entry(
             "account-sub-remove",
             "delete-02",
-            tr("Remove account"),
+            tr("Sign out"),
             Action::Remove(uuid()),
         )
     });

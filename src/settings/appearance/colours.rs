@@ -87,7 +87,7 @@ impl Launcher {
         let label = if saved.is_some() {
             tr("Edit")
         } else {
-            tr("Customize")
+            tr("Customise")
         };
         // A saved theme can be deleted from here too (it goes to the Trash), not only from
         // its tile's menu.

@@ -8,7 +8,7 @@ use super::project::prose;
 use super::ui::*;
 use super::*;
 use crate::paint::palette;
-use crate::widgets::button::primary;
+use crate::widgets::button::{button, primary, Look, Size, Style};
 use crate::widgets::check::{checkbox, Tick};
 use crate::widgets::chip::{self, tag};
 use sunrise_launcher::browser::images;
@@ -164,6 +164,7 @@ impl Launcher {
                 ))
                 .text_center(),
             )
+            .children(self.pick_all_button(&cards, &collection, &picked, cx))
             .children(self.registry_card_outcome(&id, cx))
             .child(muted(tr(
                 "The picked mods and what they need install together. Each one then updates and is removed on its own, from Installed.",
@@ -186,6 +187,50 @@ impl Launcher {
                 side_first: true,
             },
             body,
+        )
+    }
+
+    /// Select all, or Deselect all once every member that can be picked is: the members that fit
+    /// the build and aren't installed. None when no member can be picked.
+    fn pick_all_button(
+        &self,
+        cards: &[V2Card],
+        collection: &V2Collection,
+        picked: &BTreeSet<String>,
+        cx: &mut Context<Self>,
+    ) -> Option<Stateful<Div>> {
+        let open: Vec<String> = collection
+            .members
+            .iter()
+            .map(|&(i, _)| &cards[i])
+            .filter(|m| m.fit.fits() && !self.v2_installed(&m.id))
+            .map(|m| m.id.clone())
+            .collect();
+        if open.is_empty() {
+            return None;
+        }
+        let every = open.iter().all(|id| picked.contains(id));
+        let label = if every {
+            tr("Deselect all")
+        } else {
+            tr("Select all")
+        };
+        let look = Look::new(Style::Ghost, Size::Small);
+        Some(
+            button("alt-collection-pick-all", label, look)
+                .w_full()
+                .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+                    if let Some(picks) = this.mods_state.v2_picks.as_mut() {
+                        for id in &open {
+                            if every {
+                                picks.picked.remove(id);
+                            } else {
+                                picks.picked.insert(id.clone());
+                            }
+                        }
+                    }
+                    cx.notify();
+                })),
         )
     }
 
