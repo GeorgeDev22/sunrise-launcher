@@ -265,13 +265,14 @@ impl Launcher {
         self.ui.sheets.profile_action = Some(Action::Deleting(group.clone()));
         cx.set_global(MoveInFlight::default());
         let named = group.clone();
+        let since = sunrise_launcher::desktop_seams::restore::clock();
         let task = cx
             .background_executor()
             .spawn(async move { trash_all(doomed, named) });
         cx.spawn(async move |this, cx| {
             let (gone, failed) = task.await;
             let _ = this.update(cx, |this, cx| {
-                this.finish_group_delete(&group, &gone, failed);
+                this.finish_group_delete(&group, &gone, failed, since);
                 let movement = cx.remove_global::<MoveInFlight>();
                 // A failed move or save leaves its result on screen, even after a close request.
                 if movement.quit_requested && this.ui.sheets.profile_action.is_none() {
@@ -289,6 +290,7 @@ impl Launcher {
         group: &str,
         gone: &[Instance],
         failed: Option<(String, DeleteError)>,
+        since: i64,
     ) {
         self.groups_changed();
         // Downloads also save these settings: clear the deleted profiles in the window's own
@@ -321,7 +323,7 @@ impl Launcher {
                         recovery: None,
                     }),
                     None => {
-                        crate::toast::say(heading);
+                        super::say_profiles_trashed(heading, gone, group, since);
                         None
                     }
                 }

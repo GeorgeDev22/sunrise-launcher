@@ -358,6 +358,24 @@ pub fn trash(
     save(dir, &all)
 }
 
+/// Where the saved skin `id`'s picture is kept: what [`trash`] sends to the trash.
+pub fn picture_path(dir: &Path, id: &str) -> PathBuf {
+    png_path(dir, id)
+}
+
+/// Saves `skin` again after its picture came back from the trash (an Undo of [`trash`]): it is
+/// listed where it was forgotten from, under its own name. A skin saved again meanwhile stays
+/// as it is.
+pub fn put_back(dir: &Path, skin: &Saved) -> Result<(), String> {
+    let _changing = changing();
+    let mut all = list_all(dir)?;
+    if !valid_id(&skin.id) || all.iter().any(|s| s.id == skin.id) {
+        return Ok(());
+    }
+    all.push(skin.clone());
+    save(dir, &all)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -11,8 +11,8 @@ use sunrise_launcher::worlds::World;
 pub(crate) mod tabs;
 
 mod banner;
-mod mountains;
-pub(crate) use mountains::tinted as tinted_mountains;
+mod banner_art;
+pub(crate) use banner_art::{asset as banner_art_asset, banner_art};
 
 /// A world's picture in a row.
 const WORLD_ICON: f32 = 40.;

@@ -45,12 +45,14 @@ use sunrise_launcher::account::capes::{self, Profile};
 use sunrise_launcher::player_model::{self, Pose, Texture};
 use sunrise_launcher::skin_library::{self, Saved};
 
+mod defaults;
 mod edits;
 mod jobs;
 mod library;
 mod pages;
 mod profile;
 mod view;
+use defaults::*;
 use edits::*;
 use jobs::*;
 use library::*;
@@ -64,6 +66,8 @@ const PREVIEW_H: f32 = 420.;
 const PICTURE_W: f32 = 60.;
 const PICTURE_H: f32 = 96.;
 const TILE_W: f32 = 88.;
+/// A tile's name takes two lines of this height, filled or not, so every tile is one size.
+const LABEL_LINE: f32 = 17.;
 /// The game's default skins, each with wide and slim arms.
 const DEFAULT_SKINS: [&str; 9] = [
     "steve", "alex", "ari", "efe", "kai", "makena", "noor", "sunny", "zuri",

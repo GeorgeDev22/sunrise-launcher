@@ -9,37 +9,13 @@ pub struct Assets;
 
 impl gpui::AssetSource for Assets {
     fn load(&self, path: &str) -> gpui::Result<Option<Cow<'static, [u8]>>> {
-        if path == "banner.svg" {
-            return Ok(Some(Cow::Borrowed(include_bytes!(
-                "../assets/media/banner.svg"
-            ))));
-        }
         if path == "banner-light.svg" {
             return Ok(Some(Cow::Borrowed(include_bytes!(
                 "../assets/media/banner-light.svg"
             ))));
         }
-        for (name, bytes) in [
-            (
-                "banner-ridge-far.svg",
-                &include_bytes!("../assets/media/banner-ridge-far.svg")[..],
-            ),
-            (
-                "banner-ridge-mid.svg",
-                &include_bytes!("../assets/media/banner-ridge-mid.svg")[..],
-            ),
-            (
-                "banner-ridge-near.svg",
-                &include_bytes!("../assets/media/banner-ridge-near.svg")[..],
-            ),
-            (
-                "banner-trees.svg",
-                &include_bytes!("../assets/media/banner-trees.svg")[..],
-            ),
-        ] {
-            if path == name {
-                return Ok(Some(Cow::Borrowed(bytes)));
-            }
+        if let Some(bytes) = crate::home::banner_art_asset(path) {
+            return Ok(Some(Cow::Borrowed(bytes)));
         }
         if path == "dawn.webp" {
             return Ok(Some(Cow::Borrowed(include_bytes!(

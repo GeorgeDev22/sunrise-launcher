@@ -332,9 +332,10 @@ impl Launcher {
                             this.servers.busy =
                                 Some(crate::i18n::tr_key("Moving server to trash").into());
                             let (tx, dir) = (this.servers.tx.clone(), dir.clone());
+                            let since = sunrise_launcher::desktop_seams::restore::clock();
                             std::thread::spawn(move || {
                                 let result = servers::delete(&dir);
-                                let _ = tx.send(Event::Deleted { dir, result });
+                                let _ = tx.send(Event::Deleted { dir, result, since });
                             });
                             cx.notify();
                         }),

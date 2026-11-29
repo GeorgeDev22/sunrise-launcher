@@ -47,6 +47,23 @@ pub fn trash_confirmed(instance: Instance) -> Result<Instance, DeleteError> {
     )
 }
 
+/// How the Trash holds a profile [`trash_confirmed`] sent there, sent at `since` or after
+/// ([`crate::desktop_seams::restore::clock`]): from a private folder in the game folder's
+/// retired ones, put back at its own folder. None when the game folder can't be read.
+pub fn trashed_profile(
+    instance: &Instance,
+    since: i64,
+) -> Option<crate::desktop_seams::restore::Trashed> {
+    use crate::desktop_seams::restore::{Origin, Trashed};
+    let name = instance.work.file_name()?.to_owned();
+    let root = backend::game_home().canonicalize().ok()?.join(RETIRED);
+    Some(Trashed {
+        origin: Origin::Inside { root, name },
+        home: instance.work.clone(),
+        since,
+    })
+}
+
 #[derive(Debug)]
 pub struct DeleteError {
     pub detail: String,

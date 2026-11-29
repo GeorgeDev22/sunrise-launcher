@@ -123,6 +123,8 @@ pub(super) enum Event {
     Deleted {
         dir: PathBuf,
         result: Result<(), String>,
+        /// The trash's clock when the move started, for the toast's Undo.
+        since: i64,
     },
     Details {
         dir: PathBuf,

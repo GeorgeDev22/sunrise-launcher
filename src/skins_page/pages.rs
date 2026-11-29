@@ -255,20 +255,19 @@ pub(crate) struct SkinsPages {
     /// The latest answer to the same, for the texture jobs queued: one that starts once it is
     /// on fetches nothing.
     pub(super) offline_flag: Arc<AtomicBool>,
-    /// The prepared game files the default skins come from and the default skins they have,
-    /// for the profile build and the builds installed they were looked for with.
+    /// The prepared game files the account's default skin comes from, for the profile build
+    /// and the builds installed they were looked for with.
     pub(super) resources: RefCell<Option<ResourcesFound>>,
+    /// The game's default skins, read from the client jar.
+    pub(super) defaults: RefCell<DefaultSkins>,
     /// The offline developer view, as a test sets it.
     #[cfg(test)]
     pub(super) offline_for_test: Option<bool>,
 }
 
-/// [`SkinsPages::resources`]: the build played, the builds installed, and what they have.
-pub(super) type ResourcesFound = (
-    Option<String>,
-    Vec<String>,
-    Option<(PathBuf, Vec<&'static str>)>,
-);
+/// [`SkinsPages::resources`]: the build played, the builds installed, and the prepared game
+/// files found for them.
+pub(super) type ResourcesFound = (Option<String>, Vec<String>, Option<PathBuf>);
 
 impl std::ops::Deref for SkinsPages {
     type Target = Skins;

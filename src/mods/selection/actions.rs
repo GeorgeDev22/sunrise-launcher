@@ -188,6 +188,7 @@ impl Launcher {
             return;
         }
         self.mods_state.busy = Some((tr("Working…").to_string(), 0.));
+        let since = sunrise_launcher::desktop_seams::restore::clock();
         let task = cx
             .background_executor()
             .spawn(async move { change_packs(&home, kind, &files, op) });
@@ -200,7 +201,10 @@ impl Launcher {
                 this.home_inventory_changed();
                 match said {
                     Ok(_) if !say_done => {}
-                    Ok(text) => crate::toast::say(text),
+                    Ok((text, trashed)) if !trashed.is_empty() => {
+                        crate::toast::say_trashed(text, trashed_packs(trashed, since));
+                    }
+                    Ok((text, _)) => crate::toast::say(text),
                     Err(text) => crate::toast::fail(text),
                 }
                 cx.notify();
@@ -412,21 +416,41 @@ fn import_packs(home: &Path, kind: PackKind, paths: &[PathBuf]) -> Result<String
     Err(parts.join("\n"))
 }
 
-/// Changes the packs one after another under one hold of the profile, and says what happened.
-/// A pack that is already as asked is left alone; one that fails doesn't stop the rest.
+/// The Undo for the pack files `trashed`, moved to the Trash from `since` on.
+fn trashed_packs(trashed: Vec<std::path::PathBuf>, since: i64) -> crate::toast::Undo {
+    let name = trashed
+        .iter()
+        .filter_map(|path| path.file_name())
+        .map(|file| file.to_string_lossy().into_owned())
+        .collect::<Vec<_>>()
+        .join(", ");
+    crate::toast::Undo {
+        items: trashed
+            .into_iter()
+            .map(|path| sunrise_launcher::desktop_seams::restore::Trashed::at(path, since))
+            .collect(),
+        name,
+        then: crate::toast::Then::Packs,
+    }
+}
+
+/// Changes the packs one after another under one hold of the profile, and says what happened,
+/// with the files that went to the Trash. A pack that is already as asked is left alone; one
+/// that fails doesn't stop the rest.
 fn change_packs(
     home: &Path,
     kind: PackKind,
     files: &[String],
     op: PackOp,
-) -> Result<String, String> {
+) -> Result<(String, Vec<std::path::PathBuf>), String> {
     let _lock = sunrise_launcher::browser::try_lock_home(home).ok_or_else(|| {
         tr("This profile is busy. Try again when the operation finishes.").to_string()
     })?;
     let mut changed = 0;
     let mut failed = Vec::new();
+    let mut trashed = Vec::new();
     for file in files {
-        match change_pack(home, kind, file, op) {
+        match change_pack(home, kind, file, op, &mut trashed) {
             Ok(true) => changed += 1,
             Ok(false) => {}
             Err(why) => failed.push(format!("{file}: {why}")),
@@ -440,7 +464,7 @@ fn change_packs(
         (PackOp::Remove, n) => counted(n, "Removed 1 pack.", "Removed {count} packs."),
     };
     if failed.is_empty() {
-        return Ok(said);
+        return Ok((said, trashed));
     }
     let list = failed.join("; ");
     Err(
@@ -450,8 +474,15 @@ fn change_packs(
     )
 }
 
-/// One pack changed as asked: true when it changed, false when it already was as asked.
-fn change_pack(home: &Path, kind: PackKind, file: &str, op: PackOp) -> Result<bool, String> {
+/// One pack changed as asked: true when it changed, false when it already was as asked. A
+/// removed pack's file is added to `trashed`.
+fn change_pack(
+    home: &Path,
+    kind: PackKind,
+    file: &str,
+    op: PackOp,
+    trashed: &mut Vec<std::path::PathBuf>,
+) -> Result<bool, String> {
     let pack = packs::find(home, kind, file)?;
     if pack.file != file {
         return Err(tr("This pack changed. Check the refreshed list.").into());
@@ -466,6 +497,7 @@ fn change_pack(home: &Path, kind: PackKind, file: &str, op: PackOp) -> Result<bo
         }
         PackOp::Remove => {
             packs::remove(home, &pack)?;
+            trashed.push(pack.path.clone());
             // Otherwise Discover thinks this version is still installed and will not
             // download it again. The caller holds the profile's lock.
             let mut kept = sunrise_launcher::browser::installed::Installed::load(home);

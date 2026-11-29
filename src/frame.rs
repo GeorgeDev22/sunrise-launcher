@@ -107,43 +107,45 @@ impl Launcher {
         // The scenery (or the player's picture) stands in the profile banner, not behind the
         // window: the window is the flat chrome and the page one solid panel.
         self.ui.home.art = (page == Page::Home && self.settings.scenery()).then(|| {
-            // Sunrise draws the design's own banner art (mountains and pines that fade into the
-            // panel themselves, the light look's copy into its light panel); a picture or
-            // another theme stands its scene.
+            // Sunrise's day draws its painted banner (mountains and pines that fade into the
+            // light panel themselves); a picture or another theme stands its scene.
             let sunrise = photo.is_none()
                 && matches!(
                     sunrise_launcher::themes::resolve(self.settings.theme.as_deref()),
                     sunrise_launcher::themes::Resolved::Builtin(t) if t.is_sunrise()
                 );
-            if sunrise {
+            if sunrise && !self.theme.dark {
                 crate::home::Art::Fading(
                     div().absolute().inset_0().child(
-                        gpui::img(if self.theme.dark {
-                            "banner.svg"
-                        } else {
-                            "banner-light.svg"
-                        })
-                        .size_full()
-                        .object_fit(gpui::ObjectFit::Cover),
+                        gpui::img("banner-light.svg")
+                            .size_full()
+                            .object_fit(gpui::ObjectFit::Cover),
                     ),
                 )
             } else {
-                // A built-in theme's sky shows only stars in a banner's height: its mountains
-                // stand over it, in the theme's own colours.
-                let mountains = photo.is_none()
-                    && matches!(
-                        sunrise_launcher::themes::resolve(self.settings.theme.as_deref()),
-                        sunrise_launcher::themes::Resolved::Builtin(_)
-                    );
-                let scene =
-                    self.ui
-                        .backdrop
-                        .render(&self.settings, &self.theme, photo.clone(), window);
-                crate::home::Art::Scene(if mountains {
-                    scene.child(crate::home::tinted_mountains(&self.theme.night))
-                } else {
-                    scene
-                })
+                // A built-in theme with a banner design (Sunrise's night among them, whichever
+                // of its two themes is picked) draws it in place of its scene (a sky shows only
+                // stars in a banner's height); a picture or any other theme stands its scene.
+                let design = photo.is_none().then(|| {
+                    match sunrise_launcher::themes::resolve(self.settings.theme.as_deref()) {
+                        sunrise_launcher::themes::Resolved::Builtin(t) if t.is_sunrise() => {
+                            crate::home::banner_art(sunrise_launcher::themes::DAWN_THEME.id)
+                        }
+                        sunrise_launcher::themes::Resolved::Builtin(t) => {
+                            crate::home::banner_art(t.id)
+                        }
+                        _ => None,
+                    }
+                });
+                match design.flatten() {
+                    Some(art) => crate::home::Art::Fading(art),
+                    None => crate::home::Art::Scene(self.ui.backdrop.render(
+                        &self.settings,
+                        &self.theme,
+                        photo.clone(),
+                        window,
+                    )),
+                }
             }
         });
         crate::selectable::begin();
@@ -342,6 +344,7 @@ impl Launcher {
                     "escape" if this.viewer_close(cx) => {}
                     "left" if this.viewer_step(-1, cx) => {}
                     "right" if this.viewer_step(1, cx) => {}
+                    "escape" if this.sign_in_screen.open && this.close_sign_in_menu() => {}
                     "escape" if this.sign_in_screen.open => {
                         this.cancel_sign_in();
                         this.sign_in_screen.open = false;

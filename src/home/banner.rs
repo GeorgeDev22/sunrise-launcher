@@ -13,10 +13,12 @@ use sunrise_launcher::backend::HeaderAlign;
 const BANNER_HEIGHT: f32 = 208.;
 /// Play's width (Figma).
 const PLAY_WIDTH: f32 = 196.;
-/// The art's size, and the dark strip along its bottom (`assets/media/banner.svg`, the path
-/// `M0 193.818L1036 187.2V208H0Z`): the darkest band, under the trees, which the page's colour
-/// fades into on the left. Its top edge runs from `GROUND_TOP_LEFT` at the left to
-/// `GROUND_TOP_RIGHT` at the right; the trees stand above it, their feet at 176 to 189.
+/// The art's size, and the dark strip along its bottom (Sunrise's day banner,
+/// `assets/media/banner-light.svg`, the path `M0 193.818L1036 187.2V208H0Z`): the darkest band,
+/// under the trees, which the page's colour fades into on the left. Its top edge runs from
+/// `GROUND_TOP_LEFT` at the left to `GROUND_TOP_RIGHT` at the right; the trees stand above it,
+/// their feet at 176 to 189. The designs (`banner_art`) have no strip: their art comes down to
+/// the banner's bottom edge, so the cat walks a few px above it on them too.
 const ART_WIDTH: f32 = 1036.;
 const GROUND_TOP_LEFT: f32 = 193.818;
 const GROUND_TOP_RIGHT: f32 = 187.2;
@@ -644,6 +646,44 @@ fn aligned(column: Div, align: HeaderAlign) -> Div {
     }
 }
 
+thread_local! {
+    /// The centred wash's picture, for the panel colour it was made in.
+    static WASH_BAND: std::cell::RefCell<Option<(u32, std::sync::Arc<gpui::RenderImage>)>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+/// The centred wash as one picture, a pixel tall: the panel's colour rising from nothing to
+/// `CENTRE_WASH` over its outer 30 %, flat in between, then falling again. Stretched over the
+/// band, it is one surface, so nothing can show between its parts.
+fn wash_band(panel: u32) -> std::sync::Arc<gpui::RenderImage> {
+    const WIDE: u32 = 256;
+    const RISE: f32 = 0.3056;
+    WASH_BAND.with(|cell| {
+        if let Some((made_for, band)) = cell.borrow().as_ref() {
+            if *made_for == panel {
+                return band.clone();
+            }
+        }
+        let [r, g, b] = [(panel >> 16) as u8, (panel >> 8) as u8, panel as u8];
+        let mut pixels = image::RgbaImage::new(WIDE, 1);
+        for (x, _, pixel) in pixels.enumerate_pixels_mut() {
+            let t = x as f32 / (WIDE - 1) as f32;
+            let ramp = (t / RISE).min((1. - t) / RISE).clamp(0., 1.);
+            let alpha = ramp * CENTRE_WASH;
+            let lit = |v: u8| (f32::from(v) * alpha).round() as u8;
+            // Premultiplied BGRA, as GPUI paints pictures.
+            pixel.0 = [lit(b), lit(g), lit(r), (alpha * 255.).round() as u8];
+        }
+        let band = std::sync::Arc::new(gpui::RenderImage::new([image::Frame::new(pixels)]));
+        *cell.borrow_mut() = Some((panel, band.clone()));
+        band
+    })
+}
+
+/// How much of the panel's colour lies behind centred words: enough to calm the art there, not
+/// so much that it turns into a dark patch.
+const CENTRE_WASH: f32 = 0.32;
+
 /// The panel's colour washed over the art, dark where the header's text stands: from the left
 /// edge, from the right edge, or out from `centre` (from the banner's left) both ways. `scene`
 /// adds a light even veil under it, so any picture reads.
@@ -659,30 +699,32 @@ fn wash(panel: u32, align: HeaderAlign, centre: f32, width: f32, scene: bool) ->
     };
     let layer = || div().absolute();
     let shade = match align {
-        HeaderAlign::Left => vec![layer().inset_0().bg(fade(0.85, 0., 0.55))],
+        HeaderAlign::Left => vec![layer()
+            .inset_0()
+            .bg(fade(0.85, 0., 0.55))
+            .into_any_element()],
         HeaderAlign::Right => vec![layer()
             .top_0()
             .bottom_0()
             .left(px(0.45 * width))
             .w(px(0.55 * width))
-            .bg(fade(0., 0.85, 1.))],
+            .bg(fade(0., 0.85, 1.))
+            .into_any_element()],
         HeaderAlign::CenterPanel | HeaderAlign::CenterWindow => {
-            // Two halves that meet at the middle, each fading outwards.
-            let reach = 0.3 * width;
-            vec![
-                layer()
-                    .top_0()
-                    .bottom_0()
-                    .left(px(centre - reach))
-                    .w(px(reach))
-                    .bg(fade(0., 0.85, 1.)),
-                layer()
-                    .top_0()
-                    .bottom_0()
-                    .left(px(centre))
-                    .w(px(reach))
-                    .bg(fade(0.85, 0., 1.)),
-            ]
+            // A flat band behind the words, fading out to both sides: no peak, so no line down
+            // the middle, and light enough that the art still reads through it. One picture
+            // stretched over the band (`wash_band`): boxes laid edge to edge each soften their
+            // shared edge, which leaves a hairline where they meet.
+            let span = 0.72 * width;
+            vec![gpui::img(wash_band(panel))
+                .absolute()
+                .top_0()
+                .bottom_0()
+                .left(px(centre - span / 2.))
+                .w(px(span))
+                .h_full()
+                .object_fit(gpui::ObjectFit::Fill)
+                .into_any_element()]
         }
     };
     div()

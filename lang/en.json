@@ -3127,5 +3127,18 @@
   "Move {count} to the Trash?": "Move {count} to the Trash?",
   "Moved {count} themes to the Trash": "Moved {count} themes to the Trash",
   "Paste": "Paste",
-  "Up to date · checked just now": "Up to date · checked just now"
+  "Up to date · checked just now": "Up to date · checked just now",
+  "Use a different account": "Use a different account",
+  "Use the account that owns Minecraft: Java Edition.": "Use the account that owns Minecraft: Java Edition.",
+  "Enter this code at {link}": "Enter this code at {link}",
+  "Open {link}": "Open {link}",
+  "More ways to open": "More ways to open",
+  "Open Trash": "Open Trash",
+  "Restored {name}": "Restored {name}",
+  "Couldn't restore {name}: something is already at {path}": "Couldn't restore {name}: something is already at {path}",
+  "Couldn't restore {name}: it's no longer in the Trash": "Couldn't restore {name}: it's no longer in the Trash",
+  "Couldn't restore {name}: {error}": "Couldn't restore {name}: {error}",
+  "Open in normal window": "Open in normal window",
+  "Skin {n}": "Skin {n}",
+  "Default skins appear once the game is downloaded.": "Default skins appear once the game is downloaded."
 }

@@ -398,6 +398,7 @@ impl Launcher {
                         return;
                     }
                     if this.game_packs.confirm_remove.as_ref() == Some(&key) {
+                        let since = sunrise_launcher::desktop_seams::restore::clock();
                         this.change_pack(&dest, kind, || {
                             let p = packs::find(&dest, kind, &key.1)?;
                             if p.file != key.1 {
@@ -415,6 +416,7 @@ impl Launcher {
                             if kept.entries.len() != before {
                                 kept.save(&dest)?;
                             }
+                            say_pack_trashed(&p, since);
                             Ok(())
                         });
                     } else {
@@ -571,4 +573,18 @@ impl Launcher {
         self.run_pack_op(home, kind, files, op, cx);
         self.mods_state.pack_selection.clear();
     }
+}
+
+/// Says `pack` is in the Trash, with an Undo that puts its file back.
+fn say_pack_trashed(pack: &packs::Pack, since: i64) {
+    let undo = crate::toast::Undo {
+        items: vec![sunrise_launcher::desktop_seams::restore::Trashed::at(
+            pack.path.clone(),
+            since,
+        )],
+        name: pack.title.clone(),
+        then: crate::toast::Then::Packs,
+    };
+    let said = trf("Moved {name} to the Trash", &[("name", &pack.title)]);
+    crate::toast::say_trashed(said, undo);
 }

@@ -15,6 +15,7 @@ impl Launcher {
         let page = self.skins_view(window, cx);
         // The files the page asked for while it was drawn.
         self.skins_read_files();
+        self.skins_read_defaults();
         crate::scrollbar::wrap_page("skins-page", page, &self.theme)
     }
 
@@ -115,11 +116,14 @@ impl Launcher {
             ),
             None => (String::new(), SkinPick::Default("steve"), false),
         };
-        // With no game prepared there is no picture to show.
-        let preview = self
-            .skin_resources()
-            .is_some()
-            .then(|| self.look_preview(&uuid, (&skin, slim, None), window, cx));
+        // With no game files there is no picture to show: the account's default skin comes from
+        // the prepared game, Steve from the client jar.
+        let has_picture = match skin {
+            SkinPick::AccountDefault => self.skin_resources().is_some(),
+            _ => !matches!(self.default_skins(), Defaults::None),
+        };
+        let preview =
+            has_picture.then(|| self.look_preview(&uuid, (&skin, slim, None), window, cx));
         let beside = crate::settings::hint(tr(
             "Offline developer session: skins and capes can't be changed here.",
         ));
@@ -366,10 +370,7 @@ impl Launcher {
     fn delete_ask(&self, cx: &mut Context<Self>) -> Option<Div> {
         let id = self.skins.ask_delete.clone()?;
         let saved = self.skins.saved.iter().find(|s| s.id == id)?;
-        let name = match saved.name.is_empty() {
-            true => tr("Skin").to_string(),
-            false => saved.name.clone(),
-        };
+        let name = self.saved_label(saved);
         let keep = id.clone();
         Some(
             div()
@@ -419,32 +420,42 @@ impl Launcher {
             })
     }
 
-    /// The Skin section's heading and hint, with the Upload button beside them.
-    fn skin_heading(cx: &mut Context<Self>) -> Div {
-        div()
-            .flex()
-            .flex_wrap()
-            .items_end()
-            .justify_between()
-            .gap(px(12.))
-            .child(Self::section(
-                crate::i18n::tr_key("Skin"),
-                crate::i18n::tr_key(
-                    "Add a skin from a PNG file, or drop one here. Saved skins stay on this computer.",
-                ),
-            ))
-            .child(
-                primary("skin-add", tr("Add skin")).on_click(cx.listener(
-                    |this, _: &ClickEvent, _, cx| {
-                        this.skins_pick_file(cx);
-                    },
-                )),
-            )
+    /// The Skin section's heading and hint.
+    fn skin_heading() -> Div {
+        Self::section(
+            crate::i18n::tr_key("Skin"),
+            crate::i18n::tr_key(
+                "Add a skin from a PNG file, or drop one here. Saved skins stay on this computer.",
+            ),
+        )
     }
 
-    /// One choice: a picture and its name (none for an empty one). The chosen one has the
-    /// selected fill and an accent edge; a row's tiles stretch to its tallest, so a two-line name
-    /// keeps them lined up.
+    /// The last tile of the saved skins: a dashed outline with a plus, which picks PNG files
+    /// to add, the size of the tiles beside it.
+    fn add_tile(&self, cx: &mut Context<Self>) -> Stateful<Div> {
+        let p = palette();
+        let plus = div()
+            .size_full()
+            .flex()
+            .items_center()
+            .justify_center()
+            .child(crate::glass_ui::icon("plus-sign", 22., c(p.muted)));
+        self.tile(
+            "skin-add".into(),
+            plus.into_any_element(),
+            tr("Add skin").into(),
+            false,
+        )
+        .border_dashed()
+        .border_color(p.input_edge())
+        .hover(|s| s.bg(rgb(p.hover)).border_color(rgb(p.text)))
+        .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
+            this.skins_pick_file(cx);
+        }))
+    }
+
+    /// One choice: a picture and its name. The chosen one has the selected fill and an accent
+    /// edge. The name always takes two lines, so every tile, skin or cape, is the same size.
     pub(super) fn tile(
         &self,
         id: SharedString,
@@ -484,19 +495,33 @@ impl Launcher {
                     .justify_center()
                     .child(picture),
             )
-            .when(!label.is_empty(), |d| {
-                d.child(
-                    div()
-                        .w_full()
-                        .text_center()
-                        .text_size(px(tokens::SMALL))
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .line_height(px(17.))
-                        .overflow_hidden()
-                        .line_clamp(2)
-                        .child(label),
-                )
-            })
+            .child(
+                div()
+                    .w_full()
+                    .h(px(2. * LABEL_LINE))
+                    .text_center()
+                    .text_size(px(tokens::SMALL))
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .line_height(px(LABEL_LINE))
+                    .overflow_hidden()
+                    .line_clamp(2)
+                    .child(label),
+            )
+    }
+
+    /// What a saved skin's tile is called: its name, or, for one kept without a name (the skin
+    /// worn, kept as it was), "Skin" and its place among the saved skins, oldest first.
+    pub(super) fn saved_label(&self, saved: &Saved) -> String {
+        if !saved.name.is_empty() {
+            return saved.name.clone();
+        }
+        let place = self
+            .skins
+            .saved
+            .iter()
+            .position(|s| s.id == saved.id)
+            .map_or(1, |at| at + 1);
+        trf("Skin {n}", &[("n", &place.to_string())])
     }
 
     /// A small picture of the model in `skin`, for its tile.
@@ -532,14 +557,16 @@ impl Launcher {
                 art::bake(&texels, w, h, 1. / self.scale, self.scale)
             })
             .clone();
-        img(image)
-            .w(px(PICTURE_W))
-            .h(px(PICTURE_H))
+        div()
+            .size_full()
+            .rounded(crate::tokens::r(crate::tokens::R_SMALL))
+            .bg(rgb(palette().field))
+            .child(img(image).w(px(PICTURE_W)).h(px(PICTURE_H)))
             .into_any_element()
     }
 
     /// Chooses the skin picked, with arms `slim` when given.
-    fn pick_skin(&mut self, skin: SkinPick, slim: Option<bool>) {
+    pub(super) fn pick_skin(&mut self, skin: SkinPick, slim: Option<bool>) {
         self.choose(|edit| {
             edit.skin = Some(skin);
             if let Some(slim) = slim {
@@ -567,11 +594,12 @@ impl Launcher {
         for saved in &history {
             tiles = tiles.child(self.saved_tile(uuid, saved, worn, chosen, cx));
         }
-        let mut section = div()
+        tiles = tiles.child(self.add_tile(cx));
+        let section = div()
             .flex()
             .flex_col()
             .gap(px(12.))
-            .child(Self::skin_heading(cx))
+            .child(Self::skin_heading())
             .child(tiles)
             // Files that couldn't be added, beside the one that was (chosen, with its tile).
             .children(
@@ -586,16 +614,13 @@ impl Launcher {
             .when_some(self.skins.keep_error.clone(), |d, why| {
                 d.child(banner(Tone::Danger, why, None))
             });
-        let defaults = self
-            .skin_resources_found()
-            .map(|(_, defaults)| defaults)
-            .unwrap_or_default();
-        if !defaults.is_empty() {
-            section = section
-                .child(Self::section(crate::i18n::tr_key("Default skins"), ""))
-                .child(self.default_tiles(uuid, defaults, chosen, chosen_slim, cx));
-        }
-        section
+        let defaults = self.default_skins_group(uuid, chosen, chosen_slim, cx);
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(28.))
+            .child(section)
+            .children(defaults)
     }
 
     /// The skin worn, while no saved skin keeps it: the picture it is now, so a click on it
@@ -644,7 +669,7 @@ impl Launcher {
         self.tile(
             group,
             self.skin_thumb(uuid, &skin, slim),
-            saved.name.clone().into(),
+            self.saved_label(saved).into(),
             *chosen == skin,
         )
         .when(!is_worn, |d| d.child(forget))
@@ -684,36 +709,6 @@ impl Launcher {
                 this.skin_forget(&target, false);
                 cx.notify();
             }))
-    }
-
-    /// The game's default skins, each a tile.
-    fn default_tiles(
-        &self,
-        uuid: &str,
-        names: Vec<&'static str>,
-        chosen: &SkinPick,
-        chosen_slim: bool,
-        cx: &mut Context<Self>,
-    ) -> Div {
-        let mut grid = div().flex().flex_wrap().gap(px(8.));
-        for name in names {
-            let skin = SkinPick::Default(name);
-            let title: String = name[..1].to_uppercase() + &name[1..];
-            let on = *chosen == skin;
-            grid = grid.child(
-                self.tile(
-                    SharedString::from(format!("skin-default-{name}")),
-                    self.skin_thumb(uuid, &skin, chosen_slim),
-                    title.into(),
-                    on,
-                )
-                .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
-                    this.pick_skin(skin.clone(), None);
-                    cx.notify();
-                })),
-            );
-        }
-        grid
     }
 
     pub(super) fn cape_choices(

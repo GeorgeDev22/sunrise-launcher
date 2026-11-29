@@ -6,11 +6,12 @@ use super::*;
 use crate::frame::Reach as _;
 use crate::paint::palette;
 use crate::sheets::{modal_frame, title};
-use crate::widgets::button::{button, danger, primary, secondary, Look, Size, Style};
+use crate::widgets::button::{danger, primary, secondary};
 use gpui::{
     rgb, Bounds, ClickEvent, KeyDownEvent, MouseButton, MouseDownEvent, PathPromptOptions, Pixels,
 };
 use std::path::PathBuf;
+use sunrise_launcher::desktop_seams::restore;
 use sunrise_launcher::worlds::{self, World};
 
 /// What is open over the Worlds tab.
@@ -119,14 +120,14 @@ impl Launcher {
         id: &'static str,
         cx: &mut Context<Self>,
     ) -> Stateful<Div> {
-        button(
-            id,
-            tr("Add world"),
-            Look::new(Style::Secondary, Size::Medium).icon("plus-sign"),
-        )
-        .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
-            this.add_world(cx);
-        }))
+        // In the tab row it turns into its icon when the row runs out of room, as the other
+        // tabs' actions do (`tabs::action`); the empty state's keeps its words.
+        let compact = id == "home-worlds-add" && self.ui.home.tabs.compact;
+        crate::home::tabs::action(id, tr("Add world"), "plus-sign", compact).on_click(cx.listener(
+            |this, _: &ClickEvent, _, cx| {
+                this.add_world(cx);
+            },
+        ))
     }
 
     /// The layer over the page for the open menu or dialog, if any.
@@ -549,10 +550,20 @@ impl Launcher {
         let Some(instance) = self.world_profile() else {
             return;
         };
+        let since = restore::clock();
         self.world_job(
             cx,
             move || worlds::delete(&instance, &world.folder),
-            |gone| Some(trf("{world} is in the Trash", &[("world", &gone.name)])),
+            move |gone| {
+                let undo = crate::toast::Undo {
+                    items: vec![restore::Trashed::at(gone.path, since)],
+                    name: gone.name.clone(),
+                    then: crate::toast::Then::Worlds,
+                };
+                let said = trf("{world} is in the Trash", &[("world", &gone.name)]);
+                crate::toast::say_trashed(said, undo);
+                None
+            },
         );
     }
 
@@ -617,10 +628,11 @@ impl Launcher {
         worlds: Vec<World>,
         trash: bool,
     ) {
+        let since = restore::clock();
         self.world_job(
             cx,
             move || {
-                let mut done = 0usize;
+                let mut done = Vec::new();
                 let mut failed: Vec<String> = Vec::new();
                 for world in &worlds {
                     let result = if trash {
@@ -629,13 +641,14 @@ impl Launcher {
                         worlds::copy(&instance, &world.folder)
                     };
                     match result {
-                        Ok(_) => done += 1,
+                        Ok(_) => done.push(world.clone()),
                         Err(why) => failed.push(format!("{}: {why}", world.name)),
                     }
                 }
                 Ok((done, failed))
             },
-            move |(done, failed): (usize, Vec<String>)| {
+            move |(gone, failed): (Vec<World>, Vec<String>)| {
+                let done = gone.len();
                 let count = done.to_string();
                 let said = match (trash, done) {
                     (_, 0) => String::new(),
@@ -644,6 +657,10 @@ impl Launcher {
                     (false, 1) => tr("Duplicated 1 world").to_string(),
                     (false, _) => trf("Duplicated {count} worlds", &[("count", &count)]),
                 };
+                if failed.is_empty() && trash && done > 0 {
+                    crate::toast::say_trashed(said, trashed_worlds(gone, since));
+                    return None;
+                }
                 if failed.is_empty() {
                     return Some(said);
                 }
@@ -723,5 +740,22 @@ impl Launcher {
             });
         })
         .detach();
+    }
+}
+
+/// The Undo for the worlds `gone`, moved to the Trash from `since` on: all of them back.
+fn trashed_worlds(gone: Vec<World>, since: i64) -> crate::toast::Undo {
+    let name = gone
+        .iter()
+        .map(|world| world.name.as_str())
+        .collect::<Vec<_>>()
+        .join(", ");
+    crate::toast::Undo {
+        items: gone
+            .into_iter()
+            .map(|world| restore::Trashed::at(world.path, since))
+            .collect(),
+        name,
+        then: crate::toast::Then::Worlds,
     }
 }

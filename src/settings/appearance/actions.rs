@@ -276,7 +276,7 @@ impl Launcher {
     }
 
     /// Deletes the themes in the folders `slugs` at once: their folders go to the system's
-    /// trash, where they can be got back, and a toast says so (the toasts have no Undo button).
+    /// trash, and a toast says so, with an Undo that puts them back.
     pub(super) fn theme_delete(&mut self, slugs: &[String], window: &Window) {
         let root = theme_files::dir();
         let names: Vec<String> = library::listed(&theme_files::loaded())
@@ -284,6 +284,7 @@ impl Launcher {
             .filter(|local| slugs.contains(&local.slug))
             .map(|local| local.name)
             .collect();
+        let since = sunrise_launcher::desktop_seams::restore::clock();
         let done = slugs
             .iter()
             .try_for_each(|slug| library::trash(&root, slug));
@@ -294,13 +295,24 @@ impl Launcher {
             return;
         }
         state.ticked.retain(|slug| !slugs.contains(slug));
-        crate::toast::say(match names.as_slice() {
+        let said = match names.as_slice() {
             [one] => trf("Moved {name} to the Trash", &[("name", one.as_str())]),
             _ => trf(
                 "Moved {count} themes to the Trash",
                 &[("count", &slugs.len().to_string())],
             ),
-        });
+        };
+        let undo = crate::toast::Undo {
+            items: slugs
+                .iter()
+                .map(|slug| {
+                    sunrise_launcher::desktop_seams::restore::Trashed::at(root.join(slug), since)
+                })
+                .collect(),
+            name: names.join(", "),
+            then: crate::toast::Then::Themes,
+        };
+        crate::toast::say_trashed(said, undo);
     }
 
     /// One of a saved tile's "…" menu: Edit…, Duplicate, Share…, Delete.

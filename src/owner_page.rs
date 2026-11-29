@@ -1,12 +1,17 @@
 //! The owner gate in the window (`sunrise_launcher::account::launch`): the screen that asks for a
 //! Microsoft account that owns Minecraft: Java Edition. It covers the launcher once for players
 //! without one (those who played offline before the gate), and again whenever Play is refused.
-//! The sign-in runs on it, code and all.
+//! The sign-in runs on it, code and all: the code in the centre, the way to its page under it,
+//! and what Microsoft is doing under that.
 use super::*;
 use crate::frame::Reach as _;
 use crate::paint::palette;
-use crate::widgets::button::{button, primary, secondary, Look, Size, Style};
+use crate::widgets::button::{button, secondary, Look, Size, Style};
 use gpui::rgb;
+
+mod code;
+mod open_menu;
+mod status;
 
 impl Launcher {
     /// Opens the screen and starts the sign-in on it; a sign-in already under way (its code on
@@ -14,6 +19,7 @@ impl Launcher {
     pub(crate) fn sign_in_to_play(&mut self) {
         self.sign_in_screen.open = true;
         if !self.sign_in_under_way() {
+            code::forget();
             self.start_sign_in();
         }
     }
@@ -24,6 +30,7 @@ impl Launcher {
         if self.sign_in_under_way() {
             self.sign_in_screen.open = true;
         } else {
+            code::forget();
             self.retry_sign_in();
         }
     }
@@ -36,10 +43,18 @@ impl Launcher {
     fn close_owner_screen(&mut self) {
         self.cancel_sign_in();
         self.sign_in_screen.open = false;
+        open_menu::close_menu();
+        code::forget();
         if !self.settings.owner_notice_seen {
             self.settings.owner_notice_seen = true;
             self.save_settings();
         }
+    }
+
+    /// Closes the Open button's menu, and says whether it was open: Escape closes it before
+    /// the sheet.
+    pub(crate) fn close_sign_in_menu(&self) -> bool {
+        open_menu::close_menu()
     }
 
     /// What the screen is called: adding an account beside the ones here is not signing in to
@@ -51,23 +66,46 @@ impl Launcher {
         )
     }
 
-    pub(crate) fn owner_screen(&mut self, cx: &mut Context<Self>) -> Stateful<Div> {
-        let configured = account::client_id().is_some();
-        let state = match &self.sign_in_state {
-            _ if !configured => Shown::Error(tr(account::NOT_CONFIGURED)),
-            Some(SignInState::Starting) => {
-                Shown::Starting(crate::i18n::tr_key("Asking Microsoft…"))
-            }
-            Some(SignInState::Working(phase)) => Shown::Starting(phase.label()),
+    /// What the sign-in is at, as the sheet shows it.
+    fn owner_shown(&self) -> Shown<'_> {
+        if account::client_id().is_none() {
+            return Shown::Error(tr(account::NOT_CONFIGURED));
+        }
+        match &self.sign_in_state {
+            Some(SignInState::Starting) => Shown::Asking,
+            Some(SignInState::Working(phase)) => Shown::Working(phase.label()),
             Some(SignInState::Code(code)) => Shown::Code(&code.verification_uri, &code.user_code),
             Some(SignInState::Done(Err(e))) => Shown::Error(e),
             Some(SignInState::Done(Ok(_))) | None => Shown::Idle,
-        };
+        }
+    }
+
+    pub(crate) fn owner_screen(&mut self, cx: &mut Context<Self>) -> Stateful<Div> {
+        let configured = account::client_id().is_some();
+        let state = self.owner_shown();
+        // The chip keeps the code once Microsoft has taken it, or once it has died, so the
+        // sheet does not jump while the sign-in goes on or fails.
+        match state {
+            Shown::Code(_, user_code) => code::remember(user_code),
+            Shown::Asking => code::forget(),
+            _ => {}
+        }
+        if !matches!(state, Shown::Code(..)) {
+            open_menu::close_menu();
+        }
+        let body = div()
+            .flex()
+            .flex_col()
+            .gap(px(14.))
+            .px(px(28.))
+            .pt(px(26.))
+            .pb(px(22.))
+            .child(self.owner_head());
+        let body = self.owner_body(body, state, configured, cx);
         let card = div()
             .id("owner-card")
             .flex()
             .flex_col()
-            .gap(px(16.))
             // A set width: text measured at it wraps where it is drawn. Never taller or wider
             // than the window: a small one scrolls the sheet.
             .w(px(520.))
@@ -75,31 +113,14 @@ impl Launcher {
             .max_h_full()
             .overflow_y_scroll()
             .track_scroll(&crate::frame::scrolls("sign-in"))
-            .p(px(28.))
             .rounded(crate::tokens::r(crate::tokens::R_PANEL))
             .border_1()
             .border_color(rgb(palette().line))
             // Solid, as the other sheets are: the page behind must not read through it.
             .bg(rgb(palette().raised))
             .text_color(rgb(palette().text))
-            .child(crate::sheets::title(tr(self.sign_in_title()).into()))
-            .child(
-                div()
-                    .flex()
-                    .flex_col()
-                    .gap(px(8.))
-                    .child(said(
-                        tr("Sunrise needs a Microsoft account that owns Minecraft: Java Edition, like other launchers."),
-                        tokens::BODY,
-                        palette().text,
-                    ))
-                    .child(said(
-                        tr("No Minecraft install needed: Sunrise downloads it from Mojang for your account."),
-                        tokens::BODY,
-                        palette().text,
-                    )),
-            );
-        let card = self.owner_actions(card, state, configured, cx);
+            .child(body)
+            .child(self.owner_foot(state, cx));
         // The launcher stays behind, dimmed: the sheet is over it, not instead of it. Unlike the
         // other sheets a press outside does not close it: only "Not now" and Escape do.
         div()
@@ -116,89 +137,138 @@ impl Launcher {
             .child(card)
     }
 
-    /// The part of the sheet that follows the sign-in: the code and how to open it, the
-    /// progress or the error, Microsoft's button when there is one to press, and the way out.
-    fn owner_actions(
+    /// The title and, under it, what the account is for, both centred. Adding one beside the
+    /// others needs a line; a player stopped at Play is told why, and that no install is needed.
+    fn owner_head(&self) -> Div {
+        let adding = self.sign_in_screen.target.is_none() && !self.accounts.accounts.is_empty();
+        let lede: Vec<&str> = if adding {
+            vec![tr("Use the account that owns Minecraft: Java Edition.")]
+        } else {
+            vec![
+                tr("Sunrise needs a Microsoft account that owns Minecraft: Java Edition, like other launchers."),
+                tr("No Minecraft install needed: Sunrise downloads it from Mojang for your account."),
+            ]
+        };
+        div()
+            .flex()
+            .flex_col()
+            .items_center()
+            .gap(px(6.))
+            .pb(px(6.))
+            .child(
+                div()
+                    .text_center()
+                    .child(crate::sheets::title(tr(self.sign_in_title()).into())),
+            )
+            .children(lede.into_iter().map(|line| {
+                said(line, crate::tokens::BODY, palette().muted)
+                    .w_full()
+                    .text_center()
+            }))
+    }
+
+    /// The middle of the sheet for each state: the code and the way to its page while it is
+    /// out, placeholders while Microsoft is asked, the phase while the sign-in goes on, and the
+    /// dead code with what went wrong after a failure, with Microsoft's button to start again.
+    fn owner_body(
         &self,
-        card: Stateful<Div>,
+        body: Div,
         state: Shown<'_>,
         configured: bool,
         cx: &mut Context<Self>,
-    ) -> Stateful<Div> {
-        let code = matches!(state, Shown::Code(..));
-        let again = match state {
-            Shown::Code(..) | Shown::Starting(_) => None,
-            Shown::Error(_) if !configured => None,
-            _ => Some(
-                // Microsoft's own button, as Microsoft publishes it (`microsoft`).
-                microsoft::sign_in_button("owner-sign-in", &self.theme)
-                    .w_full()
-                    .justify_center()
-                    .tab_index(0)
-                    .seen()
-                    .focus_visible(|s| s.shadow(crate::frame::focus_ring(palette().focus)))
-                    .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
-                        this.sign_in_from_screen();
-                        cx.notify();
-                    })),
-            ),
-        };
-        let card = match state {
-            Shown::Code(uri, user_code) => code_part(card, uri, user_code),
-            Shown::Starting(what) => {
-                card.child(panel().child(said(tr(what), tokens::BODY, palette().muted)))
+    ) -> Div {
+        match state {
+            Shown::Code(uri, user_code) => {
+                let has_private = microsoft::has_private_window();
+                body.child(code::enter_at(short_link(uri)))
+                    .child(code::chip(code::Chip::Live(user_code)))
+                    .child(open_menu::split(uri, has_private, cx))
+                    .children((!has_private).then(|| {
+                        said(
+                            tr("Open this link in a private window to pick another account."),
+                            crate::tokens::LABEL,
+                            palette().muted,
+                        )
+                        .w_full()
+                        .text_center()
+                    }))
+                    .child(status::waiting(tr(
+                        "Waiting for Microsoft… the window goes on by itself.",
+                    )))
             }
-            Shown::Error(e) => {
-                card.child(panel().child(said(e.to_string(), tokens::BODY, palette().danger)))
-            }
-            Shown::Idle => card,
-        };
-        // Use a different account sits at the left of the foot while a code is out; the way
-        // out at the right.
+            Shown::Asking => body
+                .child(code::enter_at(short_link(code::USUAL_PAGE)))
+                .child(code::chip(code::Chip::Waiting))
+                .child(status::waiting(tr("Asking Microsoft…"))),
+            Shown::Working(what) => body
+                .children(code::last().map(|old| code::chip(code::Chip::Used(old))))
+                .child(status::waiting(tr(what))),
+            Shown::Error(e) => body
+                .children(
+                    code::last()
+                        .filter(|_| configured)
+                        .map(|old| code::chip(code::Chip::Dead(old))),
+                )
+                .child(status::notice(e))
+                .children(configured.then(|| self.owner_sign_in_button(cx))),
+            Shown::Idle => body.child(self.owner_sign_in_button(cx)),
+        }
+    }
+
+    /// Microsoft's own button, as Microsoft publishes it (`microsoft`): starts the sign-in again.
+    fn owner_sign_in_button(&self, cx: &mut Context<Self>) -> Stateful<Div> {
+        microsoft::sign_in_button("owner-sign-in", &self.theme)
+            .w_full()
+            .justify_center()
+            .tab_index(0)
+            .seen()
+            .focus_visible(|s| s.shadow(crate::frame::focus_ring(palette().focus)))
+            .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
+                this.sign_in_from_screen();
+                cx.notify();
+            }))
+    }
+
+    /// The foot under a hairline: Use a different account at the left while a code is out, the
+    /// way out at the right (Cancel while a sign-in runs, Not now otherwise).
+    fn owner_foot(&self, state: Shown<'_>, cx: &mut Context<Self>) -> Div {
         let other = match state {
             Shown::Code(uri, _) => {
                 let uri = uri.to_string();
                 Some(
                     button(
                         "owner-other",
-                        tr("Use a different Microsoft account"),
-                        Look::new(Style::Ghost, Size::Medium),
+                        tr("Use a different account"),
+                        Look::new(Style::Ghost, Size::Medium).icon("user-multiple-02"),
                     )
                     .on_click(move |_, _, cx| microsoft::use_different_account(&uri, cx)),
                 )
             }
             _ => None,
         };
+        let running = matches!(state, Shown::Asking | Shown::Code(..) | Shown::Working(_));
         let later = secondary(
             "owner-later",
-            if code { tr("Cancel") } else { tr("Not now") },
+            if running { tr("Cancel") } else { tr("Not now") },
         )
         .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
             this.close_owner_screen();
             cx.notify();
         }));
-        card.children(again).child(
-            div()
-                .mt(px(8.))
-                .flex()
-                .flex_wrap()
-                .items_center()
-                .justify_between()
-                .gap(px(8.))
-                .child(div().flex().flex_wrap().gap(px(8.)).children(other))
-                .child(later),
-        )
+        div()
+            .flex()
+            .flex_wrap()
+            .items_center()
+            .justify_between()
+            .gap(px(8.))
+            .pl(px(22.))
+            .pr(px(20.))
+            .py(px(14.))
+            .border_t_1()
+            .border_color(rgb(palette().divider))
+            .child(div().flex().flex_wrap().gap(px(8.)).children(other))
+            .child(later)
     }
-}
-
-/// The sheet's inner panel: the progress and the error sit in one.
-fn panel() -> Div {
-    div()
-        .p(px(16.))
-        .rounded(crate::tokens::r(crate::tokens::R_CARD))
-        .border_1()
-        .border_color(rgb(palette().divider))
-        .bg(rgb(palette().background))
 }
 
 /// A paragraph of the sheet at `size` in `color`.
@@ -209,94 +279,14 @@ fn said(text: impl Into<SharedString>, size: f32, color: u32) -> Div {
         .child(text.into())
 }
 
-/// The code to type on the page, big in mono, the buttons that open that page, and the note
-/// that Microsoft is still answering.
-fn code_part(card: Stateful<Div>, uri: &str, user_code: &str) -> Stateful<Div> {
-    let (open_uri, private_uri, link_uri) = (uri.to_string(), uri.to_string(), uri.to_string());
-    let has_private = microsoft::has_private_window();
-    // Copy code, Open link, Copy link (for when no browser opens) and the private window, in
-    // one row in the order Tab takes them.
-    let actions = div()
-        .flex()
-        .flex_wrap()
-        .items_center()
-        .gap(px(8.))
-        .child(crate::widgets::motion_bits::copy_button(
-            "owner-copy",
-            tr("Copy code"),
-            user_code.to_string(),
-        ))
-        .child(
-            primary("owner-open", tr("Open link")).on_click(move |_, _, cx| cx.open_url(&open_uri)),
-        )
-        .child(crate::widgets::motion_bits::copy_button(
-            "owner-copy-link",
-            tr("Copy link"),
-            link_uri,
-        ))
-        .children(has_private.then(|| {
-            secondary("owner-private", tr("Open in private window"))
-                .on_click(move |_, _, cx| microsoft::open_private(&private_uri, cx))
-        }));
-    card.child(
-        div()
-            .flex()
-            .flex_col()
-            .gap(px(8.))
-            .child(said(
-                trf(
-                    "Open {link} in your browser and enter this code:",
-                    // The page as the player would type it.
-                    &[("link", short_link(uri))],
-                ),
-                tokens::LABEL,
-                palette().muted,
-            ))
-            .child(code_box(user_code)),
-    )
-    .child(actions)
-    .children((!has_private).then(|| {
-        said(
-            tr("Open this link in a private window to pick another account."),
-            tokens::LABEL,
-            palette().muted,
-        )
-    }))
-    .child(said(
-        tr("Waiting for Microsoft… the window goes on by itself."),
-        tokens::LABEL,
-        palette().muted,
-    ))
-}
-
-/// The code itself: large, in mono, centred on the sheet's sunken field.
-fn code_box(user_code: &str) -> Div {
-    div()
-        .w_full()
-        .flex()
-        .justify_center()
-        .py(px(14.))
-        .rounded(crate::tokens::r(crate::tokens::R_CONTROL))
-        .border_1()
-        .border_color(rgb(palette().line))
-        .bg(rgb(palette().field))
-        .child(
-            div()
-                .font_family(theme::MONO)
-                .font_weight(FontWeight::BOLD)
-                .text_size(px(tokens::DISPLAY))
-                .line_height(px(36.))
-                .text_color(rgb(palette().text))
-                .child(user_code.to_string()),
-        )
-}
-
 /// What the sheet shows of the sign-in.
 #[derive(Clone, Copy)]
 enum Shown<'a> {
     Idle,
-    /// What the sign-in is doing.
-    Starting(&'static str),
+    /// Microsoft is asked for a code.
+    Asking,
+    /// What the sign-in is doing after the code was entered.
+    Working(&'static str),
     /// The page and the code to enter there.
     Code(&'a str, &'a str),
     Error(&'a str),
@@ -311,16 +301,4 @@ fn short_link(uri: &str) -> &str {
 }
 
 #[cfg(test)]
-mod tests {
-    #[test]
-    fn links_are_shown_as_typed() {
-        assert_eq!(
-            super::short_link("https://www.microsoft.com/link"),
-            "microsoft.com/link"
-        );
-        assert_eq!(
-            super::short_link("https://login.live.com/oauth20_remoteconnect.srf"),
-            "login.live.com/oauth20_remoteconnect.srf"
-        );
-    }
-}
+mod tests;

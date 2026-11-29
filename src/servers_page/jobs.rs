@@ -240,7 +240,12 @@ impl Launcher {
                     false
                 }
             }
-            Event::Deleted { dir, result } => {
+            Event::Deleted { dir, result, since } => {
+                let name = s
+                    .list
+                    .iter()
+                    .find(|entry| entry.host.is_none() && entry.dir == dir)
+                    .map(|entry| entry.name.clone());
                 s.busy = None;
                 s.confirm_delete = false;
                 s.list = servers::list();
@@ -259,7 +264,7 @@ impl Launcher {
                 match result {
                     Ok(()) => {
                         s.note = Some(tr("Server moved to the trash.").into());
-                        crate::toast::say(tr("Server moved to the trash.").to_string());
+                        say_server_trashed(dir, name, since);
                     }
                     Err(e) => s.problem = Some(Problem::plain(e)),
                 }
@@ -309,6 +314,14 @@ impl Launcher {
         }
     }
 
+    /// A restored server is back in the list (`toast::Then::Server`): the page and the
+    /// sidebar read it again.
+    pub(crate) fn servers_restored(&mut self) {
+        self.servers.list = servers::list();
+        self.servers.modes.clear();
+        self.side_servers = self.servers.list.clone();
+    }
+
     pub(super) fn find_server_public_address(&mut self) {
         if self.ui.page != crate::frame::Page::Hosting
             || self.servers.open.is_none()
@@ -349,4 +362,22 @@ impl Launcher {
             let _ = tx.send(Event::Pvp(on));
         });
     }
+}
+
+/// Says the server in `dir` is in the trash, with an Undo that puts its folder back and lists it
+/// again under `name` (its folder's name when the list didn't have one).
+fn say_server_trashed(dir: PathBuf, name: Option<String>, since: i64) {
+    let name = name.unwrap_or_else(|| {
+        dir.file_name()
+            .map_or_else(String::new, |n| n.to_string_lossy().into_owned())
+    });
+    let undo = crate::toast::Undo {
+        items: vec![sunrise_launcher::desktop_seams::restore::Trashed::at(
+            dir.clone(),
+            since,
+        )],
+        name: name.clone(),
+        then: crate::toast::Then::Server { name, dir },
+    };
+    crate::toast::say_trashed(tr("Server moved to the trash.").to_string(), undo);
 }

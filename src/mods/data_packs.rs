@@ -332,7 +332,8 @@ impl Launcher {
             return;
         }
         let (world, file) = key;
-        let result = (|| {
+        let since = sunrise_launcher::desktop_seams::restore::clock();
+        let result = (|| -> Result<datapacks::DataPack, String> {
             let instance = self
                 .selected_instance()
                 .ok_or_else(|| tr("Select a Sunrise profile first."))?;
@@ -346,9 +347,31 @@ impl Launcher {
                 .into_iter()
                 .find(|p| p.file == file)
                 .ok_or_else(|| tr("This pack changed. Check the refreshed list."))?;
-            datapacks::remove(&world, &pack, None)
+            datapacks::remove(&world, &pack, None)?;
+            Ok(pack)
         })();
-        self.mods_state.notice = result.err().map(Err);
+        match result {
+            Ok(pack) => {
+                self.mods_state.notice = None;
+                let undo = crate::toast::Undo {
+                    items: vec![sunrise_launcher::desktop_seams::restore::Trashed::at(
+                        pack.path, since,
+                    )],
+                    name: pack.file.clone(),
+                    then: crate::toast::Then::DataPacks,
+                };
+                let said = trf("Moved {name} to the Trash", &[("name", &pack.file)]);
+                crate::toast::say_trashed(said, undo);
+            }
+            Err(why) => self.mods_state.notice = Some(Err(why)),
+        }
+        self.world_packs.reread();
+    }
+
+    /// A data pack came back from the Trash (`toast::Then::DataPacks`): the worlds' packs are
+    /// read again.
+    pub(crate) fn data_packs_restored(&mut self) {
+        self.mods_state.data.reread();
         self.world_packs.reread();
     }
 

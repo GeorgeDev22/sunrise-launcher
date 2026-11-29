@@ -17,12 +17,16 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex, MutexGuard};
 
 mod layer;
+mod undo;
 pub(crate) use layer::{redraw, Layer};
+use undo::ToastAction;
+pub(crate) use undo::{say_trashed, Then, Undo};
 
 /// How long a line stays (`setTimeout(…, 4200)`).
 const SHOWN: Duration = Duration::from_millis(4200);
 
-/// How long an error stays: longer, so there is time to read a few lines of it.
+/// How long an error stays, and a line with an action (Undo): longer, so there is time to read
+/// a few lines of it, or to change one's mind.
 const SHOWN_ERROR: Duration = Duration::from_millis(8000);
 
 /// The most lines of text an error card shows; the rest is cut off with an ellipsis.
@@ -52,6 +56,8 @@ struct Line {
     shown: Duration,
     /// What the card's copy button copies (the full path it names), if it has one.
     copy: Option<String>,
+    /// What its action button does (Undo), until it is pressed.
+    action: Option<ToastAction>,
     since: Instant,
     n: u64,
     held: Option<Instant>,
@@ -94,13 +100,31 @@ fn say_parts(parts: Parts, copy: Option<String>) {
 }
 
 fn say_tone(tone: Tone, parts: Parts, copy: Option<String>) {
+    say_line(tone, parts, copy, None);
+}
+
+/// How long a line stays: an error, or one with an action, longer.
+fn shown_for(tone: Tone, action: Option<&ToastAction>) -> Duration {
+    if tone == Tone::Danger || action.is_some() {
+        SHOWN_ERROR
+    } else {
+        SHOWN
+    }
+}
+
+fn say_line(tone: Tone, parts: Parts, copy: Option<String>, action: Option<ToastAction>) {
     {
         let mut lines = lines();
         let now = Instant::now();
-        if let Some(at) = lines
-            .iter()
-            .position(|l| l.leaving.is_none() && l.tone == tone && l.parts == parts)
-        {
+        // A line with an Undo is never merged: each one puts back something else.
+        let merges = |l: &Line| {
+            l.leaving.is_none()
+                && l.tone == tone
+                && l.parts == parts
+                && l.action.is_none()
+                && action.is_none()
+        };
+        if let Some(at) = lines.iter().position(merges) {
             // Said again while still showing: the same card starts over, at the top.
             let mut l = lines.remove(at);
             l.copy = copy;
@@ -115,12 +139,9 @@ fn say_tone(tone: Tone, parts: Parts, copy: Option<String>) {
                 Line {
                     parts,
                     tone,
-                    shown: if tone == Tone::Danger {
-                        SHOWN_ERROR
-                    } else {
-                        SHOWN
-                    },
+                    shown: shown_for(tone, action.as_ref()),
                     copy,
+                    action,
                     since: now,
                     n: NEXT.fetch_add(1, Ordering::Relaxed),
                     held: None,
@@ -170,6 +191,24 @@ fn dismiss(n: u64) {
         l.leaving.get_or_insert_with(Instant::now);
         l.held = None;
     }
+}
+
+/// Runs toast `n`'s action (its button was pressed) and lets the toast go: the action waits
+/// for the launcher's drain ([`Launcher::toast_tick`]), which has the launcher to run it with.
+fn act(n: u64) {
+    let action = {
+        let mut lines = lines();
+        let Some(l) = lines.iter_mut().find(|l| l.n == n) else {
+            return;
+        };
+        l.leaving.get_or_insert_with(Instant::now);
+        l.held = None;
+        l.action.take()
+    };
+    if let Some(action) = action {
+        undo::pressed(action);
+    }
+    crate::wake::wake();
 }
 
 /// Says `text` now, on top of whatever was said before.
@@ -254,6 +293,8 @@ struct Card {
     top: f32,
     from_top: f32,
     copy: Option<String>,
+    /// Its action button's label, if it has one.
+    action: Option<SharedString>,
     n: u64,
     leaving: bool,
     slot: usize,
@@ -305,6 +346,7 @@ fn cards() -> Vec<Card> {
                 top: l.top,
                 from_top: l.from_top,
                 copy: l.copy.clone(),
+                action: l.action.as_ref().map(ToastAction::label),
                 n: l.n,
                 leaving: l.leaving.is_some(),
                 slot: l.slot,
@@ -361,9 +403,13 @@ pub(super) fn open(cx: &mut App, path: &Path) {
 }
 
 impl Launcher {
-    /// From the drain: when the stack changed (a new line, one sliding out, one gone, or the
-    /// order), the toasts' own view (`Layer`) draws it again; the launcher under it doesn't.
-    pub(super) fn toast_tick(&mut self, cx: &mut gpui::App) {
+    /// From the drain: runs what a toast's button asked for, and when the stack changed (a new
+    /// line, one sliding out, one gone, or the order), the toasts' own view (`Layer`) draws it
+    /// again; the launcher under it doesn't.
+    pub(super) fn toast_tick(&mut self, cx: &mut Context<Self>) {
+        for action in undo::take_pressed() {
+            self.run_toast_action(action, cx);
+        }
         let now: Vec<(u64, bool)> = cards().iter().map(|c| (c.n, c.leaving)).collect();
         if now != self.toast_seen {
             self.toast_seen = now;
@@ -415,6 +461,7 @@ fn toast_card(card: Card, layer: Option<gpui::WeakEntity<Layer>>) -> impl IntoEl
     let Card {
         parts,
         copy,
+        action,
         n,
         leaving,
         countdown,
@@ -481,13 +528,15 @@ fn toast_card(card: Card, layer: Option<gpui::WeakEntity<Layer>>) -> impl IntoEl
     // The copy button at the right copies what the line names, and keeps the toast up: only a
     // click on the toast itself lets it go.
     let copy = copy.map(|text| crate::widgets::motion_bits::copy_icon("toast-copy", text));
+    let action = action.map(|label| action_button(n, label, layer.clone()));
     let content = div()
         .flex()
         .items_center()
         .gap(px(8.))
         .min_w_0()
         .child(line.flex_1())
-        .children(copy);
+        .children(copy)
+        .children(action);
     let card = crate::widgets::feedback::toast_card(tone, content.into_any_element())
         .children(timer)
         .id(ElementId::named_usize("toast", n as usize))
@@ -524,6 +573,29 @@ fn toast_card(card: Card, layer: Option<gpui::WeakEntity<Layer>>) -> impl IntoEl
             |d, t| d.opacity(t).left(px(SLIDE_PX * (1. - t))),
         )
     }
+}
+
+/// A card's action button (Undo): a small ghost button at the right, as tall as the line it
+/// sits on. A press runs the action and lets the toast go.
+fn action_button(
+    n: u64,
+    label: SharedString,
+    layer: Option<gpui::WeakEntity<Layer>>,
+) -> impl IntoElement {
+    use crate::widgets::button::{button, Look, Size, Style};
+    button(
+        ElementId::named_usize("toast-action", n as usize),
+        label,
+        Look::new(Style::Ghost, Size::Small),
+    )
+    // The card keeps its one-line height.
+    .my(px(-5.))
+    .on_click(move |_, window, cx| {
+        cx.stop_propagation();
+        act(n);
+        redraw(layer.as_ref(), cx);
+        window.refresh();
+    })
 }
 
 #[cfg(test)]
@@ -622,6 +694,29 @@ mod tests {
         assert!(!cards()[0].leaving);
         age(n, SHOWN_ERROR);
         assert!(cards()[0].leaving);
+    }
+
+    #[test]
+    fn an_undo_holds_the_card_longer_and_its_press_waits_for_the_drain() {
+        let _one = fresh();
+        undo::take_pressed();
+        let undo = Undo {
+            items: vec![sunrise_launcher::desktop_seams::restore::Trashed::at(
+                std::path::PathBuf::from("/nowhere/World"),
+                0,
+            )],
+            name: "World".into(),
+            then: Then::Worlds,
+        };
+        say_trashed("World is in the Trash", undo);
+        let showing = cards();
+        assert_eq!(showing[0].shown, SHOWN_ERROR);
+        assert!(showing[0].action.is_some());
+        act(showing[0].n);
+        assert!(cards()[0].leaving);
+        assert!(cards()[0].action.is_none(), "pressed once, it's gone");
+        assert_eq!(undo::take_pressed().len(), 1);
+        assert!(undo::take_pressed().is_empty());
     }
 
     #[test]

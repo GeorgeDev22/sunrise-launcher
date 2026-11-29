@@ -100,6 +100,7 @@ impl Launcher {
                 | Msg::LookRecorded(_, _, _)
                 | Msg::SkinRemoved(_, _, _, _)
                 | Msg::SkinFile(_, _, _)
+                | Msg::DefaultSkins(_, _)
                 | Msg::SkinKept(_, _, _, _)
                 | Msg::AccountProgress(_, _, _)
                 | Msg::AccountStatus(_, _, _)

@@ -616,8 +616,9 @@ fn content_at(
                 |caret, t| caret.opacity(if t < 0.5 { 1. } else { 0. }),
             )
     };
-    // A focused empty glass field keeps its placeholder after the caret, as a browser's does.
-    if edit.text.is_empty() && t.glass {
+    // A focused empty field keeps its placeholder after the caret, as a browser's does: a field
+    // that takes the keyboard as its dialog opens still says what it is for.
+    if edit.text.is_empty() {
         let color = rgb(palette().muted);
         return div().flex().items_center().child(caret()).child(
             div()

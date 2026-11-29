@@ -150,13 +150,14 @@ impl Launcher {
         let (id, name) = (target.id.clone(), target.name.clone());
         self.ui.sheets.profile_action = Some(Action::Deleting(name.clone()));
         cx.set_global(MoveInFlight::default());
+        let since = sunrise_launcher::desktop_seams::restore::clock();
         let task = cx
             .background_executor()
             .spawn(async move { instances::trash_confirmed(target) });
         cx.spawn(async move |this, cx| {
             let result = task.await;
             let _ = this.update(cx, |this, cx| {
-                this.finish_profile_delete(&id, &name, result);
+                this.finish_profile_delete(&id, &name, result, since);
                 let movement = cx.remove_global::<MoveInFlight>();
                 // A failed move or save leaves its result on screen, even after a close request.
                 if movement.quit_requested && this.ui.sheets.profile_action.is_none() {
@@ -174,6 +175,7 @@ impl Launcher {
         id: &str,
         name: &str,
         result: Result<Instance, DeleteError>,
+        since: i64,
     ) {
         self.refresh_instances_list();
         let removed = result.is_ok() || !self.instances.list.iter().any(|i| i.id == id);
@@ -200,7 +202,7 @@ impl Launcher {
                         recovery: None,
                     })
                 } else {
-                    crate::toast::say(heading);
+                    say_profiles_trashed(heading, std::slice::from_ref(&gone), &gone.name, since);
                     None
                 }
             }
@@ -319,6 +321,21 @@ impl Launcher {
             Self::close_profile_action,
         ))
     }
+}
+
+/// Says `heading` (that the profiles `gone`, called `name` together, are in the Trash), with an
+/// Undo that puts their folders back, where the profile list finds them again.
+pub(super) fn say_profiles_trashed(heading: String, gone: &[Instance], name: &str, since: i64) {
+    let items: Vec<_> = gone
+        .iter()
+        .filter_map(|profile| instances::trashed_profile(profile, since))
+        .collect();
+    let undo = crate::toast::Undo {
+        items,
+        name: name.to_owned(),
+        then: crate::toast::Then::Profiles,
+    };
+    crate::toast::say_trashed(heading, undo);
 }
 
 #[cfg(test)]
@@ -508,7 +525,7 @@ mod tests {
 
             let trashed = instances::trash_confirmed(profile.clone());
             assert!(trashed.is_ok(), "{trashed:?}");
-            launcher.finish_profile_delete(&profile.id, &profile.name, trashed);
+            launcher.finish_profile_delete(&profile.id, &profile.name, trashed, 0);
             assert!(launcher.ui.sheets.profile_action.is_none());
         });
         let saved = Settings::load();
@@ -559,7 +576,7 @@ mod tests {
                 .unwrap()
                 .folder()
                 .is_dir());
-            launcher.finish_profile_delete(&profile.id, &profile.name, trashed);
+            launcher.finish_profile_delete(&profile.id, &profile.name, trashed, 0);
             assert!(matches!(
                 launcher.ui.sheets.profile_action,
                 Some(Action::Problem { .. })
@@ -583,7 +600,7 @@ mod tests {
             std::fs::create_dir(&settings_path).unwrap();
             let trashed = instances::trash_confirmed(profile.clone());
             assert!(trashed.is_ok(), "{trashed:?}");
-            launcher.finish_profile_delete(&profile.id, &profile.name, trashed);
+            launcher.finish_profile_delete(&profile.id, &profile.name, trashed, 0);
             assert!(launcher.settings.instance.is_none());
             launcher.restart_for_launcher_update = true;
             assert!(launcher.sheet_escape());
