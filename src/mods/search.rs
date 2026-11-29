@@ -69,6 +69,14 @@ impl Launcher {
         }
     }
 
+    /// How many mods the registry list holds once read, without asking for it.
+    pub(crate) fn registry_count(&self) -> usize {
+        match &self.mods_state.v2_catalog {
+            V2Catalog::Ready { cards, .. } => cards.len(),
+            _ => 0,
+        }
+    }
+
     /// A registry mod's icon, checked against its content address.
     pub(crate) fn registry_icon(&mut self, id: &str, rel: &str) -> Option<std::path::PathBuf> {
         self.v2_mod_image(id, rel, sunrise_launcher::browser::images::ROW)

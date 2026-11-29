@@ -72,6 +72,8 @@ pub(crate) struct Search {
     index: usize,
     /// The worlds the entries were gathered with: the folder they are of, and how many.
     worlds: (Option<PathBuf>, usize),
+    /// How many registry mods they were gathered with: the list arrives after a first open.
+    registry: usize,
     scroll: gpui::ScrollHandle,
 }
 
@@ -374,16 +376,17 @@ impl Launcher {
         if let Some(home) = self.selected_instance().map(|i| i.home.clone()) {
             self.load_worlds(home, cx);
         }
-        if self.search.worlds != self.search_worlds() {
+        let registry = self.registry_count();
+        if self.search.worlds != self.search_worlds() || self.search.registry != registry {
             self.search.entries = self.search_entries();
             self.search.worlds = self.search_worlds();
+            self.search.registry = registry;
             let index = self.search.index;
             self.search.list();
             self.search.index = index.min(self.search.shown.len().saturating_sub(1));
         }
         let rows: Vec<Entry> = self.search.rows().cloned().collect();
         let index = self.search.index;
-        let query = self.search.query.text().trim().to_string();
 
         let field = search_box(
             true,
@@ -480,20 +483,6 @@ impl Launcher {
                     })),
             );
         }
-        let found_here = self
-            .search
-            .rows()
-            .any(|e| !matches!(e.target, Target::DiscoverQuery(_)));
-        if !found_here && !query.is_empty() {
-            list = list.child(
-                div()
-                    .px(px(8.))
-                    .py(px(18.))
-                    .text_color(rgb(palette().muted))
-                    .child(trf("Nothing matches “{query}”.", &[("query", &query)])),
-            );
-        }
-
         let top = (self.window_height * 0.12).max(16.);
         let card = div()
             .w(px(WIDTH))
