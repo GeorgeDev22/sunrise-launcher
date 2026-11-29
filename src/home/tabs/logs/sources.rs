@@ -106,7 +106,10 @@ pub(super) fn file_label(source: Source, index: usize, path: &Path) -> String {
             .trim_end_matches(".txt")
             .trim_end_matches("-client")
             .to_string(),
-        _ => trf("Failure {n}", &[("n", &(index + 1).to_string())]).to_string(),
+        _ if name.starts_with("launch-failure-") => {
+            trf("Failure {n}", &[("n", &(index + 1).to_string())]).to_string()
+        }
+        _ => name.to_string(),
     }
 }
 

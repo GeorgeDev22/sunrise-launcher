@@ -3258,6 +3258,7 @@
   "Search Discover for “{query}”": "Search Discover for “{query}”",
   "In Discover": "In Discover",
   "Only packs that fit": "Only packs that fit",
+  "Launcher · {when}": "Launcher · {when}",
   "This build has no extras": "This build has no extras",
   "Install a build first": "Install a build first",
   "Deselect all": "Deselect all"

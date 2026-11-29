@@ -1,6 +1,6 @@
 //! Navigation parts: underlined tabs with a sliding bar (a profile page's sub-pages, Installed |
 //! Discover, Join | Host), the sidebar's nav row, and the pixel sun its selected row ends with.
-use super::focus::{c, mix, Reach};
+use super::focus::{c, Reach};
 use super::*;
 use crate::{glass_ui, motion, paint::palette, tokens};
 use std::cell::RefCell;
@@ -149,20 +149,6 @@ fn tab_item<P: Copy + 'static>(
         None if on => Some(underline().left_0().right_0().into_any_element()),
         None => None,
     };
-    let label_el = match slide {
-        Some(slide) => div()
-            .child(label.clone())
-            .with_animation(
-                ElementId::named_usize(format!("{key}-label"), slide),
-                motion::slide_motion(),
-                move |d, v| {
-                    let v = if on { v } else { 1. - v };
-                    d.text_color(mix(muted, active, v))
-                },
-            )
-            .into_any_element(),
-        None => div().child(label.clone()).into_any_element(),
-    };
     div()
         .id(SharedString::from(format!("{key}-tab")))
         .relative()
@@ -170,13 +156,17 @@ fn tab_item<P: Copy + 'static>(
         .cursor_pointer()
         .text_size(px(tokens::BODY))
         .font_weight(FontWeight::MEDIUM)
-        .when(slide.is_none() && on, |d| d.text_color(active))
-        .when(slide.is_none() && !on, |d| {
-            d.text_color(muted).hover(move |s| s.text_color(active))
-        })
+        .text_color(if on { active } else { muted })
+        .hover(move |s| s.text_color(active))
         // The underline sits 8 px below the label: the label's box keeps 10 px under it, and the
         // 2 px underline is its last 2.
-        .child(div().relative().pb(px(10.)).child(label_el).children(bar))
+        .child(
+            div()
+                .relative()
+                .pb(px(10.))
+                .child(label.clone())
+                .children(bar),
+        )
         .on_click(move |_: &ClickEvent, window, cx| {
             if !on {
                 pick(target, window, cx);

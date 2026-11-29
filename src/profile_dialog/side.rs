@@ -17,7 +17,13 @@ impl Launcher {
         let Some(d) = self.instances.dialog.as_ref() else {
             return div();
         };
-        let (busy, icon, channel, pin) = (d.busy, d.icon.clone(), d.channel, d.pin.clone());
+        let (busy, icon, channel, pin, editing) = (
+            d.busy,
+            d.icon.clone(),
+            d.channel,
+            d.pin.clone(),
+            d.editing.is_some(),
+        );
         let picture = d
             .picture
             .as_ref()
@@ -67,7 +73,7 @@ impl Launcher {
                     .font_weight(FontWeight::SEMIBOLD)
                     .child(shown_name),
             )
-            .child(side_lines(channel_line, copying.as_deref()))
+            .child(side_lines(channel_line, editing, copying.as_deref()))
             .child(div().w_full().h(px(1.)).bg(rgb(p.divider)))
             .child(swatches)
             .child(picture_button);
@@ -151,15 +157,21 @@ impl Launcher {
             (None, Some(tag)) => self.version_label(tag),
             (None, None) => String::new(),
         };
+        let shown_channel =
+            if pin.is_none() && channel == instances::Channel::Stable && !self.stable_available() {
+                instances::Channel::Nightly
+            } else {
+                channel
+            };
         if build.is_empty() {
             trf(
                 "{channel} · follows the latest build",
-                &[("channel", channel_name(channel))],
+                &[("channel", channel_name(shown_channel))],
             )
         } else {
             trf(
                 "{channel} · {tag}",
-                &[("channel", channel_name(channel)), ("tag", &build)],
+                &[("channel", channel_name(shown_channel)), ("tag", &build)],
             )
         }
     }
@@ -274,8 +286,8 @@ fn profile_face(
     }
 }
 
-/// The pane's two muted lines under the name: its build, and what it starts from.
-fn side_lines(build: String, copying: Option<&str>) -> Div {
+/// The pane's muted lines under the name: its build, and (for a new profile) what it starts from.
+fn side_lines(build: String, editing: bool, copying: Option<&str>) -> Div {
     let muted = |text: String| {
         div()
             .text_size(px(tokens::SMALL))
@@ -283,16 +295,19 @@ fn side_lines(build: String, copying: Option<&str>) -> Div {
             .text_center()
             .child(text)
     };
+    let start = (!editing).then(|| {
+        muted(match copying {
+            Some(from) => trf("Copies “{name}”", &[("name", from)]),
+            None => tr("Starts empty").to_owned(),
+        })
+    });
     div()
         .flex()
         .flex_col()
         .items_center()
         .gap(px(2.))
         .child(muted(build))
-        .child(muted(match copying {
-            Some(from) => trf("Copies “{name}”", &[("name", from)]),
-            None => tr("Starts empty").to_owned(),
-        }))
+        .children(start)
 }
 
 /// The pane around `content`, on the plate's own fill, set off from the form by a divider only.

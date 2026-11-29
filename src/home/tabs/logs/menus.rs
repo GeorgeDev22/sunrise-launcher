@@ -457,9 +457,14 @@ fn file_choice(
         return Choice::new(file_label(source, index, path), current);
     };
     let when = crate::worlds_page::ago(time);
+    let is_failure = path
+        .file_name()
+        .and_then(|n| n.to_str())
+        .is_some_and(|n| n.starts_with("launch-failure-"));
     let label = match source {
         Source::Crashes => trf("Crash · {when}", &[("when", &when)]),
-        _ => trf("Launch failure · {when}", &[("when", &when)]),
+        _ if is_failure => trf("Launch failure · {when}", &[("when", &when)]),
+        _ => trf("Launcher · {when}", &[("when", &when)]),
     };
     let at: chrono::DateTime<chrono::Local> = time.into();
     let mut choice = Choice::new(label, current);

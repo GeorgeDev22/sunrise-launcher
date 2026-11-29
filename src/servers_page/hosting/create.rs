@@ -450,15 +450,21 @@ impl Launcher {
                 |this, _| close_create(this),
             ))
             .child(go);
-        div().flex().flex_col().gap(px(16.)).children(said).child(
-            div()
-                .flex()
-                .items_center()
-                .justify_between()
-                .gap(px(8.))
-                .child(div().children((!creating).then_some(existing)))
-                .child(buttons),
-        )
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(16.))
+            .child(create_eula_line(eula, eula_missing, cx))
+            .children(said)
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .justify_between()
+                    .gap(px(8.))
+                    .child(div().children((!creating).then_some(existing)))
+                    .child(buttons),
+            )
     }
 
     /// The one dialog a server is created in, over the page.
@@ -500,9 +506,7 @@ impl Launcher {
             },
             cx,
         );
-        let eula_line = create_eula_line(eula, eula_missing, cx);
-        // The form scrolls and the buttons stay: in a short window the EULA and Create are
-        // never pushed off the bottom.
+        // The form scrolls and the EULA + buttons stay: in a short window they are never clipped.
         let form = div()
             .id("host-create-body")
             .flex()
@@ -523,8 +527,7 @@ impl Launcher {
                 part("Difficulty", difficulty_menu),
                 part("Most players at once", players_field(max_players, cx)),
             ))
-            .children(friends_only.then(|| self.create_friends(friends, cx)))
-            .child(eula_line);
+            .children(friends_only.then(|| self.create_friends(friends, cx)));
         let body = div()
             .flex()
             .flex_col()

@@ -249,9 +249,25 @@ impl Launcher {
             static START: std::sync::OnceLock<Instant> = std::sync::OnceLock::new();
             let start = *START.get_or_init(Instant::now);
             let id = since.saturating_duration_since(start).as_micros() as usize;
+            let toast_layer = self.toast_layer.clone();
+            let measure = gpui::canvas(
+                move |bounds, _, cx| {
+                    let h = f32::from(bounds.size.height);
+                    if h > 0. {
+                        let toast_layer = toast_layer.clone();
+                        cx.defer(move |cx| {
+                            crate::toast::set_top_extra(h + 8., toast_layer.as_ref(), cx);
+                        });
+                    }
+                },
+                |_, _, _, _| {},
+            )
+            .absolute()
+            .inset_0();
             Some(
                 div()
                     .id("status-strip-wrapper")
+                    .relative()
                     .flex_none()
                     .overflow_hidden()
                     .with_animation(
@@ -265,9 +281,11 @@ impl Launcher {
                             }
                         },
                     )
-                    .child(strip),
+                    .child(strip)
+                    .child(measure),
             )
         } else {
+            crate::toast::set_top_extra(0., self.toast_layer.as_ref(), cx);
             if self.ui.status_strip_since.take().is_some() {
                 self.ui.status_strip_gone = Some(Instant::now());
             }

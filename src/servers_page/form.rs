@@ -161,6 +161,10 @@ impl Launcher {
                         this.servers.confirm_delete = false;
                         if this.servers.create.is_some() {
                             this.servers.create = None;
+                            this.servers.problem = None;
+                        }
+                        if this.ui.sheet == Some(crate::sheets::Sheet::LaunchOptions) {
+                            this.close_sheet();
                         }
                         this.instance_escape();
                         window.blur(cx);

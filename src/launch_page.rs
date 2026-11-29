@@ -96,6 +96,27 @@ impl Launcher {
         )
     }
 
+    /// Whether any field or switch differs from what the profile has saved.
+    pub(super) fn launch_changed(&self) -> bool {
+        let Some(panel) = self.launch.as_ref() else {
+            return false;
+        };
+        let Some(saved) = self.instances.list.iter().find(|i| i.id == panel.instance) else {
+            return false;
+        };
+        let l = &saved.launch;
+        if panel.switches != [l.gamemode, l.mangohud, l.dedicated_gpu] {
+            return true;
+        }
+        let Some([pre, wrapper, post, env]) = self.hooks_typed(&panel.instance) else {
+            return false;
+        };
+        pre != l.pre_launch.trim()
+            || wrapper != l.wrapper.trim()
+            || post != l.post_exit.trim()
+            || env != launch::env_line(&l.env).trim()
+    }
+
     /// Save: writes the options and closes the dialog, or keeps it open with the reason.
     pub(super) fn save_launch(&mut self) {
         let Some(id) = self.launch.as_ref().map(|p| p.instance.clone()) else {

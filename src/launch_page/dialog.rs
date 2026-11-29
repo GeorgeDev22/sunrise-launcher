@@ -5,7 +5,7 @@ use super::*;
 use crate::paint::palette;
 use crate::settings::hint;
 use crate::sheets::{frame, title};
-use crate::widgets::button::{primary, secondary};
+use crate::widgets::button::{button, secondary, Look, Size, Style};
 use crate::widgets::check::switch;
 use crate::widgets::feedback::{banner, Tone};
 use gpui::rgb;
@@ -106,6 +106,20 @@ impl Launcher {
     /// Cancel and Save, under the reason the last Save failed when there is one.
     fn launch_footer(&self, cx: &mut Context<Self>) -> Div {
         let error = self.launch.as_ref().and_then(|p| p.error.clone());
+        let dirty = self.launch_changed();
+        let save = button(
+            "launch-save",
+            tr("Save"),
+            Look::new(Style::Primary, Size::Medium).disabled(!dirty),
+        );
+        let save = if dirty {
+            save.on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
+                this.save_launch();
+                cx.notify();
+            }))
+        } else {
+            save.tooltip(crate::glass_ui::tip(tr("Nothing changed")))
+        };
         div()
             .flex()
             .flex_col()
@@ -124,12 +138,7 @@ impl Launcher {
                             },
                         )),
                     )
-                    .child(primary("launch-save", tr("Save")).on_click(cx.listener(
-                        |this, _: &ClickEvent, _, cx| {
-                            this.save_launch();
-                            cx.notify();
-                        },
-                    ))),
+                    .child(save),
             )
     }
 

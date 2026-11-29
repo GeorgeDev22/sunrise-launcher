@@ -269,7 +269,12 @@ fn make(id: ElementId, look: Look, square: bool, text: Option<SharedString>) -> 
                     inset: false,
                 }])
         })
-        .focus_visible(|s| s.shadow(focus_ring(palette().focus)));
+        .when(style == Style::Primary, |d| {
+            d.focus_visible(|s| s.shadow(focus_ring(palette().focus)))
+        })
+        .when(style != Style::Primary, |d| {
+            d.focus_visible(|s| s.border_color(c(palette().focus)))
+        });
     if look.disabled {
         // A disabled Primary sinks into the page: its fill leans toward the background as well
         // as being faded, so it can't be taken for the accent at rest.
