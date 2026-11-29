@@ -1891,10 +1891,12 @@ fn a_new_install_is_dawn_and_an_unknown_accent_keeps_the_rest() {
         (teal.accent, teal.background.as_deref()),
         (Accent::TEAL, Some("background-0123456789ab.png"))
     );
+    // An accent this launcher doesn't know is dropped alone: on Sunrise's look that is the
+    // theme's own orange, never the old violet (which painted Play blue).
     let future = Settings::parse(r#"{"accent": "plaid", "game_args": "--x"}"#);
     assert_eq!(
         (future.accent, future.game_args.as_str()),
-        (Accent::VIOLET, "--x")
+        (crate::themes::DAWN_THEME.accent.accent(), "--x")
     );
 }
 
