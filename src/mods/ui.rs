@@ -184,26 +184,7 @@ pub(super) fn browse_tile(
         author,
         summary,
     } = text;
-    let head = div()
-        .flex()
-        .items_center()
-        .gap(px(12.))
-        .min_w_0()
-        .child(tile(picture, project, name, 44.))
-        .child(
-            div()
-                .flex_1()
-                .min_w_0()
-                .flex()
-                .flex_col()
-                .child(
-                    div()
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .truncate()
-                        .child(name.to_owned()),
-                )
-                .child(muted(author.to_owned()).truncate()),
-        );
+    let head = tile_head(picture, project, name, author);
     let lines = 2. * tokens::LABEL * 1.45;
     div()
         .id(id)
@@ -250,6 +231,35 @@ pub(super) fn browse_tile(
                 .min_w_0()
                 .child(foot.flex_1().min_w_0())
                 .children(control.map(|c| div().flex_none().child(c))),
+        )
+}
+
+/// A tile's head: the artwork beside the name over the author.
+fn tile_head(
+    picture: Option<impl Into<gpui::ImageSource>>,
+    project: &str,
+    name: &str,
+    author: &str,
+) -> Div {
+    div()
+        .flex()
+        .items_center()
+        .gap(px(12.))
+        .min_w_0()
+        .child(tile(picture, project, name, 44.))
+        .child(
+            div()
+                .flex_1()
+                .min_w_0()
+                .flex()
+                .flex_col()
+                .child(
+                    div()
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .truncate()
+                        .child(name.to_owned()),
+                )
+                .child(muted(author.to_owned()).truncate()),
         )
 }
 
