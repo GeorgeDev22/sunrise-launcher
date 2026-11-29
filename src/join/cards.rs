@@ -133,8 +133,10 @@ pub(crate) fn more_button(
 
 /// What a server card is made of, left to right.
 pub(crate) struct RowParts {
-    /// The tick box's column, or [`no_tick`].
-    pub(crate) check: AnyElement,
+    /// The tick box's column; [`no_tick`] for a saved server's card that can't be ticked now,
+    /// and none for a card that never can (a featured or hosted server), so its picture sits
+    /// at the card's edge.
+    pub(crate) check: Option<AnyElement>,
     pub(crate) picture: AnyElement,
     /// [`crate::widgets::label::name_over`]: the name over its line.
     pub(crate) name: Div,
@@ -145,7 +147,7 @@ pub(crate) struct RowParts {
 }
 
 /// An empty tick column, for a card that can't be ticked, so it lines up with those that can.
-pub(crate) fn no_tick() -> AnyElement {
+fn no_tick() -> AnyElement {
     div().flex_none().w(px(CHECK_SLOT)).into_any_element()
 }
 
@@ -160,7 +162,7 @@ pub(crate) fn server_row(id: SharedString, parts: RowParts) -> Stateful<Div> {
         .gap(px(12.))
         .px(px(12.))
         .hover(|s| s.bg(rgb(palette().hover)))
-        .child(parts.check)
+        .children(parts.check)
         .child(div().flex_none().size(px(ICON)).child(parts.picture))
         .child(parts.name)
         .children(parts.note)
@@ -192,7 +194,7 @@ pub(crate) fn ghost_card(ghost: &glides::Ghost, query: &str) -> Option<AnyElemen
     let card = server_row(
         format!("join-ghost:{}", ghost.key).into(),
         RowParts {
-            check: no_tick(),
+            check: Some(no_tick()),
             picture,
             name: crate::widgets::label::name_over(
                 seen.name.clone(),
@@ -298,7 +300,7 @@ impl Launcher {
         let card = server_row(
             id.clone(),
             RowParts {
-                check,
+                check: Some(check),
                 picture,
                 name: crate::widgets::label::name_over(
                     server.name.clone(),
@@ -369,7 +371,7 @@ impl Launcher {
         server_row(
             id,
             RowParts {
-                check: no_tick(),
+                check: None,
                 picture,
                 name: crate::widgets::label::name_over(
                     tr(server.name).to_string(),

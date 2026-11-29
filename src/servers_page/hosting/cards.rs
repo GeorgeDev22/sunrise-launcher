@@ -4,7 +4,7 @@
 //! (`menu.rs`). Pressing a card opens the server's own page.
 use super::widgets::start_off_reason;
 use super::*;
-use crate::join::{group_digits, more_button, no_tick, section, server_row, RowParts};
+use crate::join::{group_digits, more_button, section, server_row, RowParts};
 use crate::widgets::button::{icon_button, icon_only, Look, Size, Style};
 use crate::widgets::label::name_over;
 
@@ -196,7 +196,7 @@ impl Launcher {
         server_row(
             SharedString::from(format!("host-card-{i}")),
             RowParts {
-                check: no_tick(),
+                check: None,
                 picture: picture.into_any_element(),
                 name: name_over(name, tokens::LABEL, Some((line.into(), ink))),
                 note: None,
