@@ -346,7 +346,13 @@ fn search(
         KindArg::Datapack => Kind::DataPack,
     };
     if let SourceArg::Sunrise = source {
-        return search_registry(kind, text, as_json);
+        // The build the profile plays, for each mod's fit: its active one, else its pin.
+        let build = sunrise_launcher::managed_play::display_active(&scope.instance.home)
+            .ok()
+            .flatten()
+            .map(|active| active.base().to_owned())
+            .or_else(|| scope.instance.version.clone());
+        return search_registry(kind, text, build.as_deref(), as_json);
     }
     let query = Query {
         everything,
@@ -688,7 +694,12 @@ fn registry_project<'a>(
         .or_else(|| index.project_by_slug(&swapped))
 }
 
-fn search_registry(kind: Kind, text: Vec<String>, as_json: bool) -> Result<(), Error> {
+fn search_registry(
+    kind: Kind,
+    text: Vec<String>,
+    build: Option<&str>,
+    as_json: bool,
+) -> Result<(), Error> {
     if !matches!(kind, Kind::Mod | Kind::Modpack) {
         return Err(tr(
             "Sunrise's registry lists mods and modpacks: use --kind mod or --kind modpack.",
@@ -719,14 +730,21 @@ fn search_registry(kind: Kind, text: Vec<String>, as_json: bool) -> Result<(), E
                     serde_json::json!({
                         "id": p.id, "slug": p.slug, "title": p.name, "summary": p.summary,
                         "authors": p.authors,
+                        "fits": build.and_then(|b| fit_of(p, b)),
                     })
                 })
                 .collect(),
         );
     } else {
         for p in found {
+            let fit = match build.map(|b| fit_of(p, b)) {
+                Some(Some(true)) => format!("  · {}", tr("Fits this build")),
+                Some(Some(false)) => format!("  · {}", tr("Not for this build")),
+                Some(None) => format!("  · {}", tr("Not checked for this build yet")),
+                None => String::new(),
+            };
             println!(
-                "{}  ({})  {}\n  {}",
+                "{}  ({})  {}{fit}\n  {}",
                 p.name,
                 p.slug,
                 p.authors.join(", "),
@@ -735,6 +753,20 @@ fn search_registry(kind: Kind, text: Vec<String>, as_json: bool) -> Result<(), E
         }
     }
     Ok(())
+}
+
+/// Whether a release of `p` fits `build`: true when one is listed as fitting it, false when every
+/// release is listed as not, None when it isn't checked yet.
+fn fit_of(p: &sunrise_launcher_smod::index_v2::Project, build: &str) -> Option<bool> {
+    use sunrise_launcher_smod::index_v2::FitVerdict;
+    let verdicts: Vec<FitVerdict> = p.releases.iter().map(|r| r.fit_verdict(build)).collect();
+    if verdicts.contains(&FitVerdict::Fits) {
+        Some(true)
+    } else if !verdicts.is_empty() && verdicts.iter().all(|v| *v == FitVerdict::DoesNotFit) {
+        Some(false)
+    } else {
+        None
+    }
 }
 
 /// The registry's collections (its modpacks) whose name, id or summary holds `text`.

@@ -3255,5 +3255,6 @@
   "{a}, {b}, and {c}": "{a}, {b}, and {c}",
   "{a}, {b}, {c}, and {d}": "{a}, {b}, {c}, and {d}",
   "Horizon's own files are never changed.": "Horizon's own files are never changed.",
-  "Sunrise's registry lists mods and modpacks: use --kind mod or --kind modpack.": "Sunrise's registry lists mods and modpacks: use --kind mod or --kind modpack."
+  "Sunrise's registry lists mods and modpacks: use --kind mod or --kind modpack.": "Sunrise's registry lists mods and modpacks: use --kind mod or --kind modpack.",
+  "Not for this build": "Not for this build"
 }
