@@ -1077,7 +1077,7 @@ printf '%s\n' '{"event":"built","route":"prebuilt-api","binary":"unused","librar
                 error: failure.error,
                 retryable: false,
             },
-            |_, _| Ok(Vec::new()),
+            |_, _| Ok(()),
         )
     };
     let assert_plan = |stage: &Workspace, tmp: &Path, cargo: &Path| {
@@ -1456,7 +1456,7 @@ fn verify_packages_installs_unflattened_tree_and_refuses_traversal() {
     }
     assert!(staged_root.is_dir());
 
-    let built = tool::Built {
+    let mut built = tool::Built {
         route: tool::CheckRoute::PrebuiltApi,
         binary: work.join("sunrise-client"),
         libraries: Vec::new(),
@@ -1478,25 +1478,17 @@ fn verify_packages_installs_unflattened_tree_and_refuses_traversal() {
     }
 
     // Traversal and outside-root sources are refused.
-    let mut bad_traversal = tool::Built {
-        route: tool::CheckRoute::PrebuiltApi,
-        binary: work.join("sunrise-client"),
-        libraries: Vec::new(),
-        packages: vec![tool::PackageFile {
-            source: work.join("builtins/sunrise_controllers/icon.png"),
-            relative: PathBuf::from("../escape.png"),
-        }],
-        mods: Vec::new(),
-        records: Vec::new(),
-        internals: Default::default(),
-    };
-    assert!(stage.verify_packages(&bad_traversal, &package).is_err());
+    built.packages = vec![tool::PackageFile {
+        source: work.join("builtins/sunrise_controllers/icon.png"),
+        relative: PathBuf::from("../escape.png"),
+    }];
+    assert!(stage.verify_packages(&built, &package).is_err());
 
     let outside = dir.path().join("outside.txt");
     fs::write(&outside, b"nope").unwrap();
-    bad_traversal.packages = vec![tool::PackageFile {
+    built.packages = vec![tool::PackageFile {
         source: outside,
         relative: PathBuf::from("builtins/sunrise_controllers/outside.txt"),
     }];
-    assert!(stage.verify_packages(&bad_traversal, &package).is_err());
+    assert!(stage.verify_packages(&built, &package).is_err());
 }

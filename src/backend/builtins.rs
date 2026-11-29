@@ -10,7 +10,7 @@ use std::io;
 use std::path::Path;
 use sunrise_launcher_smod::dependencies::{self, Overrides};
 use sunrise_launcher_smod::manifest::{self, Manifest, Package, Side};
-use sunrise_launcher_smod::mod_list;
+use sunrise_launcher_smod::mod_list::{self, ModList};
 
 /// One user-facing Sunrise Extra (`builtin = true`, `library = false`).
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -42,6 +42,8 @@ pub struct RequiredLibrary {
 pub struct ResolvedBuiltins {
     pub extras: Vec<ExtraRow>,
     pub libraries: Vec<RequiredLibrary>,
+    /// Dependency-resolution error when the profile's enabled mods cannot be resolved.
+    pub error: Option<String>,
 }
 
 /// Read all valid built-in manifests staged under `<build_dir>/builtins/`.
@@ -78,48 +80,25 @@ pub fn resolve(build_dir: &Path, home: &Path) -> ResolvedBuiltins {
     if builtins.is_empty() {
         return ResolvedBuiltins::default();
     }
-    let mods_txt = std::fs::read_to_string(home.join(mod_list::FILE)).unwrap_or_default();
-    let (explicit_on, explicit_off) = parse_mod_toggles(&mods_txt);
-    let third_party = enabled_third_party(home, &explicit_on);
-    let overrides = Overrides::read(&home.join(mod_list::DIR)).unwrap_or_default();
+    let list = ModList::load(home);
+    let third_party = enabled_third_party(home, &list.enabled);
+    let overrides = match Overrides::read(&home.join(mod_list::DIR)) {
+        Ok(overrides) => overrides,
+        Err(error) => {
+            return ResolvedBuiltins {
+                extras: Vec::new(),
+                libraries: Vec::new(),
+                error: Some(error),
+            };
+        }
+    };
     resolve_from(
         &builtins,
         &third_party,
-        &explicit_on,
-        &explicit_off,
+        &list.enabled,
+        &list.disabled,
         &overrides,
     )
-}
-
-fn parse_mod_toggles(text: &str) -> (BTreeSet<String>, BTreeSet<String>) {
-    let mut state: BTreeMap<String, bool> = BTreeMap::new();
-    for line in text.lines() {
-        let Some(rest) = line.strip_prefix("mod.") else {
-            continue;
-        };
-        let Some((id, value)) = rest.split_once(':') else {
-            continue;
-        };
-        match value.trim() {
-            "true" => {
-                state.insert(id.to_owned(), true);
-            }
-            "false" => {
-                state.insert(id.to_owned(), false);
-            }
-            _ => {}
-        }
-    }
-    let mut on = BTreeSet::new();
-    let mut off = BTreeSet::new();
-    for (id, enabled) in state {
-        if enabled {
-            on.insert(id);
-        } else {
-            off.insert(id);
-        }
-    }
-    (on, off)
 }
 
 fn enabled_third_party(home: &Path, explicit_on: &BTreeSet<String>) -> Vec<Manifest> {
@@ -161,70 +140,39 @@ fn resolve_from(
     }
 
     let available: Vec<&Manifest> = builtins.iter().chain(third_party.iter()).collect();
-    let effective = dependencies::resolve_effective_mods(
+    let effective = match dependencies::resolve_effective_mods(
         &available,
         &enabled_explicit,
         &disabled,
         Side::Client,
         overrides,
-    )
-    .unwrap_or_else(|_| {
-        // Fall back gracefully if an unrelated third-party mod has a missing dependency.
-        let only_builtins: Vec<&Manifest> = builtins.iter().collect();
-        dependencies::resolve_effective_mods(
-            &only_builtins,
-            &enabled_explicit,
-            &disabled,
-            Side::Client,
-            overrides,
-        )
-        .unwrap_or_default()
-    });
+    ) {
+        Ok(effective) => effective,
+        Err(error) => {
+            return ResolvedBuiltins {
+                extras: Vec::new(),
+                libraries: Vec::new(),
+                error: Some(error.to_string()),
+            };
+        }
+    };
 
-    let display_names: HashMap<&str, &str> = available
-        .iter()
-        .map(|m| (m.id.as_str(), m.name.as_str()))
-        .collect();
-    let builtin_ids: BTreeSet<&str> = builtins.iter().map(|b| b.id.as_str()).collect();
-    let mut direct_dependents: BTreeMap<&str, BTreeSet<String>> = BTreeMap::new();
-    for owner in &available {
-        if !effective.enabled.contains(&owner.id) {
-            continue;
-        }
-        for (target_id, dep) in &owner.dependencies {
-            let details = dep.details();
-            if details.optional
-                || details.side == Side::Server
-                || overrides.get(&owner.id, target_id).is_some()
-                || !builtin_ids.contains(target_id.as_str())
-                || !effective.enabled.contains(target_id)
-            {
-                continue;
-            }
-            let owner_name = display_names
-                .get(owner.id.as_str())
-                .copied()
-                .unwrap_or(owner.id.as_str());
-            direct_dependents
-                .entry(target_id.as_str())
-                .or_default()
-                .insert(owner_name.to_owned());
-        }
-    }
+    let mut dependents = direct_dependents(&available, builtins, &effective.enabled, overrides);
 
     let mut extras = Vec::new();
     let mut libraries = Vec::new();
     for b in builtins {
         let enabled = effective.enabled.contains(&b.id);
-        let required_by: Vec<String> = direct_dependents
+        let required_by: Vec<String> = dependents
             .remove(b.id.as_str())
             .map_or_else(Vec::new, |set| set.into_iter().collect());
+        let description = (!b.description.is_empty()).then(|| b.description.clone());
         if b.library {
             if enabled && !required_by.is_empty() {
                 libraries.push(RequiredLibrary {
                     id: b.id.clone(),
                     name: b.name.clone(),
-                    description: b.description.clone(),
+                    description,
                     version: b.version.clone(),
                     required_by,
                 });
@@ -233,14 +181,57 @@ fn resolve_from(
             extras.push(ExtraRow {
                 id: b.id.clone(),
                 name: b.name.clone(),
-                description: b.description.clone(),
+                description,
                 version: b.version.clone(),
                 enabled,
                 required_by,
             });
         }
     }
-    ResolvedBuiltins { extras, libraries }
+    ResolvedBuiltins {
+        extras,
+        libraries,
+        error: None,
+    }
+}
+
+fn direct_dependents<'a>(
+    available: &[&'a Manifest],
+    builtins: &'a [Manifest],
+    enabled: &BTreeSet<String>,
+    overrides: &Overrides,
+) -> BTreeMap<&'a str, BTreeSet<String>> {
+    let display_names: HashMap<&str, &str> = available
+        .iter()
+        .map(|m| (m.id.as_str(), m.name.as_str()))
+        .collect();
+    let builtin_ids: BTreeSet<&str> = builtins.iter().map(|b| b.id.as_str()).collect();
+    let mut dependents: BTreeMap<&'a str, BTreeSet<String>> = BTreeMap::new();
+    for owner in available {
+        if !enabled.contains(&owner.id) {
+            continue;
+        }
+        for (target_id, dep) in &owner.dependencies {
+            let details = dep.details();
+            if details.optional
+                || details.side == Side::Server
+                || overrides.get(&owner.id, target_id).is_some()
+                || !builtin_ids.contains(target_id.as_str())
+                || !enabled.contains(target_id)
+            {
+                continue;
+            }
+            let owner_name = display_names
+                .get(owner.id.as_str())
+                .copied()
+                .unwrap_or(owner.id.as_str());
+            dependents
+                .entry(target_id.as_str())
+                .or_default()
+                .insert(owner_name.to_owned());
+        }
+    }
+    dependents
 }
 
 #[cfg(test)]
@@ -272,6 +263,7 @@ mod tests {
         );
 
         let initial = resolve(build.path(), home.path());
+        assert!(initial.error.is_none());
         assert_eq!(initial.extras.len(), 1);
         assert!(initial.extras[0].enabled);
         assert!(initial.extras[0].required_by.is_empty());
@@ -283,6 +275,7 @@ mod tests {
         assert!(native_status::enabled(home.path()).is_empty());
 
         let off = resolve(build.path(), home.path());
+        assert!(off.error.is_none());
         assert!(!off.extras[0].enabled);
 
         set_enabled(home.path(), "sunrise_controllers", true).unwrap();
@@ -291,6 +284,7 @@ mod tests {
         assert!(native_status::enabled(home.path()).is_empty());
 
         let on = resolve(build.path(), home.path());
+        assert!(on.error.is_none());
         assert!(on.extras[0].enabled);
     }
 
@@ -314,6 +308,7 @@ mod tests {
         // Player turns Controller Support off; pure library is not shown in Extras or Libraries.
         set_enabled(home.path(), "sunrise_controllers", false).unwrap();
         let before = resolve(build.path(), home.path());
+        assert!(before.error.is_none());
         assert_eq!(before.extras.len(), 1);
         assert!(!before.extras[0].enabled);
         assert!(before.libraries.is_empty());
@@ -329,6 +324,7 @@ mod tests {
         mod_list::set_builtin_enabled(home.path(), "gamepad_hud", true).unwrap();
 
         let with_dep = resolve(build.path(), home.path());
+        assert!(with_dep.error.is_none());
         assert_eq!(with_dep.extras.len(), 1);
         assert!(with_dep.extras[0].enabled);
         assert_eq!(with_dep.extras[0].required_by, vec!["Gamepad HUD"]);
@@ -343,8 +339,38 @@ mod tests {
         // Turning the dependent off returns Controller Support to off and hides the library.
         mod_list::set_builtin_enabled(home.path(), "gamepad_hud", false).unwrap();
         let after = resolve(build.path(), home.path());
+        assert!(after.error.is_none());
         assert!(!after.extras[0].enabled);
         assert!(after.extras[0].required_by.is_empty());
         assert!(after.libraries.is_empty());
+    }
+
+    #[test]
+    fn dependency_resolution_error_is_surfaced_without_falling_back() {
+        let build = tempfile::tempdir().unwrap();
+        let home = tempfile::tempdir().unwrap();
+        write_builtin(
+            build.path(),
+            "sunrise_controllers",
+            "id = 'sunrise_controllers'\nname = 'Controller Support'\nversion = '1.0.0'\n\
+             builtin = true\ndefault_enabled = true\n",
+        );
+        write_content_mod(
+            home.path(),
+            "broken_mod",
+            "id = 'broken_mod'\nname = 'Broken Mod'\nversion = '1.0.0'\n\
+             api = '0.2'\ncapabilities = ['registries']\n\
+             [dependencies]\nmissing_dep = '^1'\n",
+        );
+        mod_list::set_builtin_enabled(home.path(), "broken_mod", true).unwrap();
+
+        let resolved = resolve(build.path(), home.path());
+        assert!(resolved.extras.is_empty());
+        assert!(resolved.libraries.is_empty());
+        let error = resolved
+            .error
+            .expect("missing dependency must surface an error");
+        assert!(error.contains("broken_mod"), "{error}");
+        assert!(error.contains("missing_dep"), "{error}");
     }
 }

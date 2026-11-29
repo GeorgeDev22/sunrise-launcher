@@ -216,14 +216,16 @@ impl Launcher {
             return div().id("alt-profile-menu");
         };
         let home = instance.home.clone();
-        let extras_rows = self
+        let resolved = self
             .version_of(instance)
-            .map(|tag| backend::builtins::resolve(&backend::build_dir(tag), &home).extras)
+            .map(|tag| backend::builtins::resolve(&backend::version_dir(tag), &home))
             .unwrap_or_default();
-        let extras_section = if extras_rows.is_empty() {
+        let extras_section = if let Some(error) = resolved.error {
+            extras_error(error, cx)
+        } else if resolved.extras.is_empty() {
             extras_placeholder().px(px(10.))
         } else {
-            extras_list(extras_rows, &home, cx)
+            extras_list(resolved.extras, &home, cx)
         };
         let folder = div()
             .id("alt-profile-folder")
@@ -340,6 +342,28 @@ fn extras_placeholder() -> Div {
                 ),
         )
         .child(extra_switch_pill(false, true))
+}
+
+fn extras_error(error: String, cx: &mut Context<Launcher>) -> Div {
+    div()
+        .flex()
+        .flex_col()
+        .gap(px(6.))
+        .px(px(10.))
+        .child(
+            div()
+                .text_size(px(tokens::CAPTION))
+                .text_color(rgb(palette().muted))
+                .child(tr("SUNRISE EXTRAS")),
+        )
+        .child(build_menu_error(error, |whole| {
+            button("alt-extras-error-details", tr("Details")).on_click(cx.listener(
+                move |this, _: &ClickEvent, _, cx| {
+                    this.open_notice(whole.clone(), None);
+                    cx.notify();
+                },
+            ))
+        }))
 }
 
 fn extra_switch_pill(on: bool, locked: bool) -> Div {

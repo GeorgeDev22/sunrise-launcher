@@ -2680,14 +2680,9 @@ issues = \"http://example.org/issues\"
         );
 
         // .smod archives refuse builtin = true manifests.
-        let dir = tempfile::tempdir().unwrap();
-        let archive = dir.path().join("bad.smod");
         let err = Package::write_files(
-            &archive,
-            &[(
-                MANIFEST.to_owned(),
-                b"id = 'sunrise_bad'\nname = 'Bad'\nversion = '1'\nbuiltin = true\n".to_vec(),
-            )],
+            "id = 'sunrise_bad'\nname = 'Bad'\nversion = '1'\nbuiltin = true\n",
+            &[],
         )
         .unwrap_err();
         assert!(err.contains("built-in"), "{err}");

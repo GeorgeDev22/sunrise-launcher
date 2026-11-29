@@ -624,7 +624,7 @@ impl Workspace {
             if regular_under(&work, &source).is_err() && regular_under(&runtime, &source).is_err() {
                 return Err(invalid());
             }
-            let sha256 = sha256_file(&source)?;
+            let sha256 = sha256_file(&source).map_err(io::Error::other)?;
             verified.push(VerifiedPackageFile {
                 relative,
                 source,
