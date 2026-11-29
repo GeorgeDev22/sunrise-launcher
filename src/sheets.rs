@@ -14,6 +14,7 @@ mod build_failure;
 mod build_menu;
 mod build_names;
 mod chrome;
+pub(crate) use chrome::plate_shadow;
 pub(crate) mod horizon_import;
 mod notice;
 mod provider_choice;

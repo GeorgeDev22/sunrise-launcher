@@ -2665,7 +2665,6 @@
   "Clear the search or pick All to see the whole log.": "Clear the search or pick All to see the whole log.",
   "Could not read the last game log": "Could not read the last game log",
   "Could not read the log: {error}": "Could not read the log: {error}",
-  "Delete it": "Delete it",
   "Duplicate…": "Duplicate…",
   "Errors": "Errors",
   "Follow": "Follow",
@@ -3053,7 +3052,6 @@
   "Up to date · {count} couldn't be checked": "Up to date · {count} couldn't be checked",
   "These packs were added from files, so they can't be checked for updates.": "These packs were added from files, so they can't be checked for updates.",
   "{count} failed: {error}": "{count} failed: {error}",
-  "Shared logs": "Shared logs",
   "Deleting…": "Deleting…",
   "Move to the Trash": "Move to the Trash",
   "Moved {name} to the Trash": "Moved {name} to the Trash",
@@ -3262,5 +3260,11 @@
   "This build has no extras": "This build has no extras",
   "Install a build first": "Install a build first",
   "Deselect all": "Deselect all",
-  "Most downloaded": "Most downloaded"
+  "Most downloaded": "Most downloaded",
+  "Shared {count}": "Shared {count}",
+  "Delete failed": "Delete failed",
+  "Previous build": "Previous build",
+  "Last build": "Last build",
+  "Previous build · {when}": "Previous build · {when}",
+  "Last build · {when}": "Last build · {when}"
 }

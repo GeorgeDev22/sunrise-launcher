@@ -1,7 +1,7 @@
 //! Feedback: the banner (warning, info, danger, success), the progress bar, the empty state and the toast card.
 use super::*;
 
-use super::button::{button, icon_only, Look, Size, Style};
+use super::button::{button, Look, Size, Style};
 use super::focus::{c, mix};
 use crate::glass_ui::icon;
 use crate::motion;
@@ -224,11 +224,6 @@ pub(crate) fn banner_link(
     label: impl Into<SharedString>,
 ) -> Stateful<Div> {
     button(id, label, Look::new(Style::Ghost, Size::Small))
-}
-
-/// A banner's × (a square Ghost button). The caller attaches `on_click`.
-pub(crate) fn banner_dismiss(id: impl Into<ElementId>) -> Stateful<Div> {
-    icon_only(id, Look::new(Style::Ghost, Size::Small).icon("cancel-01"))
 }
 
 /// A notice strip with a title and an optional body line that wraps: [`Banner`] with no buttons.

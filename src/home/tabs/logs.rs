@@ -16,6 +16,7 @@ use sunrise_launcher::game_log;
 use tail::{FileLog, Tail};
 use view::severity;
 
+mod links;
 mod menus;
 mod recent;
 mod share;
@@ -116,11 +117,9 @@ pub(super) struct Logs {
     sharing: bool,
     /// The logs shared from this launcher that are still up (`game_log::store`).
     shared: Vec<SharedRow>,
-    /// The "Shared logs" list is open.
-    show_shared: bool,
     /// Why the last upload failed.
     share_error: Option<String>,
-    /// Which of the row's menus is open.
+    /// Which of the row's menus (or the shared links' popover) is open.
     menu: Option<Menu>,
     /// What each source has, read off the UI thread, and for which profile.
     scan: Option<(std::path::PathBuf, Vec<Fact>)>,
@@ -155,7 +154,6 @@ impl Default for Logs {
             confirm: false,
             sharing: false,
             shared: SharedRow::load(),
-            show_shared: false,
             share_error: None,
             menu: None,
             scan: None,

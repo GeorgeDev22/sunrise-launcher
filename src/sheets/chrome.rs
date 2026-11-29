@@ -139,7 +139,7 @@ const OPEN: sunrise_launcher_theme::Motion = sunrise_launcher_theme::Motion {
 };
 
 /// The soft shadow that lifts a popup off the scrim.
-pub(super) fn plate_shadow() -> Vec<gpui::BoxShadow> {
+pub(crate) fn plate_shadow() -> Vec<gpui::BoxShadow> {
     vec![gpui::BoxShadow {
         color: gpui::hsla(0., 0., 0., 0.35),
         offset: gpui::point(px(0.), px(8.)),

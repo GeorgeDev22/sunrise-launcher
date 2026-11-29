@@ -22,7 +22,7 @@ pub(super) fn share(instance: Option<String>, as_json: bool) -> Result<(), Error
     let names = game_log::names(&[&i.home, &backend::game_home()]);
     let text = game_log::private(&text, dirs::home_dir().as_deref(), &names);
     let shared = game_log::share(&game_log::api(), &text)?;
-    // Keep the delete token where the window's "Shared logs" list finds it too; the link is
+    // Keep the delete token where the window's "Shared" popover finds it too; the link is
     // already shared, so a store that can't be written is no reason to fail.
     let _ = store::record(
         &store::path(),

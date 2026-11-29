@@ -18,7 +18,8 @@ pub(crate) enum Source {
     Crashes,
     /// What the launcher wrote about a game it could not start (`run_leases`), one file at a time.
     Launcher,
-    /// The last native mods build (`native_mods::log_path`).
+    /// The last native mods build (`native_mods::log_path`), and the one before it
+    /// (`previous_log_path`), one file at a time.
     Build,
 }
 
@@ -33,7 +34,7 @@ impl Source {
 
     /// Whether the source is a folder of files, one of which is read.
     pub(super) fn is_list(self) -> bool {
-        matches!(self, Self::Crashes | Self::Launcher)
+        matches!(self, Self::Crashes | Self::Launcher | Self::Build)
     }
 
     pub(super) fn label(self) -> SharedString {
@@ -56,6 +57,8 @@ impl Source {
                 (name.starts_with("launch-failure-") || name.starts_with("launcher."))
                     && name.ends_with(".log")
             }
+            // The last build's log and the one before it.
+            Self::Build => name == "build.log" || name == "build.log.1",
             _ => false,
         }
     }
@@ -106,6 +109,8 @@ pub(super) fn file_label(source: Source, index: usize, path: &Path) -> String {
             .trim_end_matches(".txt")
             .trim_end_matches("-client")
             .to_string(),
+        Source::Build if name.ends_with(".1") => tr("Previous build").to_string(),
+        Source::Build => tr("Last build").to_string(),
         _ if name.starts_with("launch-failure-") => {
             trf("Failure {n}", &[("n", &(index + 1).to_string())]).to_string()
         }
@@ -136,8 +141,7 @@ impl Logs {
     pub(super) fn target(&self, home: &Path) -> Option<PathBuf> {
         match self.source {
             Source::Game | Source::Latest => Some(home.join("logs/latest.log")),
-            Source::Build => Some(sunrise_launcher::native_mods::log_path()),
-            Source::Crashes | Source::Launcher => {
+            Source::Crashes | Source::Launcher | Source::Build => {
                 pick_index(&self.files, self.chosen.as_deref()).map(|i| self.files[i].clone())
             }
         }

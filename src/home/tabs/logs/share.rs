@@ -4,14 +4,13 @@
 //! after a failed delete, a profile switch or a restart; an entry goes only once its paste is gone.
 use super::tail::plain_error;
 use super::*;
-use crate::widgets::feedback::banner_dismiss;
 use sunrise_launcher::game_log::store;
 
 /// A shared log in the list: its entry, whether a delete is running and why the last one failed.
 pub(super) struct SharedRow {
     pub(super) entry: store::Entry,
-    busy: bool,
-    error: Option<String>,
+    pub(super) busy: bool,
+    pub(super) error: Option<String>,
 }
 
 impl SharedRow {
@@ -28,7 +27,7 @@ impl SharedRow {
     }
 
     /// "Survival · 2026-11-28", the profile and day it was shared.
-    fn details(&self) -> String {
+    pub(super) fn details(&self) -> String {
         let at = std::time::UNIX_EPOCH + std::time::Duration::from_secs(self.entry.at);
         let day = chrono::DateTime::<chrono::Local>::from(at).format("%Y-%m-%d");
         match self.entry.profile.is_empty() {
@@ -102,8 +101,9 @@ impl Launcher {
         self.finish_share(task, cx);
     }
 
-    /// Deletes the shared log `id`; it leaves the list and the store only when that worked.
-    fn unshare_log(&mut self, id: &str, cx: &mut Context<Self>) {
+    /// Deletes the shared log `id`; it leaves the list and the store only when that worked. The
+    /// popover closes with the last link.
+    pub(super) fn unshare_log(&mut self, id: &str, cx: &mut Context<Self>) {
         let logs = &mut self.ui.home.tabs.logs;
         let Some(row) = logs.shared.iter_mut().find(|r| r.entry.id == id) else {
             return;
@@ -123,9 +123,15 @@ impl Launcher {
         cx.spawn(async move |this, cx| {
             let (id, done) = task.await;
             let _ = this.update(cx, |this, cx| {
-                let rows = &mut this.ui.home.tabs.logs.shared;
+                let logs = &mut this.ui.home.tabs.logs;
+                let rows = &mut logs.shared;
                 match done {
-                    Ok(()) => rows.retain(|r| r.entry.id != id),
+                    Ok(()) => {
+                        rows.retain(|r| r.entry.id != id);
+                        if rows.is_empty() && logs.menu == Some(Menu::Shared) {
+                            logs.menu = None;
+                        }
+                    }
                     Err(e) => {
                         if let Some(row) = rows.iter_mut().find(|r| r.entry.id == id) {
                             row.busy = false;
@@ -156,7 +162,8 @@ impl Launcher {
                             busy: false,
                             error: None,
                         });
-                        logs.show_shared = true;
+                        // Open on the new link, so it can be copied at once.
+                        logs.menu = Some(Menu::Shared);
                     }
                     Err(e) => logs.share_error = Some(e),
                 }
@@ -167,7 +174,8 @@ impl Launcher {
     }
 
     /// What stands between the toolbar and the log while sharing: the question before an upload
-    /// (what is removed, where it goes), then the link it left or why it failed.
+    /// (what is removed, where it goes), then that it is sending or why it failed. The links it
+    /// left are in the "Shared N" chip's popover (`links`).
     pub(super) fn share_panel(
         &self,
         home: &std::path::Path,
@@ -207,98 +215,14 @@ impl Launcher {
                     ),
             );
         }
-        let list = (logs.show_shared && !logs.shared.is_empty()).then(|| self.shared_list(cx));
         let sending = logs.sharing.then(|| muted(tr("Sending…")));
         let error = logs
             .share_error
             .as_ref()
             .map(|e| banner(Tone::Danger, e.clone(), None));
-        match (sending, error, list) {
-            (None, None, None) => None,
-            (sending, error, list) => {
-                Some(column().children(sending).children(error).children(list))
-            }
+        match (sending, error) {
+            (None, None) => None,
+            (sending, error) => Some(column().children(sending).children(error)),
         }
-    }
-
-    /// The "Shared logs" list: every link still alive, newest first, each with Copy link, Open and
-    /// Delete it, or Retry and the reason when the last delete failed.
-    fn shared_list(&self, cx: &mut Context<Self>) -> Div {
-        let rows = self.ui.home.tabs.logs.shared.iter().rev().enumerate();
-        div()
-            .flex_none()
-            .flex()
-            .flex_col()
-            .gap(px(6.))
-            .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .justify_between()
-                    .child(muted(tr("Shared logs")))
-                    .child(
-                        banner_dismiss("home-logs-shared-hide").on_click(cx.listener(
-                            |this, _, _, cx| {
-                                this.ui.home.tabs.logs.show_shared = false;
-                                cx.notify();
-                            },
-                        )),
-                    ),
-            )
-            .children(rows.map(|(n, row)| self.shared_row(n, row, cx)))
-    }
-
-    /// One shared log: its address and where it came from, then what can be done with it.
-    fn shared_row(&self, n: usize, row: &SharedRow, cx: &mut Context<Self>) -> Div {
-        let id = |name: &'static str| ElementId::from((SharedString::from(name), n));
-        let (url, open, copy, gone) = (
-            row.entry.url.clone(),
-            row.entry.url.clone(),
-            row.entry.url.clone(),
-            row.entry.id.clone(),
-        );
-        let delete = match (row.busy, row.error.is_some()) {
-            (true, _) => tr("Deleting…"),
-            (false, true) => tr("Retry"),
-            (false, false) => tr("Delete it"),
-        };
-        let mut remove = secondary(id("home-logs-unshare"), delete);
-        if !row.busy {
-            remove = remove.on_click(cx.listener(move |this, _, _, cx| {
-                this.unshare_log(&gone, cx);
-                cx.notify();
-            }));
-        }
-        let line = div()
-            .flex()
-            .items_center()
-            .gap(px(8.))
-            .child(
-                div()
-                    .flex_1()
-                    .min_w_0()
-                    .flex()
-                    .flex_col()
-                    .child(div().truncate().child(url))
-                    .child(muted(row.details())),
-            )
-            .child(
-                secondary(id("home-logs-link-copy"), tr("Copy link")).on_click(move |_, _, cx| {
-                    crate::selectable::clipboard::copy_to_clipboard(
-                        cx,
-                        gpui::ClipboardItem::new_string(copy.clone()),
-                    )
-                }),
-            )
-            .child(
-                secondary(id("home-logs-link-open"), tr("Open"))
-                    .on_click(move |_, _, cx| cx.open_url(&open)),
-            )
-            .child(remove);
-        div().flex().flex_col().gap(px(4.)).child(line).children(
-            row.error
-                .as_ref()
-                .map(|e| banner(Tone::Danger, e.clone(), None)),
-        )
     }
 }

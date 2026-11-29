@@ -112,3 +112,24 @@ fn each_source_reads_its_own_file() {
     assert!(logs.files.is_empty());
     assert_eq!(logs.target(home), Some(home.join("logs/latest.log")));
 }
+
+/// The Build source lists the last build's log and the one before it, and names them so.
+#[test]
+fn the_build_source_offers_the_last_and_the_previous_build() {
+    use super::sources::{file_label, list_files, Source};
+    let dir = tempfile::tempdir().unwrap();
+    for name in ["build.log", "build.log.1", "build.log.2", "notes.txt"] {
+        std::fs::write(dir.path().join(name), "x").unwrap();
+    }
+    let files = list_files(dir.path(), Source::Build);
+    let names: Vec<_> = files
+        .iter()
+        .filter_map(|p| p.file_name()?.to_str().map(str::to_owned))
+        .collect();
+    assert_eq!(names.len(), 2, "{names:?}");
+    assert!(names.contains(&"build.log".to_owned()) && names.contains(&"build.log.1".to_owned()));
+    assert!(Source::Build.is_list());
+    let label = |name: &str| file_label(Source::Build, 0, &dir.path().join(name));
+    assert_eq!(label("build.log"), "Last build");
+    assert_eq!(label("build.log.1"), "Previous build");
+}

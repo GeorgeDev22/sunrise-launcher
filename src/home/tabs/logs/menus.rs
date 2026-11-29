@@ -22,6 +22,8 @@ pub(super) enum Menu {
     File,
     Level,
     More,
+    /// The popover of shared links under the "Shared N" chip (`links`).
+    Shared,
 }
 
 /// One row of a picker.
@@ -47,13 +49,12 @@ impl Choice {
 #[derive(Clone)]
 enum More {
     Share,
-    Shared,
     OpenFile(PathBuf),
     OpenFolder(PathBuf),
 }
 
 /// Toggling and closing the menu `which`: opening it closes whatever else is open.
-fn menu_handles(cx: &mut Context<Launcher>, which: Menu) -> (Close, Close) {
+pub(super) fn menu_handles(cx: &mut Context<Launcher>, which: Menu) -> (Close, Close) {
     let (toggler, closer) = (cx.entity(), cx.entity());
     let toggle: Close = Rc::new(move |_: &mut Window, cx: &mut App| {
         toggler.update(cx, |this, cx| {
@@ -283,7 +284,7 @@ impl Launcher {
         }))
     }
 
-    /// The "…" menu: Share log, Shared logs, Open file, Open logs folder. It hangs from the button's
+    /// The "…" menu: Share log, Open file, Open logs folder. It hangs from the button's
     /// right edge, so it stays inside the window.
     fn more_menu(&self, home: &Path, folder: &Path, cx: &mut Context<Self>) -> Div {
         let logs = &self.ui.home.tabs.logs;
@@ -304,7 +305,6 @@ impl Launcher {
             return wrap;
         }
         let mut rows = vec![(tr("Share log…"), !logs.sharing, More::Share)];
-        rows.push((tr("Shared logs"), !logs.shared.is_empty(), More::Shared));
         if let Some(file) = logs.target(home).filter(|path| path.is_file()) {
             rows.push((tr("Open file"), true, More::OpenFile(file)));
         }
@@ -345,10 +345,6 @@ impl Launcher {
     fn run_more(&mut self, action: &More, cx: &mut Context<Self>) {
         match action {
             More::Share => self.ui.home.tabs.logs.confirm = true,
-            More::Shared => {
-                let logs = &mut self.ui.home.tabs.logs;
-                logs.show_shared = !logs.show_shared;
-            }
             More::OpenFile(path) => crate::toast::open(cx, path),
             More::OpenFolder(folder) => open_logs(cx, folder),
         }
@@ -422,6 +418,8 @@ impl Launcher {
         let level = has_lines.then(|| self.level_picker(cx));
         let follow = has_lines.then(|| self.follow_button(cx));
         let copy = has_lines.then(|| self.copy_button(home, cx));
+        // Links outlive the log they came from: the chip shows with no line to show too.
+        let shared = self.shared_chip(cx);
         let more = has_lines.then(|| self.more_menu(home, folder, cx));
         div()
             .flex()
@@ -440,6 +438,7 @@ impl Launcher {
             .children(level)
             .children(follow)
             .children(copy)
+            .children(shared)
             .children(more)
     }
 }
@@ -461,8 +460,14 @@ fn file_choice(
         .file_name()
         .and_then(|n| n.to_str())
         .is_some_and(|n| n.starts_with("launch-failure-"));
+    let previous = path
+        .file_name()
+        .and_then(|n| n.to_str())
+        .is_some_and(|n| n.ends_with(".1"));
     let label = match source {
         Source::Crashes => trf("Crash · {when}", &[("when", &when)]),
+        Source::Build if previous => trf("Previous build · {when}", &[("when", &when)]),
+        Source::Build => trf("Last build · {when}", &[("when", &when)]),
         _ if is_failure => trf("Launch failure · {when}", &[("when", &when)]),
         _ => trf("Launcher · {when}", &[("when", &when)]),
     };
