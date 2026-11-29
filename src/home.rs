@@ -108,6 +108,20 @@ impl Near {
             // Not drawn yet: a first screenful, measured by the next frame.
             0..count.min(across * 12)
         };
+        self.list_of(count, across, tall, gap, built)
+    }
+
+    /// [`Self::list`] with the items to build chosen by the caller (`built`), for a list that
+    /// picks them its own way (the log's, in steps).
+    fn list_of(
+        &self,
+        count: usize,
+        across: usize,
+        tall: f32,
+        gap: f32,
+        built: std::ops::Range<usize>,
+    ) -> (std::ops::Range<usize>, impl FnOnce(Div) -> Div + use<>) {
+        let pitch = tall + gap;
         let bands = |items: usize| items.div_ceil(across) as f32;
         let blank =
             |items: usize| (items > 0).then(|| div().flex_none().h(px(bands(items) * pitch - gap)));

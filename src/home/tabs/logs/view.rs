@@ -171,6 +171,31 @@ fn log_lines(lines: &[(usize, &str)], search: &str) -> Div {
         .child(text)
 }
 
+/// How many lines the log's drawn window moves by at a time.
+const STEP: usize = 64;
+
+/// The lines of `count` to draw: those in view and a whole view more on either side, so a fast
+/// wheel never shows the gap before the next frame, with both ends rounded out to `STEP` lines.
+/// The window, and the text block laid out from it, then stays the same while the view scrolls
+/// within a step, and its layout is reused frame after frame.
+fn log_window(scroll: &ScrollHandle, count: usize) -> Range<usize> {
+    let height = f32::from(scroll.bounds().size.height);
+    if height <= 0. {
+        // Not drawn yet: a first screenful, measured by the next frame.
+        return 0..count.min(STEP);
+    }
+    window_for(f32::from(-scroll.offset().y), height, count)
+}
+
+/// [`log_window`] for a view `height` tall, scrolled `from` down the list.
+pub(super) fn window_for(from: f32, height: f32, count: usize) -> Range<usize> {
+    let view = (height / LINE).ceil() as usize + 1;
+    let top = (from.max(0.) / LINE) as usize;
+    let first = top.saturating_sub(view) / STEP * STEP;
+    let last = (top + 2 * view).div_ceil(STEP) * STEP;
+    first.min(count)..last.min(count)
+}
+
 /// Moves the log by a key: the arrows, Page Up and Down, Home and End. Whether the key was one.
 fn scroll_key(scroll: &ScrollHandle, key: &str) -> bool {
     let (old, max) = (scroll.offset(), scroll.max_offset().y);
@@ -209,7 +234,9 @@ impl Launcher {
             }
             logs.seen.set(now);
         }
-        let (built, place) = view.near.list(&view.scroll, shown.len(), 1, LINE, 0.);
+        let (built, place) =
+            view.near
+                .list_of(shown.len(), 1, LINE, 0., log_window(&scroll, shown.len()));
         let rows = log_lines(&shown[built], logs.search.text().trim());
         let keys = scroll.clone();
         let list = div()

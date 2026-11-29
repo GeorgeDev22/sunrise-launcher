@@ -133,3 +133,29 @@ fn the_build_source_offers_the_last_and_the_previous_build() {
     assert_eq!(label("build.log"), "Last build");
     assert_eq!(label("build.log.1"), "Previous build");
 }
+
+/// The log draws a whole view more on either side of what shows, so a fast wheel never meets
+/// the gap, and moves its window in steps, so scrolling within one lays out nothing new.
+#[test]
+fn the_log_window_covers_a_view_either_side_and_moves_in_steps() {
+    use super::view::window_for;
+    // 400 px of view is 20 lines (21 with the partial one).
+    let at = |from: f32| window_for(from, 400., 10_000);
+    let start = at(0.);
+    assert_eq!(start.start, 0);
+    assert!(start.end >= 42, "{start:?}");
+    // Anywhere in the middle: the view and one more either side are inside the window.
+    for from in [2_000., 2_020., 5_555., 9_990.] {
+        let window = at(from);
+        let top = (from / 20.) as usize;
+        assert!(
+            window.start + 21 <= top && top + 42 <= window.end,
+            "{from} {window:?}"
+        );
+        assert_eq!(window.start % 64, 0);
+    }
+    // Scrolling a line or two keeps the same window: nothing new to lay out.
+    assert_eq!(at(2_000.), at(2_040.));
+    // It never runs past the list.
+    assert_eq!(window_for(0., 400., 10).end, 10);
+}
