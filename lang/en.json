@@ -2736,5 +2736,9 @@
   "{world}: {age}; {mods}.": "{world}: {age}; {mods}.",
   "{world}: {mods}.": "{world}: {mods}.",
   "↑ ↓ to move · Enter to open · Esc to close": "↑ ↓ to move · Enter to open · Esc to close",
-  "Put {mod} in {folder} as the .smod `cargo sunrise-mod build` packs from its source.": "Put {mod} in {folder} as the .smod `cargo sunrise-mod build` packs from its source."
+  "Put {mod} in {folder} as the .smod `cargo sunrise-mod build` packs from its source.": "Put {mod} in {folder} as the .smod `cargo sunrise-mod build` packs from its source.",
+  "REQUIRED LIBRARIES": "REQUIRED LIBRARIES",
+  "Required by {mods}": "Required by {mods}",
+  "A verified native package file couldn't be copied. The build wasn't installed.": "A verified native package file couldn't be copied. The build wasn't installed.",
+  "SUNRISE EXTRAS": "SUNRISE EXTRAS"
 }

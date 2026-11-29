@@ -297,12 +297,22 @@ pub enum BlameKind {
     Features,
 }
 
+/// One non-library package file emitted by `sunrise-native-build` (`Event::Built.packages`)
+/// to be installed unflattened under the published build folder.
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+pub(super) struct PackageFile {
+    pub source: PathBuf,
+    pub relative: PathBuf,
+}
+
 /// What a build made.
 #[derive(Debug, Deserialize)]
 pub(super) struct Built {
     pub route: CheckRoute,
     pub binary: PathBuf,
     pub libraries: Vec<PathBuf>,
+    #[serde(default)]
+    pub packages: Vec<PackageFile>,
     pub mods: Vec<String>,
     pub records: Vec<LibraryRecord>,
     pub internals: BTreeMap<String, Value>,

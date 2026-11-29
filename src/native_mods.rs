@@ -331,15 +331,11 @@ fn blamed_text(failed: tool::Failure) -> String {
                 &[("error", &failed.error)],
             );
         }
-        // A build script refused by a tool made before mods could run them: map to the typed
-        // refusal so the UI still identifies the affected mod without rejecting scripts in newer tools.
+        // A build script refused by a tool made before mods could run them: blame the mod's
+        // compile step so the UI still identifies it without carrying a retired Refusal variant.
         Some(tool::Blame {
             mod_id,
-            kind: tool::BlameKind::BuildScript,
-        }) => Refusal::BuildScript { mod_id }.to_string(),
-        Some(tool::Blame {
-            mod_id,
-            kind: tool::BlameKind::Compile,
+            kind: tool::BlameKind::Compile | tool::BlameKind::BuildScript,
         }) => failure(&compiling_mod(&mod_id), tr("see the build log"), &[], &[]),
         Some(tool::Blame {
             mod_id,
@@ -404,17 +400,14 @@ fn lock_missing_manifests(
 /// that held something before and fails with a plain tool failure or outputs that don't verify,
 /// once the compiler tree is proved gone, is emptied and built cold one more time
 /// (`retry_cold` allows it once).
-fn run_compile_attempt(
+fn run_compile_attempt<T>(
     attempt: &CompileAttempt<'_, '_>,
     workspace: &mut workspace::Workspace,
     mut before_build: impl FnMut(&Path) -> Result<(), Failed>,
     on_mod: &dyn Fn(&str, usize, usize),
     blame: impl Fn(tool::Failure) -> Failed,
-    mut verify: impl FnMut(
-        &workspace::Workspace,
-        &tool::Built,
-    ) -> Result<Vec<workspace::Library>, String>,
-) -> Result<(tool::Built, Vec<workspace::Library>), Failed> {
+    mut verify: impl FnMut(&workspace::Workspace, &tool::Built) -> Result<T, String>,
+) -> Result<(tool::Built, T), Failed> {
     lock_missing_manifests(attempt, workspace)?;
     loop {
         let work = workspace.work();
@@ -1192,13 +1185,10 @@ pub fn compile_failed_mod<'a>(error: &str, ids: &'a [String]) -> Option<&'a Stri
 /// holds that refusal word for word (the build log keeps it).
 pub fn refused_mod<'a>(error: &str, ids: &'a [String]) -> Option<(&'a String, Refusal)> {
     ids.iter().find_map(|id| {
-        [
-            Refusal::BuildScript { mod_id: id.clone() },
-            Refusal::Features { mod_id: id.clone() },
-        ]
-        .into_iter()
-        .find(|refusal| error.contains(&refusal.to_string()))
-        .map(|refusal| (id, refusal))
+        let refusal = Refusal::Features { mod_id: id.clone() };
+        error
+            .contains(&refusal.to_string())
+            .then_some((id, refusal))
     })
 }
 
@@ -2353,7 +2343,7 @@ fn build_stages(
             cancellation,
             staging: options.staging,
         };
-        let (built, libraries) = run_compile_attempt(
+        let (built, (libraries, packages)) = run_compile_attempt(
             &attempt,
             &mut workspace,
             |work| {
@@ -2382,7 +2372,7 @@ fn build_stages(
             },
             blame,
             |workspace, built| {
-                workspace
+                let libraries = workspace
                     .verify_outputs(
                         built,
                         &game,
@@ -2391,7 +2381,11 @@ fn build_stages(
                         &revision,
                         mods.iter().map(|bundle| &bundle.manifest),
                     )
-                    .map_err(|error| error.to_string())
+                    .map_err(|error| error.to_string())?;
+                let packages = workspace
+                    .verify_packages(built, &game)
+                    .map_err(|error| error.to_string())?;
+                Ok((libraries, packages))
             },
         )?;
         let work = workspace.work();
@@ -2419,6 +2413,7 @@ fn build_stages(
             target,
             &verified_binary,
             &libraries,
+            &packages,
             &about(built.route.name(), &built.internals, &built.records),
             &ordered,
             cancellation,
@@ -3512,6 +3507,7 @@ mod tests {
             Target::Client,
             &binary,
             &[],
+            &[],
             &serde_json::json!({"base": base, "sunrise": "0".repeat(40), "target": "client"}),
             &[],
             &Cancellation::default(),
@@ -4226,7 +4222,7 @@ mod tests {
     }
 
     /// The tool of a game build made before mods could run build scripts still blames one: its
-    /// failure maps to `Refusal::BuildScript` so the UI identifies the affected mod.
+    /// failure identifies the affected mod through its compile step and preserves the tool error.
     #[test]
     fn an_older_tools_build_script_blame_reads_as_its_error() {
         let error = "E_NATIVE_BUILD_SCRIPT: scripted has a build script".to_string();
@@ -4235,12 +4231,9 @@ mod tests {
             error: error.clone(),
             blame: Some(blame),
         });
-        let expected = Refusal::BuildScript {
-            mod_id: "scripted".into(),
-        };
-        assert_eq!(text, format!("{expected}\n\n{error}"));
+        assert!(text.ends_with(&error), "{text}");
         let ids = vec!["scripted".to_string()];
-        assert_eq!(refused_mod(&text, &ids), Some((&ids[0], expected)));
+        assert_eq!(compile_failed_mod(&text, &ids), Some(&ids[0]));
     }
 
     #[test]
@@ -4866,6 +4859,7 @@ mod tests {
             version,
             Target::Server,
             &binary,
+            &[],
             &[],
             &serde_json::json!({"target":"server"}),
             &[bundle],
@@ -5516,9 +5510,7 @@ printf ']}}\n'
             matches!(refused_mod(&refused, &ids), Some((id, Refusal::Features { .. })) if id == "maps")
         );
         let script = blamed_text(blamed(tool::BlameKind::BuildScript));
-        assert!(
-            matches!(refused_mod(&script, &ids), Some((id, Refusal::BuildScript { .. })) if id == "maps")
-        );
+        assert_eq!(compile_failed_mod(&script, &ids), Some(&ids[1]));
         let none = blamed_text(tool::Failure::from("no mod named".to_string()));
         assert_eq!(
             (
