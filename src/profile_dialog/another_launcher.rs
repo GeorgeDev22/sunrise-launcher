@@ -234,38 +234,26 @@ impl Launcher {
         grid
     }
 
-    /// The pick's name and launcher, and the way back to the list.
-    fn import_head(&mut self, from: &Foreign, cx: &mut Context<Self>) -> Div {
+    /// The pick's name and launcher (Back, in the footer, goes to the list).
+    fn import_head(&self, from: &Foreign) -> Div {
         let p = palette();
-        div()
-            .flex()
-            .items_center()
-            .gap(px(8.))
-            .child(
-                div()
-                    .flex_1()
-                    .min_w_0()
-                    .flex()
-                    .items_baseline()
-                    .gap(px(8.))
-                    .text_size(px(tokens::LABEL))
-                    .child(div().truncate().child(from.name.clone()))
-                    .child(
-                        div()
-                            .flex_none()
-                            .text_size(px(tokens::SMALL))
-                            .text_color(rgb(p.muted))
-                            .child(from.launcher.clone()),
-                    ),
-            )
-            .child(
-                link("new-import-change", tr("Choose another")).on_click(cx.listener(
-                    |this, _, _, cx| {
-                        this.profile_back();
-                        cx.notify();
-                    },
-                )),
-            )
+        div().flex().items_center().gap(px(8.)).child(
+            div()
+                .flex_1()
+                .min_w_0()
+                .flex()
+                .items_baseline()
+                .gap(px(8.))
+                .text_size(px(tokens::LABEL))
+                .child(div().truncate().child(from.name.clone()))
+                .child(
+                    div()
+                        .flex_none()
+                        .text_size(px(tokens::SMALL))
+                        .text_color(rgb(p.muted))
+                        .child(from.launcher.clone()),
+                ),
+        )
     }
 
     /// "What to import": the pick, then a tick for each thing it has, with how many, and the
@@ -281,7 +269,7 @@ impl Launcher {
         // Play time comes along whenever the launcher kept one: it is no choice of its own.
         let shown: Vec<usize> = (1..LABELS.len()).filter(|n| is_on(offered, *n)).collect();
         let all_on = shown.iter().all(|n| is_on(options, *n));
-        let head = self.import_head(from, cx);
+        let head = self.import_head(from);
         let header = div()
             .flex()
             .items_center()
