@@ -4,7 +4,7 @@ use super::*;
 
 /// Takes the Play waiting for `tag`'s install, when `tag` is what finished. Another install
 /// finishing first leaves it where it is, still waiting for its own.
-pub(super) fn take_waiting_for<T>(slot: &mut Option<(T, String)>, tag: &str) -> Option<T> {
+pub(crate) fn take_waiting_for<T>(slot: &mut Option<(T, String)>, tag: &str) -> Option<T> {
     if slot.as_ref().is_some_and(|(_, wanted)| wanted == tag) {
         slot.take().map(|(waiting, _)| waiting)
     } else {
@@ -13,14 +13,14 @@ pub(super) fn take_waiting_for<T>(slot: &mut Option<(T, String)>, tag: &str) -> 
 }
 
 /// Whether the build `target` names is installed.
-pub(super) fn on_disk(target: Option<&str>) -> bool {
+pub(crate) fn on_disk(target: Option<&str>) -> bool {
     target.is_some_and(|tag| backend::installed().iter().any(|found| found == tag))
 }
 
 impl Launcher {
     /// The release list has just arrived: a Play that was pressed while it loaded goes on by
     /// itself, or says why the list is missing.
-    pub(super) fn resume_after_release_list(&mut self) {
+    pub(crate) fn resume_after_release_list(&mut self) {
         let Some(intent) = self.ui.after_list.take() else {
             return;
         };
@@ -32,7 +32,7 @@ impl Launcher {
 
     /// Whether a pressed Play has to wait for the release list: no build to play is on disk
     /// and none can be picked from a list that is still loading.
-    pub(super) fn waits_for_release_list(&self, target: Option<&str>) -> bool {
+    pub(crate) fn waits_for_release_list(&self, target: Option<&str>) -> bool {
         !on_disk(target) && matches!(self.releases, Load::Loading)
     }
 }

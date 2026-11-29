@@ -37,7 +37,7 @@ pub use edit::*;
 pub use foreign::{
     create_importing, find_import, import_from, import_launchers, import_launchers_in,
     import_sources, import_sources_in, read_import_folder, Contents as ImportContents, Foreign,
-    ImportLauncher, Progress as ImportProgress,
+    HorizonFolders, ImportLauncher, Progress as ImportProgress,
 };
 pub use groups::{
     collapse_group, fold_profiles, group_choices, group_names, move_group, move_group_options,

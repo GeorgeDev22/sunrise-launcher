@@ -138,7 +138,7 @@ impl Launcher {
                 self.servers.problem = None;
                 self.servers.create = None;
                 self.navigate(crate::frame::Page::Home);
-                self.play_game(crate::launcher_play::PlayDestination::Home);
+                self.play_from_home();
             }
             fix => self.fix(fix, cx),
         }

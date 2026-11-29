@@ -748,7 +748,7 @@ impl Launcher {
             // Play is the install action while the chosen build isn't the one played.
             self.switch_to_chosen_build();
         } else {
-            self.play_game(crate::launcher_play::PlayDestination::Home);
+            self.play_from_home();
         }
     }
 
@@ -964,3 +964,4 @@ impl Launcher {
 mod stop_game;
 #[cfg(test)]
 mod tests;
+pub(crate) mod waiting;

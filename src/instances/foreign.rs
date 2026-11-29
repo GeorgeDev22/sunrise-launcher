@@ -148,17 +148,25 @@ impl ImportLauncher {
     }
 }
 
-/// The launchers whose folders are on this computer, in `sources::known_folders` order. Only
-/// whether each folder is there is looked at (and a launcher's own game folder, whether it holds
-/// anything), so it is quick; [`import_from`] reads one.
-pub fn import_launchers() -> Vec<ImportLauncher> {
-    let horizon = crate::carry_over::horizon_roots().map(|roots| ImportLauncher {
+/// The launchers whose folders are on this computer: Horizon (this launcher's earlier name) first
+/// when the caller found its `horizon` folders, then the others in `sources::known_folders` order.
+/// Only whether each folder is there is looked at (and a launcher's own game folder, whether it
+/// holds anything), so it is quick; [`import_from`] reads one.
+pub fn import_launchers(horizon: Option<HorizonFolders>) -> Vec<ImportLauncher> {
+    let horizon = horizon.map(|folders| ImportLauncher {
         name: launchers::HORIZON,
-        roots: vec![roots.game, roots.launcher],
+        roots: vec![folders.game, folders.launcher],
     });
     let others =
         Folders::current().map_or_else(Vec::new, |f| import_launchers_in(Os::current(), &f));
     horizon.into_iter().chain(others).collect()
+}
+
+/// Where the earlier Horizon launcher keeps its game folder and its own files, as
+/// `carry_over::horizon_roots` finds them.
+pub struct HorizonFolders {
+    pub game: PathBuf,
+    pub launcher: PathBuf,
 }
 
 /// [`import_launchers`] for `os` and `folders`.

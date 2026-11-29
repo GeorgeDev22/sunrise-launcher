@@ -54,7 +54,14 @@ impl ImportState {
     /// A start from another launcher: the launchers on this computer, none chosen yet.
     pub(super) fn looking() -> Self {
         Self {
-            launchers: instances::import_launchers(),
+            launchers: instances::import_launchers(
+                sunrise_launcher::carry_over::horizon_roots().map(|roots| {
+                    instances::HorizonFolders {
+                        game: roots.game,
+                        launcher: roots.launcher,
+                    }
+                }),
+            ),
             ..Self::default()
         }
     }

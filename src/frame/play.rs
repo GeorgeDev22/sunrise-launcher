@@ -3,6 +3,11 @@
 use super::*;
 
 impl Launcher {
+    /// Play, with Home as where its outcome is shown.
+    pub(crate) fn play_from_home(&mut self) {
+        self.play_game(launcher_play::PlayDestination::Home);
+    }
+
     /// Also called for world and server destinations. Never send a destination through the
     /// legacy shortcuts, which skip some of the checks on the main Play action.
     pub(crate) fn play_game(&mut self, destination: launcher_play::PlayDestination) {

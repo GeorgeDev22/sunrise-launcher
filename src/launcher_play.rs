@@ -1,8 +1,6 @@
 //! Installing and removing builds, preparing and starting the game, and the accounts' sign-in.
 use super::*;
 
-mod waiting;
-
 /// Who and what Play was accepted for, before any install, preparation or build.
 #[derive(Clone)]
 pub(crate) struct PlayIntent {
@@ -246,9 +244,12 @@ impl Launcher {
                     self.perf.record_since("launcher.install_ms", started);
                 }
                 // Only this build's own install ends its Play's wait; a failed one drops it.
-                let resume = waiting::take_waiting_for(&mut self.ui.after_install, &tag)
-                    .filter(|_| result.is_ok())
-                    .map(|intent| (intent, tag.clone()));
+                let resume = crate::launch_state::waiting::take_waiting_for(
+                    &mut self.ui.after_install,
+                    &tag,
+                )
+                .filter(|_| result.is_ok())
+                .map(|intent| (intent, tag.clone()));
                 match result {
                     Ok(()) if repair || receipt_only => {}
                     Ok(()) => {
@@ -488,7 +489,7 @@ impl Launcher {
         // The list is here and holds nothing for this profile: the banner offers the chooser.
         if release.is_none()
             && matches!(self.releases, Load::Ready(_))
-            && !waiting::on_disk(target.as_deref())
+            && !crate::launch_state::waiting::on_disk(target.as_deref())
         {
             self.ui.no_build_match = true;
             return;
