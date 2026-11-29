@@ -431,6 +431,43 @@ pub(crate) fn skeleton_cards(columns: usize, rows: usize) -> AnyElement {
             }
             row
         }));
+    breathing(list)
+}
+
+/// A placeholder in the shape of a list row: a small tile, a name and a muted line.
+fn skeleton_row() -> Div {
+    div()
+        .flex()
+        .items_center()
+        .gap(px(10.))
+        .h(px(44.))
+        .px(px(8.))
+        .child(bone(px(28.), 28.))
+        .child(
+            div()
+                .flex_1()
+                .flex()
+                .flex_col()
+                .gap(px(6.))
+                .child(bone(relative(0.35), 11.))
+                .child(bone(relative(0.6), 9.)),
+        )
+}
+
+/// Placeholder rows for a short list that is still loading, breathing like the cards.
+pub(crate) fn skeleton_rows(rows: usize) -> AnyElement {
+    breathing(
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(1.))
+            .w_full()
+            .children((0..rows).map(|_| skeleton_row())),
+    )
+}
+
+/// `list` breathing gently, or held still under reduced motion.
+fn breathing(list: Div) -> AnyElement {
     if motion::still() {
         return list.opacity(0.7).into_any_element();
     }

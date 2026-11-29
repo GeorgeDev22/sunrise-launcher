@@ -14,6 +14,26 @@ const MAX_ENTRIES: usize = 5000;
 const OFFICIAL: &str = "the official launcher";
 const OFFICIAL_NAME: &str = "Minecraft Launcher";
 
+/// `launcher` as `sources` spells it, as it is shown: the official launcher by its name.
+pub(super) fn shown_name(launcher: &str) -> &str {
+    if launcher == OFFICIAL {
+        OFFICIAL_NAME
+    } else {
+        launcher
+    }
+}
+
+/// Whether `root` may hold profiles of `launcher` worth showing it for. A launcher whose root is
+/// the game folder itself is read on the spot (one folder, quick): an empty `.minecraft` is no
+/// launcher to offer. The others' profiles are read once the launcher is chosen.
+pub(super) fn worth_listing(launcher: &str, root: &Path) -> bool {
+    match launcher {
+        "Prism Launcher" | "MultiMC" | "Modrinth App" | "ATLauncher" | "GDLauncher"
+        | "CurseForge" => true,
+        _ => !read_launcher(launcher, root).is_empty(),
+    }
+}
+
 /// The profiles of `launcher` whose files are in `root`.
 pub(super) fn read_launcher(launcher: &str, root: &Path) -> Vec<Foreign> {
     match launcher {

@@ -338,3 +338,20 @@ fn a_linked_folder_is_not_followed_out_of_the_source() {
     assert!(!made.home.join("resourcepacks").exists());
     assert!(made.home.join("saves/World/level.dat").is_file());
 }
+
+#[test]
+fn launchers_are_listed_once_each_with_every_folder_they_are_in_and_empty_ones_not() {
+    let root = tempfile::tempdir().expect("a folder");
+    let r = root.path();
+    game(&r.join("home/.minecraft"));
+    // A game folder with nothing in it is no launcher to offer.
+    fs::create_dir_all(r.join("home/.dawn")).expect("a folder");
+    fs::create_dir_all(r.join("data/PrismLauncher")).expect("a folder");
+    fs::create_dir_all(r.join("home/.var/app/org.prismlauncher.PrismLauncher/data/PrismLauncher"))
+        .expect("a folder");
+    let launchers = import_launchers_in(Os::Linux, &folders(r));
+    let names: Vec<&str> = launchers.iter().map(ImportLauncher::name).collect();
+    assert_eq!(names, ["Minecraft Launcher", "Prism Launcher"]);
+    assert_eq!(launchers[1].roots.len(), 2);
+    assert_eq!(launchers[1].folder(), r.join("data/PrismLauncher"));
+}

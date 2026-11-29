@@ -14,6 +14,9 @@ impl gpui::AssetSource for Assets {
                 "../assets/media/banner-light.svg"
             ))));
         }
+        if let Some(bytes) = crate::profile_dialog::launcher_logo_asset(path) {
+            return Ok(Some(Cow::Borrowed(bytes)));
+        }
         if let Some(bytes) = crate::home::banner_art_asset(path) {
             return Ok(Some(Cow::Borrowed(bytes)));
         }

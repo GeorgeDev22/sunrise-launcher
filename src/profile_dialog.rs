@@ -10,6 +10,9 @@ pub(crate) mod another_launcher;
 mod copy_box;
 mod menus;
 mod side;
+mod start;
+
+pub(crate) use start::launcher_logo_asset;
 
 /// The new-profile dialog's height with the copy box open.
 const STEADY_HEIGHT: f32 = 516.;
@@ -18,8 +21,6 @@ impl Launcher {
     pub(super) fn new_profile(&mut self, cx: &mut Context<Self>) {
         self.servers.text(Field::InstanceName).set(String::new());
         self.servers.text(Field::InstanceGroup).set(String::new());
-        self.focus_handle(Field::InstanceName, cx);
-        self.servers.focus_soon = Some(Field::InstanceName);
         self.instances.dialog = Some(InstanceDialog {
             editing: None,
             copy: None,
@@ -37,8 +38,21 @@ impl Launcher {
             discarding: false,
             menu: None,
             naming_group: false,
+            choosing: true,
+            stepped: true,
         });
         cx.notify();
+    }
+
+    /// The form straight away, with no first step to go back to: a duplicate starts there.
+    pub(super) fn new_profile_form(&mut self, cx: &mut Context<Self>) {
+        self.new_profile(cx);
+        if let Some(d) = self.instances.dialog.as_mut() {
+            d.choosing = false;
+            d.stepped = false;
+        }
+        self.focus_handle(Field::InstanceName, cx);
+        self.servers.focus_soon = Some(Field::InstanceName);
     }
 
     /// The same dialog for a profile that exists: its name, group and icon. Its build stays
@@ -65,6 +79,8 @@ impl Launcher {
             discarding: false,
             menu: None,
             naming_group: false,
+            choosing: false,
+            stepped: false,
         });
         cx.notify();
     }
@@ -74,6 +90,11 @@ impl Launcher {
         if d.discarding {
             return Some(self.discard_profile_sheet(cx));
         }
+        if let Some(step) = self.start_step() {
+            return Some(self.start_sheet(step, cx));
+        }
+        let d = self.instances.dialog.as_ref()?;
+        let back = d.stepped && d.editing.is_none();
         let (busy, copying, editing, error) = (
             d.busy,
             d.copy.is_some(),
@@ -118,7 +139,6 @@ impl Launcher {
                     .child(self.profile_build_row(cx).flex_1().min_w_0())
                     .child(self.profile_start_row(cx).flex_1().min_w_0()),
             );
-            body = body.children(self.import_prompt(cx));
             body = body.children(self.copy_box(cx));
             body = body.children(self.import_body(cx));
             body = body.children(self.import_progress(cx));
@@ -148,7 +168,7 @@ impl Launcher {
                     .child(e)
             }))
             .child(div().flex_1())
-            .child(self.profile_dialog_foot(editing, busy, ready, why_not, cx));
+            .child(self.profile_dialog_foot(back, editing, busy, ready, why_not, cx));
         let naming = self
             .instances
             .dialog
@@ -459,9 +479,10 @@ impl Launcher {
         )
     }
 
-    /// A rule, then Cancel and Create (or Save).
+    /// A rule, then Back (to the first step), Cancel and Create (or Save).
     fn profile_dialog_foot(
         &self,
+        back: bool,
         editing: bool,
         busy: bool,
         ready: bool,
@@ -477,7 +498,11 @@ impl Launcher {
             .px(px(24.))
             .py(px(14.))
             .border_t_1()
-            .border_color(rgb(palette().divider));
+            .border_color(rgb(palette().divider))
+            .when(back, |d| {
+                d.child(start::back_button(cx).when(busy, |b| b.opacity(0.45)))
+                    .child(div().flex_1())
+            });
         row.child(
             secondary("new-cancel", tr("Cancel")).on_click(cx.listener(|this, _, _, cx| {
                 this.close_instance_dialog();

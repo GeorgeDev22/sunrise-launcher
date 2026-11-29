@@ -3013,9 +3013,6 @@
   "Import shader packs": "Import shader packs",
   "Import servers": "Import servers",
   "Choose a game folder": "Choose a game folder",
-  "Search other launchers": "Search other launchers",
-  "Find another folder…": "Find another folder…",
-  "Looking for other launchers…": "Looking for other launchers…",
   "No other launchers found on this computer.": "No other launchers found on this computer.",
   "No profile matches your search.": "No profile matches your search.",
   "What to import": "What to import",
@@ -3140,5 +3137,17 @@
   "Couldn't restore {name}: {error}": "Couldn't restore {name}: {error}",
   "Open in normal window": "Open in normal window",
   "Skin {n}": "Skin {n}",
-  "Default skins appear once the game is downloaded.": "Default skins appear once the game is downloaded."
+  "Default skins appear once the game is downloaded.": "Default skins appear once the game is downloaded.",
+  "How do you want to start?": "How do you want to start?",
+  "Choose the launcher your profile is in.": "Choose the launcher your profile is in.",
+  "Start fresh": "Start fresh",
+  "Empty, or a copy of a profile you have": "Empty, or a copy of a profile you have",
+  "Worlds, options and packs": "Worlds, options and packs",
+  "Looking for profiles…": "Looking for profiles…",
+  "Search profiles": "Search profiles",
+  "Another folder…": "Another folder…",
+  "Nothing to import here.": "Nothing to import here.",
+  "Choose a folder…": "Choose a folder…",
+  "No profiles in {launcher}": "No profiles in {launcher}",
+  "None of its profiles has worlds, options or packs. If yours is somewhere else, choose its folder.": "None of its profiles has worlds, options or packs. If yours is somewhere else, choose its folder."
 }

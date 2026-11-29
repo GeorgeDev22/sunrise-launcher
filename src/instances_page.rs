@@ -33,6 +33,10 @@ pub(super) struct InstanceDialog {
     pub(super) menu: Option<DialogMenu>,
     /// The "New group" popup is open over the dialog.
     pub(super) naming_group: bool,
+    /// On the first step, how to start (`profile_dialog/start.rs`).
+    pub(super) choosing: bool,
+    /// It opened on that step, so the form has a Back to it.
+    pub(super) stepped: bool,
 }
 
 /// The dropdowns of the profile dialog.

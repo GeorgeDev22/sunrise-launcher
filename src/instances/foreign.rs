@@ -122,16 +122,77 @@ pub fn import_sources() -> Vec<Foreign> {
 
 /// [`import_sources`] for `os` and `folders`, never listing a game folder inside `own`.
 pub fn import_sources_in(os: Os, folders: &Folders, own: &[PathBuf]) -> Vec<Foreign> {
-    let own: Vec<PathBuf> = own.iter().filter_map(|p| p.canonicalize().ok()).collect();
-    let mut seen: Vec<PathBuf> = Vec::new();
-    let mut found = Vec::new();
+    let roots = import_launchers_in(os, folders)
+        .into_iter()
+        .flat_map(|l| l.roots.into_iter().map(move |root| (l.name, root)));
+    read_roots(roots, own)
+}
+
+/// A launcher found on this computer, before its profiles are read: its name as `sources`
+/// spells it, and the folders it keeps them in.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ImportLauncher {
+    name: &'static str,
+    roots: Vec<PathBuf>,
+}
+
+impl ImportLauncher {
+    /// Its name as shown: "Prism Launcher".
+    pub fn name(&self) -> &str {
+        launchers::shown_name(self.name)
+    }
+
+    /// The first folder it was found in.
+    pub fn folder(&self) -> &Path {
+        &self.roots[0]
+    }
+}
+
+/// The launchers whose folders are on this computer, in `sources::known_folders` order. Only
+/// whether each folder is there is looked at (and a launcher's own game folder, whether it holds
+/// anything), so it is quick; [`import_from`] reads one.
+pub fn import_launchers() -> Vec<ImportLauncher> {
+    Folders::current().map_or_else(Vec::new, |f| import_launchers_in(Os::current(), &f))
+}
+
+/// [`import_launchers`] for `os` and `folders`.
+pub fn import_launchers_in(os: Os, folders: &Folders) -> Vec<ImportLauncher> {
+    let mut found: Vec<ImportLauncher> = Vec::new();
     let known = sources::known_folders(os, folders)
         .into_iter()
         .chain(sources::import_only_folders(os, folders));
-    for (launcher, root) in known {
-        if !root.is_dir() {
-            continue;
+    let listed = known.filter(|(name, root)| root.is_dir() && launchers::worth_listing(name, root));
+    for (name, root) in listed {
+        match found.iter_mut().find(|l| l.name == name) {
+            Some(launcher) => launcher.roots.push(root),
+            None => found.push(ImportLauncher {
+                name,
+                roots: vec![root],
+            }),
         }
+    }
+    found
+}
+
+/// The profiles of `launcher`, by name. Sunrise's own game folder is left out.
+pub fn import_from(launcher: &ImportLauncher) -> Vec<Foreign> {
+    let roots = launcher
+        .roots
+        .iter()
+        .map(|root| (launcher.name, root.clone()));
+    read_roots(roots, &[backend::game_home()])
+}
+
+/// The profiles in each launcher folder of `roots`, each launcher's by name, every game folder
+/// once and none inside `own`.
+fn read_roots(
+    roots: impl Iterator<Item = (&'static str, PathBuf)>,
+    own: &[PathBuf],
+) -> Vec<Foreign> {
+    let own: Vec<PathBuf> = own.iter().filter_map(|p| p.canonicalize().ok()).collect();
+    let mut seen: Vec<PathBuf> = Vec::new();
+    let mut found = Vec::new();
+    for (launcher, root) in roots {
         let mut batch = launchers::read_launcher(launcher, &root);
         batch.sort_by_cached_key(|f| f.name.to_lowercase());
         for entry in batch {

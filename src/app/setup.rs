@@ -257,8 +257,12 @@ impl Launcher {
         }
         this.reload_instances();
         // SUNRISE_LAUNCHER_PAGE opens a page at start (tools and screenshots of a page).
+        // `new-profile` opens the New profile dialog over Home.
         if let Ok(asked) = std::env::var("SUNRISE_LAUNCHER_PAGE") {
-            this.open_named_page(&asked);
+            match asked.as_str() {
+                "new-profile" => this.new_profile(cx),
+                _ => this.open_named_page(&asked),
+            }
         }
         if this.bench.is_some() {
             this.perf.keep_local_log(false);

@@ -321,7 +321,7 @@ impl Launcher {
 
     /// The New profile dialog, set to copy `profile`.
     fn duplicate_profile(&mut self, profile: &Instance, cx: &mut Context<Self>) {
-        self.new_profile(cx);
+        self.new_profile_form(cx);
         let preview = instances::CopyPreview::read(profile);
         if let Some(d) = self.instances.dialog.as_mut() {
             match preview {

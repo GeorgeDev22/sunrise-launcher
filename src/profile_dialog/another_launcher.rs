@@ -25,9 +25,6 @@ const LABELS: [&str; 7] = [
     i18n::tr_key("Import servers"),
 ];
 
-/// The most rows the list shows before it scrolls.
-const LIST_HEIGHT: f32 = 176.;
-
 /// The dialog's state while it starts from another launcher.
 #[derive(Default)]
 pub(crate) struct ImportState {
@@ -37,11 +34,24 @@ pub(crate) struct ImportState {
     pub(crate) picked: Option<usize>,
     /// What of it to bring.
     pub(crate) options: CopyOptions,
+    /// The launchers on this computer (`start.rs`), and the one whose profiles are shown.
+    pub(super) launchers: Vec<instances::ImportLauncher>,
+    pub(super) launcher: Option<usize>,
+    /// Counts the launchers opened, so a read that ends after another was opened is dropped.
+    pub(super) scan: u64,
     /// The name the pick put in the name field: a name the player typed over it is kept.
     prefilled: Option<String>,
 }
 
 impl ImportState {
+    /// A start from another launcher: the launchers on this computer, none chosen yet.
+    pub(super) fn looking() -> Self {
+        Self {
+            launchers: instances::import_launchers(),
+            ..Self::default()
+        }
+    }
+
     /// The profile chosen.
     pub(crate) fn chosen(&self) -> Option<&Foreign> {
         self.found.as_ref()?.get(self.picked?)
@@ -56,7 +66,7 @@ pub(crate) struct Importing {
 }
 
 /// A profile's muted line: its game version, its worlds and when it was last played.
-fn details(f: &Foreign) -> String {
+pub(super) fn details(f: &Foreign) -> String {
     let mut parts: Vec<String> = Vec::new();
     parts.extend(f.version.clone());
     parts.push(match f.contents.worlds {
@@ -90,7 +100,8 @@ fn count_of(f: &Foreign, n: usize) -> String {
 }
 
 impl Launcher {
-    /// Start from another launcher: the list is looked for in the background.
+    /// Start from another launcher: which launchers are here is quick to see; each one's
+    /// profiles are read once it is chosen (`start.rs`).
     pub(super) fn import_start(&mut self, cx: &mut Context<Self>) {
         self.servers.text(Field::ImportSearch).set(String::new());
         let Some(d) = self.instances.dialog.as_mut().filter(|d| !d.busy) else {
@@ -99,31 +110,13 @@ impl Launcher {
         d.copy = None;
         d.error = None;
         d.menu = None;
-        d.import = Some(ImportState::default());
-        let found = cx
-            .background_executor()
-            .spawn(async { instances::import_sources() });
-        cx.spawn(async move |this, cx| {
-            let found = found.await;
-            let _ = this.update(cx, |this, cx| {
-                let state = this
-                    .instances
-                    .dialog
-                    .as_mut()
-                    .and_then(|d| d.import.as_mut());
-                if let Some(state) = state.filter(|s| s.found.is_none()) {
-                    state.found = Some(found);
-                }
-                cx.notify();
-            });
-        })
-        .detach();
+        d.import = Some(ImportState::looking());
         cx.notify();
     }
 
     /// Picks the profile at `index` of the list: its things are offered, all ticked, and the name
     /// field is filled with its name unless the player typed another.
-    fn import_pick(&mut self, index: usize) {
+    pub(super) fn import_pick(&mut self, index: usize) {
         let Some(state) = self
             .instances
             .dialog
@@ -157,224 +150,12 @@ impl Launcher {
         }
     }
 
-    /// Back from a pick to the list.
-    fn import_unpick(&mut self) {
-        if let Some(state) = self
-            .instances
-            .dialog
-            .as_mut()
-            .and_then(|d| d.import.as_mut())
-        {
-            state.picked = None;
-        }
-    }
-
-    /// Asks for a folder and reads it like a launcher's own profile; it joins the list and is
-    /// picked.
-    fn import_find_folder(&mut self, cx: &mut Context<Self>) {
-        let paths = cx.prompt_for_paths(gpui::PathPromptOptions {
-            files: false,
-            directories: true,
-            multiple: false,
-            prompt: Some(tr("Choose a game folder").into()),
-        });
-        cx.spawn(async move |this, cx| {
-            let Ok(Ok(Some(paths))) = paths.await else {
-                return;
-            };
-            let Some(path) = paths.into_iter().next() else {
-                return;
-            };
-            let read = cx
-                .background_executor()
-                .spawn(async move { instances::read_import_folder(&path) })
-                .await;
-            let _ = this.update(cx, |this, cx| {
-                match read {
-                    Ok(from) => this.import_add(from),
-                    Err(error) => {
-                        if let Some(d) = this.instances.dialog.as_mut() {
-                            d.error = Some(error);
-                        }
-                    }
-                }
-                cx.notify();
-            });
-        })
-        .detach();
-    }
-
-    /// Adds a profile read from a folder to the list (once) and picks it.
-    fn import_add(&mut self, from: Foreign) {
-        let Some(state) = self
-            .instances
-            .dialog
-            .as_mut()
-            .and_then(|d| d.import.as_mut())
-        else {
-            return;
-        };
-        let found = state.found.get_or_insert_with(Vec::new);
-        let index = match found.iter().position(|f| f.folder == from.folder) {
-            Some(index) => index,
-            None => {
-                found.push(from);
-                found.len() - 1
-            }
-        };
-        self.import_pick(index);
-    }
-
-    /// The dialog body while a launcher is the start: its list, or the pick's box.
+    /// The dialog body once a launcher's profile is picked: what of it to import.
     pub(super) fn import_body(&mut self, cx: &mut Context<Self>) -> Option<AnyElement> {
         let state = self.instances.dialog.as_ref()?.import.as_ref()?;
-        let chosen = state.chosen().cloned();
+        let from = state.chosen()?.clone();
         let options = state.options;
-        let found = state.found.clone();
-        Some(match chosen {
-            Some(from) => self.import_box(&from, options, cx),
-            None => self.import_list(found, cx),
-        })
-    }
-
-    /// The search over the profiles found, a button for a folder by hand, and the profiles by
-    /// launcher.
-    fn import_list(&mut self, found: Option<Vec<Foreign>>, cx: &mut Context<Self>) -> AnyElement {
-        let p = palette();
-        let query = self
-            .servers
-            .value(Field::ImportSearch)
-            .trim()
-            .to_lowercase();
-        let search = self.field(Field::ImportSearch, tr("Search other launchers"), 300., cx);
-        let top = div()
-            .flex()
-            .items_center()
-            .gap(px(8.))
-            .child(div().flex_1().min_w_0().child(search.w_full().min_w_0()))
-            .child(
-                secondary("new-import-folder", tr("Find another folder…")).on_click(cx.listener(
-                    |this, _, _, cx| {
-                        this.import_find_folder(cx);
-                        cx.notify();
-                    },
-                )),
-            );
-        let mut list = div()
-            .id("new-import-list")
-            .flex()
-            .flex_col()
-            .gap(px(1.))
-            .max_h(px(LIST_HEIGHT))
-            .overflow_y_scroll();
-        let muted = |text: &str| {
-            div()
-                .py(px(10.))
-                .text_size(px(tokens::LABEL))
-                .text_color(rgb(p.muted))
-                .child(text.to_owned())
-        };
-        match &found {
-            None => list = list.child(muted(tr("Looking for other launchers…"))),
-            Some(all) if all.is_empty() => {
-                list = list.child(muted(tr("No other launchers found on this computer.")))
-            }
-            Some(all) => {
-                let mut last: Option<&str> = None;
-                let mut shown = 0;
-                for (n, f) in all.iter().enumerate() {
-                    let hay = format!(
-                        "{} {} {}",
-                        f.name,
-                        f.launcher,
-                        f.version.as_deref().unwrap_or("")
-                    );
-                    if !query.is_empty() && !hay.to_lowercase().contains(&query) {
-                        continue;
-                    }
-                    shown += 1;
-                    if last != Some(f.launcher.as_str()) {
-                        last = Some(f.launcher.as_str());
-                        list = list.child(
-                            div()
-                                .pt(px(8.))
-                                .pb(px(2.))
-                                .px(px(8.))
-                                .text_size(px(tokens::SMALL))
-                                .text_color(rgb(p.muted))
-                                .child(f.launcher.clone()),
-                        );
-                    }
-                    list = list.child(self.import_row(n, f, cx));
-                }
-                if shown == 0 {
-                    list = list.child(muted(tr("No profile matches your search.")));
-                }
-            }
-        }
-        div()
-            .flex()
-            .flex_col()
-            .gap(px(8.))
-            .pt(px(4.))
-            .child(top)
-            .child(list)
-            .into_any_element()
-    }
-
-    /// One profile of the list: its launcher's initial, its name, and what it has.
-    fn import_row(&self, n: usize, f: &Foreign, cx: &mut Context<Self>) -> Stateful<Div> {
-        let p = palette();
-        let initial: String = f.launcher.chars().take(1).collect();
-        div()
-            .id(ElementId::named_usize("new-import-row", n))
-            .reach()
-            .flex_none()
-            .flex()
-            .items_center()
-            .gap(px(10.))
-            .h(px(44.))
-            .px(px(8.))
-            .rounded(tokens::r(tokens::R_SMALL))
-            .cursor_pointer()
-            .hover(move |s| s.bg(rgb(p.hover)))
-            .child(
-                div()
-                    .flex_none()
-                    .size(px(28.))
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .rounded(tokens::r(tokens::R_SMALL))
-                    .bg(rgb(p.hover))
-                    .text_size(px(tokens::LABEL))
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .child(initial),
-            )
-            .child(
-                div()
-                    .flex_1()
-                    .min_w_0()
-                    .flex()
-                    .flex_col()
-                    .child(
-                        div()
-                            .truncate()
-                            .text_size(px(tokens::LABEL))
-                            .child(f.name.clone()),
-                    )
-                    .child(
-                        div()
-                            .truncate()
-                            .text_size(px(tokens::SMALL))
-                            .text_color(rgb(p.muted))
-                            .child(details(f)),
-                    ),
-            )
-            .on_click(cx.listener(move |this, _, _, cx| {
-                this.import_pick(n);
-                cx.notify();
-            }))
+        Some(self.import_box(&from, options, cx))
     }
 
     /// The ticks of what the pick has, two to a line, each with how many there are.
@@ -478,7 +259,7 @@ impl Launcher {
             .child(
                 link("new-import-change", tr("Choose another")).on_click(cx.listener(
                     |this, _, _, cx| {
-                        this.import_unpick();
+                        this.profile_back();
                         cx.notify();
                     },
                 )),
@@ -495,7 +276,8 @@ impl Launcher {
     ) -> AnyElement {
         let p = palette();
         let offered = from.offered();
-        let shown: Vec<usize> = (0..LABELS.len()).filter(|n| is_on(offered, *n)).collect();
+        // Play time comes along whenever the launcher kept one: it is no choice of its own.
+        let shown: Vec<usize> = (1..LABELS.len()).filter(|n| is_on(offered, *n)).collect();
         let all_on = shown.iter().all(|n| is_on(options, *n));
         let head = self.import_head(from, cx);
         let header = div()
@@ -527,10 +309,15 @@ impl Launcher {
                     {
                         let offered = state.chosen().map(Foreign::offered);
                         let all_on = offered.is_some_and(|o| {
-                            (0..LABELS.len()).all(|n| !is_on(o, n) || is_on(state.options, n))
+                            (1..LABELS.len()).all(|n| !is_on(o, n) || is_on(state.options, n))
                         });
+                        // Play time is no tick, so None leaves it as offered.
                         state.options = match (all_on, offered) {
                             (false, Some(offered)) => offered,
+                            (true, Some(offered)) => CopyOptions {
+                                play_time: offered.play_time,
+                                ..CopyOptions::nothing()
+                            },
                             _ => CopyOptions::nothing(),
                         };
                     }
@@ -774,34 +561,5 @@ impl Launcher {
             });
         })
         .detach();
-    }
-}
-
-impl Launcher {
-    /// Under the dropdowns of a new, empty profile: the way in from another launcher, in plain
-    /// sight rather than only in the Start from menu.
-    pub(super) fn import_prompt(&mut self, cx: &mut Context<Self>) -> Option<Div> {
-        let d = self.instances.dialog.as_ref()?;
-        if d.copy.is_some() || d.import.is_some() {
-            return None;
-        }
-        let look = crate::widgets::button::Look::new(
-            crate::widgets::button::Style::Secondary,
-            crate::widgets::button::Size::Medium,
-        )
-        .icon("download-04");
-        let button = crate::widgets::button::button(
-            "new-import-prompt",
-            tr("Import from another launcher"),
-            look,
-        )
-        .flex_none()
-        .on_click(cx.listener(|this, _, _, cx| {
-            if this.instances.dialog.as_ref().is_some_and(|d| !d.busy) {
-                this.import_start(cx);
-            }
-            cx.notify();
-        }));
-        Some(div().flex().child(button))
     }
 }
