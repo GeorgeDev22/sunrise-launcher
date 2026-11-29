@@ -138,16 +138,15 @@ impl Launcher {
     }
 
     /// The title and, under it, what the account is for, both centred. Adding one beside the
-    /// others needs a line; a player stopped at Play is told why, and that no install is needed.
+    /// others needs a line; a player stopped at Play is told why.
     fn owner_head(&self) -> Div {
         let adding = self.sign_in_screen.target.is_none() && !self.accounts.accounts.is_empty();
         let lede: Vec<&str> = if adding {
             vec![tr("Use the account that owns Minecraft: Java Edition.")]
         } else {
-            vec![
-                tr("Sunrise needs a Microsoft account that owns Minecraft: Java Edition, like other launchers."),
-                tr("No Minecraft install needed: Sunrise downloads it from Mojang for your account."),
-            ]
+            vec![tr(
+                "Sunrise needs a Microsoft account that owns Minecraft: Java Edition, like other launchers.",
+            )]
         };
         div()
             .flex()
