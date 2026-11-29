@@ -6,10 +6,7 @@ use sunrise_launcher::carry_over::{self, Cancel, ImportError, Outcome, Preview, 
 use std::sync::mpsc::{Receiver, Sender};
 
 enum Event {
-    Checked {
-        preview: Option<Preview>,
-        prompt: bool,
-    },
+    Checked(Option<Preview>),
     Progress(Progress),
     Done(Result<Outcome, ImportError>),
 }
@@ -50,13 +47,14 @@ impl Launcher {
         tx
     }
 
-    /// Checks for Horizon data off the UI thread after the window opens.
+    /// Checks for Horizon data off the UI thread after the window opens, for Settings › Storage
+    /// to offer the import. Nothing opens by itself: a player brings Horizon's profiles over
+    /// one by one from New profile › Import (`instances::import_from`), or all of it here.
     pub(crate) fn check_horizon_import(&mut self) {
         let tx = self.horizon_import_tx();
-        let prompt = !self.settings.horizon_import_prompted;
         std::thread::spawn(move || {
             let preview = carry_over::detect_preview();
-            let _ = tx.send(Event::Checked { preview, prompt });
+            let _ = tx.send(Event::Checked(preview));
             crate::wake::wake();
         });
     }
@@ -71,17 +69,7 @@ impl Launcher {
         let changed = !events.is_empty();
         for event in events {
             match event {
-                Event::Checked { preview, prompt } => {
-                    let state = &mut self.ui.sheets.horizon_import;
-                    state.available = preview;
-                    if prompt
-                        && state.available.is_some()
-                        && state.running.is_none()
-                        && !self.layer_open()
-                    {
-                        self.open_sheet(Sheet::HorizonImport);
-                    }
-                }
+                Event::Checked(preview) => self.ui.sheets.horizon_import.available = preview,
                 Event::Progress(progress) => {
                     if let Some(running) = &mut self.ui.sheets.horizon_import.running {
                         running.progress = progress;
@@ -232,7 +220,7 @@ impl Launcher {
                 &[("size", &size), ("items", &items)],
             )))
             .child(muted(tr(
-                "Horizon's own files are never changed, and you can import later in Settings → Storage.",
+                "Horizon's own files are never changed.",
             )))
             .child(
                 div()
@@ -240,7 +228,7 @@ impl Launcher {
                     .justify_end()
                     .gap(px(8.))
                     .child(
-                        secondary("horizon-import-not-now", tr("Not now")).on_click(cx.listener(
+                        secondary("horizon-import-not-now", tr("Cancel")).on_click(cx.listener(
                             |this, _, _, cx| {
                                 this.dismiss_horizon_import();
                                 cx.notify();

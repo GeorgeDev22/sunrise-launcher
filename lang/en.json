@@ -3235,7 +3235,6 @@
   "Import from Horizon": "Import from Horizon",
   "Import from Horizon…": "Import from Horizon…",
   "Horizon data was found on this computer ({size}). You can copy your {items} into Sunrise.": "Horizon data was found on this computer ({size}). You can copy your {items} into Sunrise.",
-  "Horizon's own files are never changed, and you can import later in Settings → Storage.": "Horizon's own files are never changed, and you can import later in Settings → Storage.",
   "Importing from Horizon": "Importing from Horizon",
   "Import complete": "Import complete",
   "Copied {files} files ({size}) from Horizon.": "Copied {files} files ({size}) from Horizon.",
@@ -3255,5 +3254,6 @@
   "Horizon import failed: {error}": "Horizon import failed: {error}",
   "{a} and {b}": "{a} and {b}",
   "{a}, {b}, and {c}": "{a}, {b}, and {c}",
-  "{a}, {b}, {c}, and {d}": "{a}, {b}, {c}, and {d}"
+  "{a}, {b}, {c}, and {d}": "{a}, {b}, {c}, and {d}",
+  "Horizon's own files are never changed.": "Horizon's own files are never changed."
 }
