@@ -53,7 +53,7 @@ impl Launcher {
         all: usize,
         mut counts: Vec<(String, usize)>,
         cx: &mut Context<Self>,
-    ) -> Div {
+    ) -> Stateful<Div> {
         let f = &self.mods_state.filters;
         counts.retain(|(k, n)| *n > 0 || f.category.as_ref() == Some(k));
         counts.sort_by_key(|&(_, n)| std::cmp::Reverse(n));
@@ -94,7 +94,10 @@ impl Launcher {
 }
 
 /// The column `rows` describe: All, the categories under their heading, then the fit switch.
-pub(in crate::mods) fn filter_column(rows: FilterColumn, cx: &mut Context<Launcher>) -> Div {
+pub(in crate::mods) fn filter_column(
+    rows: FilterColumn,
+    cx: &mut Context<Launcher>,
+) -> Stateful<Div> {
     let FilterColumn {
         all,
         categories,
@@ -104,11 +107,10 @@ pub(in crate::mods) fn filter_column(rows: FilterColumn, cx: &mut Context<Launch
         loading,
     } = rows;
     let mut column = div()
-        .flex_none()
-        .w(px(COLUMN))
         .flex()
         .flex_col()
         .gap(px(2.))
+        .pb(px(16.))
         .child(category_row(("discover-category-all", 0), all, cx))
         .child(heading(tr("Categories")))
         .when(loading, |d| {
@@ -117,9 +119,18 @@ pub(in crate::mods) fn filter_column(rows: FilterColumn, cx: &mut Context<Launch
     for (n, row) in categories.into_iter().enumerate() {
         column = column.child(category_row(("discover-category", n), row, cx));
     }
-    column
+    let column = column
         .child(heading(tr("Show")))
-        .child(fit_switch(fit_label, fit_on, flip_fit, cx))
+        .child(fit_switch(fit_label, fit_on, flip_fit, cx));
+    // A long list of categories scrolls in its own column, beside the results' own scroll.
+    div()
+        .id("discover-filter-column")
+        .flex_none()
+        .w(px(COLUMN))
+        .h_full()
+        .min_h_0()
+        .overflow_y_scroll()
+        .child(column)
 }
 
 /// The switch that keeps to what fits: on keeps the list to the build's; off is Show all.

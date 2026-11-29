@@ -302,7 +302,7 @@ impl Launcher {
 
     /// The filter column of a wide window, the one Mods › Discover draws: All, the scope's
     /// categories (uncounted: Modrinth is searched, not a list read here), the fit switch.
-    fn pack_sidebar(&self, cx: &mut Context<Self>) -> Div {
+    fn pack_sidebar(&self, cx: &mut Context<Self>) -> Stateful<Div> {
         let f = &self.mods_state.packs.filters;
         let all = match self.mods_state.packs.scope {
             Scope::Resource => tr("All resource packs"),
