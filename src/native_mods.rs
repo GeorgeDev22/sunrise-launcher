@@ -1601,10 +1601,9 @@ fn resolve_build_dependencies(
     side: sunrise_launcher_smod::manifest::Side,
     overrides: &dependencies::Overrides,
 ) -> Result<(Vec<String>, dependencies::Resolution), String> {
-    let settings = sunrise_launcher_smod::mod_list::ModList::load(instance);
+    let settings = sunrise_launcher_smod::mod_list::ModList::load(instance).active_enabled();
     let content: Vec<_> =
-        sunrise_launcher_smod::selection::content_packages(instance, &settings.enabled, &[])
-            .collect();
+        sunrise_launcher_smod::selection::content_packages(instance, &settings, &[]).collect();
     let applicable: Vec<_> = mods
         .iter()
         .map(|bundle| &bundle.manifest)
@@ -3159,6 +3158,62 @@ mod tests {
             "fn hook() {}"
         );
         assert!(!out.join("aaa").exists());
+    }
+
+    #[test]
+    fn switched_off_native_mods_are_never_staged_or_counted_for_build() {
+        use std::io::Write;
+        let home = tempfile::tempdir().unwrap();
+        let native = home.path().join(INSTALLED);
+        fs::create_dir_all(&native).unwrap();
+        let write_native = |id: &str| {
+            let mut zip =
+                zip::ZipWriter::new(fs::File::create(native.join(format!("{id}.smod"))).unwrap());
+            let manifest = format!(
+                "id='{id}'\nname='{id}'\nversion='0.1.0'\napi='0.2'\ncapabilities=['registries']\n[native]\ngame='{}'\nsunrise='{}'\nmixins='{}'\n",
+                crate::backend::PINNED_GAME,
+                "a".repeat(40),
+                "b".repeat(40)
+            );
+            let cargo = format!("[package]\nname='{id}'\nversion='0.1.0'\n");
+            for (name, text) in [
+                ("Cargo.toml", cargo.as_str()),
+                ("src/lib.rs", "fn hook() {}"),
+                ("sunrise-mod.toml", manifest.as_str()),
+            ] {
+                zip.start_file(name, zip::write::SimpleFileOptions::default())
+                    .unwrap();
+                zip.write_all(text.as_bytes()).unwrap();
+            }
+            zip.finish().unwrap();
+        };
+        write_native("enabled_mod");
+        write_native("disabled_mod");
+        write_native("toggled_off_mod");
+        fs::write(
+            home.path().join(sunrise_launcher_smod::mod_list::FILE),
+            "mod.enabled_mod:true\nmod.disabled_mod:false\nmod.toggled_off_mod:true\nmod.toggled_off_mod:false\n",
+        )
+        .unwrap();
+
+        let enabled: Vec<String> = crate::native_status::enabled(home.path())
+            .into_iter()
+            .map(|(id, ..)| id)
+            .collect();
+        assert_eq!(enabled, ["enabled_mod"]);
+
+        let out = home.path().join("out");
+        let staged = stage_installed(home.path(), out.clone(), None).unwrap();
+        assert_eq!(staged, Some(out.clone()));
+        assert!(out.join("enabled_mod/src/lib.rs").exists());
+        assert!(!out.join("disabled_mod").exists());
+        assert!(!out.join("toggled_off_mod").exists());
+
+        // Turning off the last native mod leaves nothing to build.
+        crate::browser::mod_list::set_enabled(home.path(), "enabled_mod", false).unwrap();
+        assert!(crate::native_status::enabled(home.path()).is_empty());
+        let error = stage_installed(home.path(), out, None).unwrap_err();
+        assert_eq!(error.to_string(), no_mods_to_build());
     }
 
     #[test]

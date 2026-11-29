@@ -469,7 +469,7 @@ fn turn_off_mods(
     let path = home.join(FILE);
     let original = super::optional_bytes(&path)?.unwrap_or_default();
     let text = std::str::from_utf8(&original).map_err(|error| super::at(&path, error))?;
-    let enabled = ModList::parse(text).enabled;
+    let enabled = ModList::parse(text).active_enabled();
     let packages = super::scan_packages(home)?;
     let turns_off = |id: &str| mods.iter().any(|(off, _)| off == id);
     if mods.is_empty()

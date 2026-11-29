@@ -323,11 +323,8 @@ impl Launcher {
                 );
                 let off = bulk(
                     "alt-bulk-off",
-                    trf(
-                        "Turn off {count}",
-                        &[("count", &registry_selected.to_string())],
-                    ),
-                    registry_selected > 0,
+                    trf("Turn off {count}", &[("count", &n_sel.to_string())]),
+                    n_sel > 0,
                     false,
                 );
                 let upd = bulk(
@@ -372,7 +369,7 @@ impl Launcher {
                     } else {
                         on
                     })
-                    .child(if !busy && registry_selected > 0 {
+                    .child(if !busy && n_sel > 0 {
                         off.on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
                             this.bulk_off();
                             cx.notify();

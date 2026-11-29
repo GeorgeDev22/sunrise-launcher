@@ -412,6 +412,11 @@ impl ModList {
         }
         let _ = fs::write(path, self.serialize());
     }
+    /// Ids with a `mod.<id>:true` line and no `mod.<id>:false` line (off wins regardless of
+    /// line order, matching the game's `!disabled.contains(id)` check).
+    pub fn active_enabled(&self) -> BTreeSet<String> {
+        self.enabled.difference(&self.disabled).cloned().collect()
+    }
     pub fn is_on(&self, i: usize) -> bool {
         self.installed.get(i).is_some_and(|m| {
             m.dev
@@ -625,6 +630,28 @@ mod tests {
         assert!(list.is_on(2));
         assert_eq!(list.serialize(), "mod.c:true\n");
     }
+
+    #[test]
+    fn disable_wins_in_either_order_and_set_all_enabled_false_removes_both() {
+        let content = "mod.true_then_false:true\nmod.true_then_false:false\nmod.false_then_true:false\nmod.false_then_true:true\nmod.keep:true\n";
+        let parsed = ModList::parse(content);
+        let active = parsed.active_enabled();
+        assert!(!active.contains("true_then_false"));
+        assert!(!active.contains("false_then_true"));
+        assert!(active.contains("keep"));
+
+        let home = tempfile::tempdir().unwrap();
+        fs::write(home.path().join(FILE), content).unwrap();
+        assert!(!is_enabled(home.path(), "true_then_false"));
+        assert!(!is_enabled(home.path(), "false_then_true"));
+        assert!(is_enabled(home.path(), "keep"));
+
+        set_all_enabled(home.path(), &["true_then_false", "false_then_true"], false).unwrap();
+        let after = selection_text(home.path());
+        assert!(!after.contains("mod.true_then_false"), "{after}");
+        assert!(!after.contains("mod.false_then_true"), "{after}");
+        assert!(after.contains("mod.keep:true"), "{after}");
+    }
 }
 
 /// The saved on/off list, which can only be read from a regular file.
@@ -637,13 +664,11 @@ pub fn selection_text(home: &Path) -> String {
     }
 }
 
-/// Whether mod `id` is on in `sunrise-mods.txt`.
+/// Whether mod `id` is on in `sunrise-mods.txt` (`:true` present and no `:false`; off wins
+/// regardless of line order, matching the game).
 pub fn is_enabled(home: &Path, id: &str) -> bool {
-    let key = format!("mod.{id}");
-    selection_text(home)
-        .lines()
-        .filter_map(|l| l.split_once(':'))
-        .any(|(k, v)| k.trim() == key && v.trim() == "true")
+    let list = ModList::parse(&selection_text(home));
+    list.enabled.contains(id) && !list.disabled.contains(id)
 }
 
 /// Turns mod `id` on (or off) in `sunrise-mods.txt`, keeping the other lines.
