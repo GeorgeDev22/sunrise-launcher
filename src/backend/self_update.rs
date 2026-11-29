@@ -555,7 +555,10 @@ fn fill_stage(
     progress: &impl Fn(f32),
 ) -> Result<Staged, String> {
     let archive = stage.join(archive_name(url));
-    download_cancellable(url, size, sha256, &archive, stop, progress)?;
+    // The download is the first nine tenths of the bar; unpacking takes the rest.
+    download_cancellable(url, size, sha256, &archive, stop, &|done, total| {
+        progress((done as f32 / total.max(1) as f32).min(1.0) * 0.9);
+    })?;
     let staged = |payload| {
         Ok(Staged {
             tag: tag.to_owned(),

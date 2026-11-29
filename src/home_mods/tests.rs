@@ -85,6 +85,7 @@ fn query(path: impl Into<PathBuf>) -> Query {
     Query {
         home: path.into(),
         version: None,
+        profile: native_mods::Profile::default(),
     }
 }
 

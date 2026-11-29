@@ -212,8 +212,11 @@ pub(crate) fn icon_button_opening(
     open: bool,
 ) -> Stateful<Div> {
     let tip: SharedString = tooltip.into();
-    icon_only(id, Look::new(style, Size::Medium).icon(icon))
-        .tooltip(crate::glass_ui::tip_unless(open, tip))
+    // No tooltip at all while it is open: one already up only goes once the element stops
+    // asking for it, as GPUI keeps a shown tooltip until the pointer leaves.
+    icon_only(id, Look::new(style, Size::Medium).icon(icon)).when(!open, |d| {
+        d.tooltip(crate::glass_ui::tip_unless(false, tip))
+    })
 }
 
 /// A square button showing only `look`'s icon, with no tooltip: for a caller that names it in a

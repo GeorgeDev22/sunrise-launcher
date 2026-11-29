@@ -14,6 +14,7 @@ mod build_failure;
 mod build_menu;
 mod build_names;
 mod chrome;
+pub(crate) mod horizon_import;
 mod notice;
 mod provider_choice;
 mod publisher_change;
@@ -78,6 +79,8 @@ pub(crate) enum Sheet {
     StopGame,
     /// "Sign out {name}?" (`account_chip::sign_out`).
     SignOut,
+    /// Opt-in import of data from an earlier Horizon launcher (`horizon_import`).
+    HorizonImport,
 }
 
 /// Whether a press on the scrim around the dialog `id` closes it. A dialog that holds what the
@@ -124,6 +127,8 @@ pub(crate) struct SheetsState {
     details: bool,
     /// What the Notice sheet says, and the way out it offers.
     notice: String,
+    /// The notice's own title when it isn't a problem (`open_info`).
+    notice_title: Option<String>,
     way_out: Option<WayOut>,
     versions: versions::State,
     /// The build chooser's open submenu.
@@ -134,6 +139,8 @@ pub(crate) struct SheetsState {
     pub(super) profile_action: Option<crate::profile_delete::Action>,
     /// A build waits on the unreviewed-code warning for native mods nobody reviewed.
     pub(crate) unreviewed: Option<crate::github_mods_page::PendingUnreviewed>,
+    /// Opt-in Horizon data import offer, live progress, and outcome (`horizon_import`).
+    pub(crate) horizon_import: horizon_import::State,
 }
 
 /// A held update as the bottom bar and the Resolve sheet read it.
@@ -258,7 +265,14 @@ impl Launcher {
     pub(crate) fn open_notice(&mut self, text: String, way_out: Option<WayOut>) {
         self.open_sheet(Sheet::Notice);
         self.ui.sheets.notice = text;
+        self.ui.sheets.notice_title = None;
         self.ui.sheets.way_out = way_out;
+    }
+
+    /// The notice sheet for something to read that isn't a problem, under `title`.
+    pub(crate) fn open_info(&mut self, title: String, text: String) {
+        self.open_notice(text, None);
+        self.ui.sheets.notice_title = Some(title);
     }
 
     pub(crate) fn reset_install_question_sheet(&mut self) {
@@ -269,6 +283,15 @@ impl Launcher {
     /// Closes the sheet on screen the way Escape or a press outside does. Nothing is allowed,
     /// built or changed by it: a pending question is answered no, a held update stays held.
     pub(crate) fn close_sheet(&mut self) {
+        if self.ui.sheet == Some(Sheet::HorizonImport) {
+            if self.ui.sheets.horizon_import.running.is_some() {
+                self.ui.sheet = None;
+            } else {
+                self.dismiss_horizon_import();
+            }
+            self.ui.sheets.error = None;
+            return;
+        }
         if self.ui.sheet == Some(Sheet::ThemeDialog) {
             self.theme_dialog_closed();
         }
@@ -603,6 +626,7 @@ impl Launcher {
                     None
                 }
             },
+            Some(Sheet::HorizonImport) => Some(self.horizon_import_sheet(cx)),
             None => None,
         }
     }

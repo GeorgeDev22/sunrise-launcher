@@ -44,6 +44,8 @@ pub use groups::{
     rename_group, ungroup_group, GroupChoices,
 };
 use lifecycle::{initial_choices, GATES, INITIAL, RETIRED};
+#[cfg(test)]
+use list::list_snapshot_until;
 pub use list::*;
 pub use order::{move_options, move_profile};
 pub use play::*;
@@ -368,7 +370,7 @@ pub fn initialize_default() -> Result<(), String> {
     initialize_default_in(&backend::game_home(), &backend::data_dir())
 }
 
-fn initialize_default_in(game_home: &Path, data: &Path) -> Result<(), String> {
+pub(crate) fn initialize_default_in(game_home: &Path, data: &Path) -> Result<(), String> {
     use std::io::ErrorKind::NotFound;
     let missing = |p: &Path| fs::symlink_metadata(p).is_err_and(|e| e.kind() == NotFound);
     let empty = |p: &Path| match fs::read_dir(p) {

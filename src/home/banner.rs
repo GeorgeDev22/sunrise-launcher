@@ -2,6 +2,7 @@
 //! the cat's lane beside them. Under it: a build under way, and what the profile's state asks of
 //! the player (a problem, a held update, an update).
 use super::*;
+use crate::home_fit::Fit;
 use crate::launch_state::{Act, Main, View};
 use crate::sheets::Sheet;
 use crate::widgets::button::{button, icon_button_opening, Look, Size, Style};
@@ -56,14 +57,50 @@ impl Launcher {
     ) -> Div {
         let facts = self.launch_facts();
         let view = facts.view();
+        let fit = self.mods_fit(cx);
         let banner = self.profile_banner(instance, compact, &view, window, cx);
-        let state = profile_state(&view, crate::home::tabs::error_log(&facts), cx);
+        // A build the profile's mods have releases for takes the update's place: updating would
+        // not bring those mods back. A problem still shows.
+        let needs = matches!(fit.as_deref(), Some(Fit::Needs(_)));
+        let state = (!needs || state_tone(&view).is_some_and(|tone| tone != Tone::Info))
+            .then(|| profile_state(&view, crate::home::tabs::error_log(&facts), cx))
+            .flatten();
         div()
             .flex()
             .flex_col()
             .gap(px(12.))
             .child(banner)
+            .children(self.play_status_line())
             .children(state)
+            .children(fit_strip(fit, cx))
+    }
+
+    /// One short line under the banner while a build downloads or prepares: a switch's own
+    /// (Update game, a channel, a picked build), which carries its step's count, or else Play's,
+    /// an install's or a preparation's counted step, or else the preparation's step by name. All
+    /// in the player's language: the preparer's own output stays in the logs.
+    fn play_status_line(&self) -> Option<Div> {
+        let line = self.switch_line().or_else(|| {
+            let view = self.launch_facts().view();
+            view.play_detail.or_else(|| {
+                matches!(view.main, Main::Preparing).then(|| {
+                    crate::mods_page::install::stage_label(
+                        sunrise_launcher::browser::sunrise::InstallProgress::Minecraft(
+                            backend::prepare_step(),
+                            None,
+                        ),
+                    )
+                })
+            })
+        })?;
+        Some(
+            div()
+                .max_w_full()
+                .truncate()
+                .text_size(px(tokens::LABEL))
+                .text_color(rgb(palette().muted))
+                .child(line),
+        )
     }
 
     /// The banner (Figma "Profile · …"): the scenery across it, washed with the panel where the
@@ -306,6 +343,7 @@ impl Launcher {
         // until the pointer is on it.
         let change = div()
             .id("alt-build")
+            .debug_selector(|| "home-build".into())
             .relative()
             .flex()
             .flex_none()
@@ -342,7 +380,12 @@ impl Launcher {
             )
             .when_some(
                 blocked.clone().or_else(|| tag.map(SharedString::from)),
-                |d, tip| d.tooltip(crate::glass_ui::tip_unless(build_open && live, tip)),
+                // None while its menu is open: one already up would stay over the menu.
+                |d, tip| {
+                    d.when(!(build_open && live), |d| {
+                        d.tooltip(crate::glass_ui::tip_unless(false, tip))
+                    })
+                },
             )
             .child(
                 gpui::canvas(
@@ -418,6 +461,10 @@ impl Launcher {
         };
         let label: SharedString = if signing_in {
             tr("Sign in").into()
+        } else if view.play_detail.is_some()
+            && matches!(view.main, Main::Step(backend::PlayStep::Assets))
+        {
+            tr("Preparing…").into()
         } else {
             view.main.label()
         };
@@ -458,6 +505,7 @@ impl Launcher {
             self.ui.sheet == Some(Sheet::ProfileMenu),
         )
         .size(px(tokens::PLAY))
+        .debug_selector(|| "home-profile-menu".into())
         .child(
             gpui::canvas(
                 move |bounds, window, cx| {
@@ -830,4 +878,39 @@ fn act_button(act: Act, cx: &mut Context<Launcher>) -> Stateful<Div> {
             cx.notify();
         },
     ))
+}
+
+/// The mods' fit, when the profile's own build leaves some of them out: the build that has them
+/// all, with Switch to it; or that none has, with which builds fit and what each lacks.
+fn fit_strip(fit: Option<std::sync::Arc<Fit>>, cx: &mut Context<Launcher>) -> Option<Div> {
+    match fit.as_deref()? {
+        Fit::Needs(tag) => {
+            let tag = tag.clone();
+            let build = crate::sheets::build_name(&tag);
+            let switch = banner_button(
+                "home-fit-switch",
+                trf("Switch to {build}", &[("build", &build)]),
+            )
+            .on_click(cx.listener(move |this, _, _, cx| {
+                // Kept, not followed, with every wanted mod or not at all.
+                this.begin_mods_switch(tag.clone());
+                cx.notify();
+            }));
+            let said = trf("Your mods have releases for {build}", &[("build", &build)]);
+            Some(Banner::new(Tone::Info, said).action(switch).build())
+        }
+        Fit::Blocked { .. } => {
+            let details = banner_button("home-fit-details", tr("Which builds fit")).on_click(
+                cx.listener(move |this, _, _, cx| {
+                    if let Some(Fit::Blocked { checked, builds }) = fit.as_deref() {
+                        let details = crate::home_fit::blocked_details(*checked, builds);
+                        this.open_info(tr("Which builds fit").into(), details);
+                    }
+                    cx.notify();
+                }),
+            );
+            let said = tr("No build has a release of every mod you use");
+            Some(Banner::new(Tone::Warning, said).action(details).build())
+        }
+    }
 }

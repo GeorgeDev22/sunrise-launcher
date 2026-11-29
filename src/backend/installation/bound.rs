@@ -301,15 +301,22 @@ impl GameDownload {
             proof,
             InstallIntent::Exact,
             stop,
-            progress,
+            |phase| {
+                if let InstallPhase::Downloading(fraction) = phase {
+                    progress(fraction);
+                }
+            },
             crate::signed::asset_url,
         )?;
         if let Some(warning) = outcome.receipt_warning() {
-            eprintln!("{warning}");
+            crate::elog!("{}", warning.message());
         }
         if matches!(outcome, InstallOutcome::Installed(_)) {
             for (build, error) in version_storage::prune_old_versions(&[], tag) {
-                eprintln!("Could not remove old game build {build}: {error}");
+                crate::elog!(
+                    "Could not remove old game build {build}: {}",
+                    crate::launcher_log::safe_error(&error.to_string())
+                );
             }
         }
         Ok(())
@@ -320,7 +327,7 @@ impl GameDownload {
         tag: &str,
         proof: &GameProof,
         stop: Option<&crate::native_mods::Cancellation>,
-        progress: impl Fn(f32),
+        progress: impl Fn(InstallPhase),
     ) -> Result<InstallOutcome, String> {
         self.publish_cancellable(
             tag,
@@ -352,7 +359,7 @@ impl GameDownload {
         tag: &str,
         proof: &GameProof,
         intent: InstallIntent,
-        progress: impl Fn(f32),
+        progress: impl Fn(InstallPhase),
         asset_url: impl Fn(&str, &str) -> String,
     ) -> Result<InstallOutcome, String> {
         self.publish_cancellable(tag, proof, intent, None, progress, asset_url)
@@ -364,7 +371,7 @@ impl GameDownload {
         proof: &GameProof,
         intent: InstallIntent,
         stop: Option<&crate::native_mods::Cancellation>,
-        progress: impl Fn(f32),
+        progress: impl Fn(InstallPhase),
         asset_url: impl Fn(&str, &str) -> String,
     ) -> Result<InstallOutcome, String> {
         self.publish_with(
@@ -385,7 +392,7 @@ impl GameDownload {
         tag: &str,
         proof: &GameProof,
         intent: InstallIntent,
-        transfer: super::Transfer<'_, impl Fn(f32)>,
+        transfer: super::Transfer<'_, impl Fn(InstallPhase)>,
         asset_url: impl Fn(&str, &str) -> String,
         (base, keys): (&Base, &[PublicKey]),
     ) -> Result<InstallOutcome, String> {
@@ -396,7 +403,6 @@ impl GameDownload {
         // A saved binding can reuse an archive regardless of which preference previously
         // installed it. Repair is explicit: it must also prove the new request marker.
         if intent == InstallIntent::Exact && self.is_installed(tag, proof) {
-            progress(1.0);
             return Ok(InstallOutcome::AlreadyInstalled(None));
         }
         let home = version_dir(tag);
@@ -420,6 +426,7 @@ impl GameDownload {
                     InstallOutcome::AlreadyInstalled(None)
                 } else {
                     let retry = crate::nightly::failed_install_receipt(&versions, tag);
+                    progress(InstallPhase::Finishing);
                     let warning = super::save_nightly_receipt(&versions, tag)
                         .map(|failure| self.receipt_warning(tag, proof, failure));
                     if retry {
@@ -428,7 +435,6 @@ impl GameDownload {
                         InstallOutcome::AlreadyInstalled(warning)
                     }
                 };
-                progress(1.0);
                 return Ok(outcome);
             }
         }
@@ -458,7 +464,6 @@ impl GameDownload {
                 tag,
                 intent,
                 stop,
-                &progress,
                 |target| self.installed_at(target, tag, proof, intent).is_ok(),
                 |stage| {
                     if let Some(stop) = stop {
@@ -486,7 +491,6 @@ impl GameDownload {
                         ),
                         other => other.to_string(),
                     })?;
-                    progress(0.97);
                     super::finish_image(&top, self.architecture(), Some((&facts, facts_sha)))?;
                     Artifact::record_sdk(&top, tag, slices)?;
                     Ok(top)

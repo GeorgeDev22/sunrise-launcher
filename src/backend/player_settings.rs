@@ -297,6 +297,9 @@ pub struct Settings {
     /// is Worlds.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub home_tab: Option<String>,
+    /// The player has answered the one-time Horizon data import offer ("Import" or "Not now").
+    #[serde(default)]
+    pub horizon_import_prompted: bool,
 }
 
 impl Settings {
@@ -427,12 +430,11 @@ impl Settings {
             }) {
                 fields.remove("accent");
             }
-            // A sidebar choice that isn't yes or no starts collapsed, not a reason to lose the rest.
-            if fields
-                .get("sidebar_expanded")
-                .is_some_and(|v| !v.is_boolean())
-            {
-                fields.remove("sidebar_expanded");
+            // A boolean flag that isn't yes or no falls back to false, not a reason to lose the rest.
+            for key in ["sidebar_expanded", "horizon_import_prompted"] {
+                if fields.get(key).is_some_and(|v| !v.is_boolean()) {
+                    fields.remove(key);
+                }
             }
             if fields.get("home_tab").is_some_and(|v| !v.is_string()) {
                 fields.remove("home_tab");

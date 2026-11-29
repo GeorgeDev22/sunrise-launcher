@@ -80,7 +80,8 @@ impl Launcher {
                 let on: Vec<String> = self
                     .rows()
                     .into_iter()
-                    .filter(|row| row.on && ids.contains(&row.id))
+                    // A mod whose file is gone can't be switched: only one that is there.
+                    .filter(|row| row.selectable_archive() && row.on && ids.contains(&row.id))
                     .map(|row| row.id)
                     .collect();
                 if !on.is_empty() {

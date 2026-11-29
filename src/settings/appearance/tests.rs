@@ -36,7 +36,7 @@ fn scratch_child(test: &str) -> Option<std::path::PathBuf> {
 fn appearance_window(
     app: &mut gpui::TestAppContext,
 ) -> (gpui::Entity<crate::Launcher>, &mut gpui::VisualTestContext) {
-    let (shell, cx) = app.add_window_view(crate::window_root::Shell::new);
+    let (shell, cx) = app.add_window_view(crate::window_root::Shell::new_for_test);
     let launcher = shell.read_with(cx, |shell, _| shell.launcher());
     launcher.update(cx, |l, cx| {
         l.navigate(crate::frame::Page::Settings);
@@ -188,7 +188,7 @@ fn the_players_picture_is_behind_pages_other_than_home() {
     appearance::set_background(&mut settings, &backend::data_dir(), &mine).unwrap();
     let kept = backend::data_dir().join(settings.background.as_deref().unwrap());
     let mut app = gpui::TestAppContext::single();
-    let (shell, cx) = app.add_window_view(crate::window_root::Shell::new);
+    let (shell, cx) = app.add_window_view(crate::window_root::Shell::new_for_test);
     let launcher = shell.read_with(cx, |shell, _| shell.launcher());
     launcher.update(cx, |l, cx| {
         l.navigate(crate::frame::Page::Settings);

@@ -48,7 +48,7 @@ impl Launcher {
         });
         let stop = job.stop.map(|act| {
             let label = match act {
-                JobAct::CancelSwitch(_) => tr("Cancel"),
+                JobAct::CancelSwitch(_) | JobAct::CancelHorizonImport => tr("Cancel"),
                 _ => tr("Stop"),
             };
             let stop = secondary(format!("job-stop-{}", n), label);

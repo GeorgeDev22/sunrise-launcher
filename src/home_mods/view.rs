@@ -20,6 +20,7 @@ impl Launcher {
         let query = Query {
             home: instance.home.clone(),
             version: self.version_of(instance).cloned(),
+            profile: instance.native_profile,
         };
         let mods = &mut self.ui.home.mods;
         if mods.query.as_ref() != Some(&query) {
@@ -144,6 +145,14 @@ impl Launcher {
         let order: std::rc::Rc<Vec<String>> =
             std::rc::Rc::new(list.iter().map(|item| item.id.clone()).collect());
         let rows = self.home_cards(collection, &list, &order, cx);
+        // Under the mods, the libraries they pull in, and which mod needs each.
+        let rows = match collection {
+            Collection::Mods => {
+                self.mods_refresh();
+                rows.children(self.required_libraries_section())
+            }
+            _ => rows,
+        };
         let pick_bar = self.home_pick_bar(collection, &all, &order, cx);
         self.home_set_bar(pick_bar);
         Content {

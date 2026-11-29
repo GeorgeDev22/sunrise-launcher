@@ -11,6 +11,7 @@ impl Launcher {
                 match job {
                     Job::Prepare => {
                         self.preparing = false;
+                        self.prepare_detail = None;
                         // Stopped by the player: nothing failed, and Play doesn't carry on.
                         let stopped = (self.prepare_stop.take()).is_some_and(|s| s.is_stopped());
                         if stopped {

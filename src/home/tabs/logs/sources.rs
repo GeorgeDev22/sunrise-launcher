@@ -50,7 +50,12 @@ impl Source {
     fn accepts(self, name: &str) -> bool {
         match self {
             Self::Crashes => name.starts_with("crash-") && name.ends_with(".txt"),
-            Self::Launcher => name.starts_with("launch-failure-") && name.ends_with(".log"),
+            // Its own log (`launcher.log`, the older ones `launcher.1.log`…) and a failed
+            // start's report.
+            Self::Launcher => {
+                (name.starts_with("launch-failure-") || name.starts_with("launcher."))
+                    && name.ends_with(".log")
+            }
             _ => false,
         }
     }

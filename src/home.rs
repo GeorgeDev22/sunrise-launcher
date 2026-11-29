@@ -51,6 +51,8 @@ pub(crate) struct HomeState {
     pub(crate) art: Option<Art>,
     /// What the selected profile has installed.
     pub(crate) mods: crate::home_mods::Inventory,
+    /// Which build the profile's mods need, when its own leaves some out.
+    pub(crate) fit: crate::home_fit::ModsFit,
     pub(crate) tabs: tabs::Tabs,
 }
 
