@@ -355,3 +355,30 @@ fn launchers_are_listed_once_each_with_every_folder_they_are_in_and_empty_ones_n
     assert_eq!(launchers[1].roots.len(), 2);
     assert_eq!(launchers[1].folder(), r.join("data/PrismLauncher"));
 }
+
+#[test]
+fn horizon_lists_its_game_folder_and_its_named_profiles() {
+    let root = tempfile::tempdir().expect("a folder");
+    let (folder, launcher) = (
+        root.path().join("horizon"),
+        root.path().join("horizon-launcher"),
+    );
+    game(&folder);
+    game(&folder.join("instances/skyblock"));
+    game(&folder.join("instances/unnamed"));
+    fs::create_dir_all(folder.join("instances/empty")).expect("a folder");
+    put(
+        &launcher.join("instances.json"),
+        r#"{"instances":{"skyblock":{"name":"Skyblock","version":"26.2","played_secs":3600}}}"#,
+    );
+    let mut found = launchers::horizon(&folder, &launcher);
+    found.sort_by(|a, b| a.name.cmp(&b.name));
+    let names: Vec<&str> = found.iter().map(|f| f.name.as_str()).collect();
+    // The game folder is the default profile; a profile with nothing to import is left out.
+    assert_eq!(names, ["Horizon", "Skyblock", "unnamed"]);
+    let skyblock = &found[1];
+    assert_eq!(skyblock.launcher, "Horizon");
+    assert_eq!(skyblock.version.as_deref(), Some("26.2"));
+    assert_eq!(skyblock.played_secs, Some(3600));
+    assert_eq!(skyblock.contents.worlds, 1);
+}

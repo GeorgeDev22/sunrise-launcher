@@ -14,6 +14,43 @@ const MAX_ENTRIES: usize = 5000;
 const OFFICIAL: &str = "the official launcher";
 const OFFICIAL_NAME: &str = "Minecraft Launcher";
 
+/// This launcher's earlier name, as its card shows it.
+pub(super) const HORIZON: &str = "Horizon";
+
+/// Horizon's profiles: its game folder is its default profile, and its own profiles are the
+/// folders under the game folder's `instances/`, with their names, builds and play time in the
+/// launcher folder's `instances.json`, as this launcher keeps them. Ones with nothing to import
+/// are left out.
+pub(super) fn horizon(game: &Path, launcher: &Path) -> Vec<Foreign> {
+    let saved = json(&launcher.join("instances.json"));
+    let meta = |id: &str| saved.as_ref().and_then(|v| v["instances"].get(id).cloned());
+    let read = |meta: Option<Value>, fallback: String, dir: PathBuf| {
+        let name = meta
+            .as_ref()
+            .and_then(|m| m["name"].as_str())
+            .map(str::to_owned)
+            .unwrap_or(fallback);
+        let mut found = entry(HORIZON, name, dir);
+        found.version = meta
+            .as_ref()
+            .and_then(|m| m["version"].as_str())
+            .map(str::to_owned);
+        found.played_secs = meta.as_ref().and_then(|m| m["played_secs"].as_u64());
+        found.last_played = meta.as_ref().and_then(|m| m["last_played"].as_u64());
+        found.contents.any().then_some(found)
+    };
+    let mut found = Vec::new();
+    if is_real_dir(game) {
+        let default = meta("horizon").or_else(|| meta(super::DEFAULT));
+        found.extend(read(default, HORIZON.to_owned(), game.to_owned()));
+    }
+    found.extend(profiles(&game.join(super::OWN), |dir| {
+        let id = folder_name(dir)?;
+        read(meta(&id), id, dir.to_owned())
+    }));
+    found
+}
+
 /// `launcher` as `sources` spells it, as it is shown: the official launcher by its name.
 pub(super) fn shown_name(launcher: &str) -> &str {
     if launcher == OFFICIAL {

@@ -152,7 +152,13 @@ impl ImportLauncher {
 /// whether each folder is there is looked at (and a launcher's own game folder, whether it holds
 /// anything), so it is quick; [`import_from`] reads one.
 pub fn import_launchers() -> Vec<ImportLauncher> {
-    Folders::current().map_or_else(Vec::new, |f| import_launchers_in(Os::current(), &f))
+    let horizon = crate::carry_over::horizon_roots().map(|roots| ImportLauncher {
+        name: launchers::HORIZON,
+        roots: vec![roots.game, roots.launcher],
+    });
+    let others =
+        Folders::current().map_or_else(Vec::new, |f| import_launchers_in(Os::current(), &f));
+    horizon.into_iter().chain(others).collect()
 }
 
 /// [`import_launchers`] for `os` and `folders`.
@@ -176,11 +182,17 @@ pub fn import_launchers_in(os: Os, folders: &Folders) -> Vec<ImportLauncher> {
 
 /// The profiles of `launcher`, by name. Sunrise's own game folder is left out.
 pub fn import_from(launcher: &ImportLauncher) -> Vec<Foreign> {
+    let own = [backend::game_home()];
+    if launcher.name == launchers::HORIZON {
+        // Its game folder, then its launcher folder (`import_launchers`).
+        let (game, folder) = (&launcher.roots[0], &launcher.roots[1]);
+        return keep(launchers::horizon(game, folder), &own);
+    }
     let roots = launcher
         .roots
         .iter()
         .map(|root| (launcher.name, root.clone()));
-    read_roots(roots, &[backend::game_home()])
+    read_roots(roots, &own)
 }
 
 /// The profiles in each launcher folder of `roots`, each launcher's by name, every game folder
@@ -189,28 +201,34 @@ fn read_roots(
     roots: impl Iterator<Item = (&'static str, PathBuf)>,
     own: &[PathBuf],
 ) -> Vec<Foreign> {
-    let own: Vec<PathBuf> = own.iter().filter_map(|p| p.canonicalize().ok()).collect();
-    let mut seen: Vec<PathBuf> = Vec::new();
-    let mut found = Vec::new();
-    for (launcher, root) in roots {
+    let batches = roots.flat_map(|(launcher, root)| {
         let mut batch = launchers::read_launcher(launcher, &root);
         batch.sort_by_cached_key(|f| f.name.to_lowercase());
-        for entry in batch {
-            let Ok(real) = entry.folder.canonicalize() else {
-                continue;
-            };
-            if own
-                .iter()
-                .any(|o| real.starts_with(o) || o.starts_with(&real))
-                || seen.contains(&real)
-            {
-                continue;
-            }
-            seen.push(real);
-            found.push(entry);
+        batch
+    });
+    keep(batches, own)
+}
+
+/// `found` in its order, every game folder once and none inside `own`.
+fn keep(found: impl IntoIterator<Item = Foreign>, own: &[PathBuf]) -> Vec<Foreign> {
+    let own: Vec<PathBuf> = own.iter().filter_map(|p| p.canonicalize().ok()).collect();
+    let mut seen: Vec<PathBuf> = Vec::new();
+    let mut kept = Vec::new();
+    for entry in found {
+        let Ok(real) = entry.folder.canonicalize() else {
+            continue;
+        };
+        if own
+            .iter()
+            .any(|o| real.starts_with(o) || o.starts_with(&real))
+            || seen.contains(&real)
+        {
+            continue;
         }
+        seen.push(real);
+        kept.push(entry);
     }
-    found
+    kept
 }
 
 /// The profile `spec` names among `all`: `launcher/name` (the launcher as [`Foreign::key`]
