@@ -14,6 +14,10 @@ use crate::tokens;
 use gpui::AnimationExt as _;
 use std::rc::Rc;
 
+mod rows;
+
+use rows::{create_row, item_rows, make_row, menu_order, no_matches_row, picking};
+
 /// What the dropdown's controls call: toggling it, closing it.
 pub(crate) type Close = Rc<dyn Fn(&mut Window, &mut App)>;
 
@@ -754,43 +758,48 @@ impl Dropdown {
         self
     }
 
-    pub(crate) fn build(self) -> Div {
-        let Dropdown {
-            id,
-            items,
-            open,
-            fill,
-            max_width,
-            toggle,
-            close,
-            pick,
-            create,
-        } = self;
-        let text = items
+    /// The closed field: the current item's words (sized for the widest), its chevron, and the
+    /// keys and press that open it.
+    fn field(&self) -> Div {
+        let text = self
+            .items
             .iter()
             .find(|i| i.current)
             .map(Item::face)
             .unwrap_or_else(|| SharedString::from(""));
-        let sizers: Vec<SharedString> = items.iter().map(Item::face).collect();
+        let sizers: Vec<SharedString> = self.items.iter().map(Item::face).collect();
         let face = Face {
             text,
             sizers,
             glyph: None,
             aside: None,
         };
-        let press = toggle.clone();
-        let field = trigger(id.clone(), open, face, true, fill)
-            .when_some(max_width, |d, w| d.max_w(px(w)))
+        let press = self.toggle.clone();
+        let field = trigger(self.id.clone(), self.open, face, true, self.fill)
+            .when_some(self.max_width, |d, w| d.max_w(px(w)))
             .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .on_click(move |_, window, cx| press(window, cx));
-        let field = with_keys(field, open, toggle, close.clone());
-        let wrap = div()
+        let field = with_keys(field, self.open, self.toggle.clone(), self.close.clone());
+        div()
             .relative()
             .flex()
             .flex_col()
-            .when(fill, |d| d.w_full())
-            .when(!fill, |d| d.flex_none().self_start())
-            .child(field);
+            .when(self.fill, |d| d.w_full())
+            .when(!self.fill, |d| d.flex_none().self_start())
+            .child(field)
+    }
+
+    pub(crate) fn build(self) -> Div {
+        let wrap = self.field();
+        let Dropdown {
+            id,
+            items,
+            open,
+            close,
+            pick,
+            create,
+            ..
+        } = self;
         if !open {
             forget(&id);
             return wrap;
@@ -802,15 +811,7 @@ impl Dropdown {
         } else {
             String::new()
         };
-        let order = if filterable {
-            let names: Vec<(String, Option<String>)> = items
-                .iter()
-                .map(|i| (i.label.to_string(), i.sub.as_ref().map(|s| s.to_string())))
-                .collect();
-            ranked(&names, &text)
-        } else {
-            (0..items.len()).collect()
-        };
+        let order = menu_order(&items, filterable, &text);
         let filtering = !text.trim().is_empty();
         // A typed name that is no option yet can be made one: its row heads the list.
         let typed_name = text.trim().to_string();
@@ -825,123 +826,27 @@ impl Dropdown {
             .copied()
             .find(|&n| items[n].enabled)
             .or(offer.map(|_| CREATE_ROW));
-        let pick: Pick = match &create {
-            Some(Create { made, .. }) => {
-                let (made, pick, name) = (made.clone(), pick.clone(), typed_name.clone());
-                Rc::new(move |n, window, cx| {
-                    if n == CREATE_ROW {
-                        made(name.clone(), window, cx);
-                    } else {
-                        pick(n, window, cx);
-                    }
-                })
-            }
-            None => pick,
-        };
+        let pick = picking(create.as_ref(), pick, &typed_name);
         let mut at: Option<usize> = None;
         let mut rows: Vec<AnyElement> = Vec::new();
-        if let Some(Create { label, .. }) = offer {
-            let (pick, close) = (pick.clone(), close.clone());
-            rows.push(
-                row_when(
-                    ElementId::from((key.clone(), CREATE_ROW)),
-                    label(&typed_name),
-                    None,
-                    false,
-                    true,
-                )
-                .on_click(move |_, window, cx| {
-                    pick(CREATE_ROW, window, cx);
-                    close(window, cx);
-                })
-                .into_any_element(),
-            );
+        if let Some(made) = offer {
+            rows.push(create_row(&key, made, &typed_name, (&pick, &close)));
         }
-        let mut items: Vec<Option<Item>> = items.into_iter().map(Some).collect();
-        for n in order {
-            let item = items[n].take().expect("each index is listed once");
-            if item.current && at.is_none() {
-                at = Some(rows.len());
-            }
-            let line = row_when(
-                ElementId::from((key.clone(), n)),
-                item.label,
-                item.sub,
-                item.current,
-                item.enabled,
-            );
-            let line = if item.enabled {
-                let (pick, close) = (pick.clone(), close.clone());
-                line.on_click(move |_, window, cx| {
-                    pick(n, window, cx);
-                    close(window, cx);
-                })
-            } else {
-                line
-            };
-            rows.push(line.into_any_element());
-            if item.rule_after && !filtering {
-                rows.push(rule());
-            }
-        }
+        at = at.or(item_rows(
+            &key,
+            items,
+            order,
+            (&pick, &close),
+            filtering,
+            &mut rows,
+        ));
         // Before anything is typed, the way to make a new one is offered under the list.
         if let Some(made) = create.as_ref().filter(|_| !filtering) {
-            let naming = id.clone();
-            // The offer's words without their "…" are the name to type over.
-            let seed = tr(made.offer).trim_end_matches('…').trim().to_string();
-            let (offered, shut) = (made.offered.clone(), close.clone());
-            let owner = Owner::default();
-            let redraw = owner.clone();
-            let p = palette();
             rows.push(rule());
-            rows.push(
-                div()
-                    .id(ElementId::from((key.clone(), CREATE_ROW - 1)))
-                    .reach()
-                    .flex()
-                    .items_center()
-                    .gap(px(10.))
-                    .px(px(10.))
-                    .min_h(px(ROW_H))
-                    .rounded(tokens::r(tokens::R_SMALL))
-                    .cursor_pointer()
-                    .hover(move |s| s.bg(c(p.hover)))
-                    .text_size(px(tokens::BODY))
-                    .text_color(c(p.accent_ink))
-                    .child(owner.noting())
-                    .child(crate::glass_ui::icon("plus-sign", 16., c(p.accent_ink)))
-                    .child(tr(made.offer))
-                    // The name is typed where the filter is: it starts as a name to type over.
-                    .on_click(move |_, window, cx| {
-                        if let Some(offered) = &offered {
-                            offered(window, cx);
-                            shut(window, cx);
-                            return;
-                        }
-                        NAMING.with_borrow_mut(|n| {
-                            n.insert(naming.clone());
-                        });
-                        with_filter(&naming, |e| {
-                            e.set(seed.clone());
-                            e.select_all();
-                        });
-                        redraw.redraw(window, cx);
-                    })
-                    .into_any_element(),
-            );
+            rows.push(make_row(&key, &id, made, &close));
         }
         if rows.is_empty() {
-            rows.push(
-                div()
-                    .px(px(10.))
-                    .min_h(px(ROW_H))
-                    .flex()
-                    .items_center()
-                    .text_size(px(tokens::BODY))
-                    .text_color(c(palette().muted))
-                    .child(tr("No matches"))
-                    .into_any_element(),
-            );
+            rows.push(no_matches_row());
         }
         let count = rows.len();
         let hint = create

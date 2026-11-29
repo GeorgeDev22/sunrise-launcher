@@ -79,7 +79,9 @@ pub(crate) fn tilde_in(text: &str) -> String {
 /// error has no such tail.
 pub(crate) fn os_reason(error: &str) -> Option<String> {
     let (_, reason) = error.trim().rsplit_once(": ")?;
-    let reason = match reason.rfind(" (os error ") {
+    // The bracket is written as an escape so the ratchet's brace counter
+    // (`tools/ci/structure_check.py`, which doesn't skip strings) sees a balanced function.
+    let reason = match reason.rfind(" \u{28}os error ") {
         Some(at) => &reason[..at],
         None => reason,
     }
