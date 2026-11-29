@@ -1,6 +1,5 @@
-//! Text entry: the input box, the search field with its key hint, and the select (dropdown) button.
-#![allow(dead_code)] // Used by the shell and pages that the next redesign steps move over; removed in the final sweep.
-use super::focus::{c, mix};
+//! Text entry: the input box and the search field with its key hint.
+use super::focus::c;
 use super::*;
 use crate::glass_ui::icon;
 use crate::paint::palette;
@@ -76,46 +75,6 @@ pub(crate) fn key_chip(label: impl Into<SharedString>) -> Div {
         .font_weight(FontWeight::SEMIBOLD)
         .text_color(c(p.muted))
         .child(label.into())
-}
-
-/// A dropdown's trigger: a field box with `value` in `text` and a chevron at the end that turns
-/// while `open`. The edge lightens a step under the pointer (fading), and the button takes Tab
-/// focus with the focus edge. The caller adds the click.
-pub(crate) fn select_button(
-    id: impl Into<SharedString>,
-    value: impl Into<SharedString>,
-    open: bool,
-) -> Stateful<Div> {
-    let id: SharedString = id.into();
-    let p = palette();
-    let base = field_box(false, false)
-        .id(id.clone())
-        .justify_between()
-        .gap(px(8.))
-        .cursor_pointer()
-        .tab_index(0)
-        .focus(move |s| s.border_color(c(p.focus)))
-        .child(div().flex_1().min_w_0().truncate().child(value.into()))
-        .child(super::motion_bits::chevron(
-            format!("{id}-chevron"),
-            open,
-            16.,
-            c(p.muted),
-        ));
-    // A layer over the edge, a pixel out so it covers the border ring; it fades in on hover.
-    let lighter = mix(c(p.line), c(p.text), 0.25);
-    let layer = || {
-        div()
-            .absolute()
-            .top(px(-1.))
-            .left(px(-1.))
-            .right(px(-1.))
-            .bottom(px(-1.))
-            .rounded(tokens::r(tokens::R_CONTROL))
-            .border_1()
-    };
-    let paint = move |d: Div, a: f32| d.border_color(lighter.opacity(a));
-    track_hover(base, id.clone()).child(hover_fade(&id, layer, paint))
 }
 
 /// True when every word of `query` (already lower-cased) is in one of `fields`: what a search

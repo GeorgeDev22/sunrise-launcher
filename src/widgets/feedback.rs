@@ -1,5 +1,4 @@
 //! Feedback: the banner (warning, info, danger, success), the progress bar, the empty state and the toast card.
-#![allow(dead_code)] // Used by the shell and pages that the next redesign steps move over; removed in the final sweep.
 use super::*;
 
 use super::button::{button, icon_only, Look, Size, Style};
@@ -17,7 +16,6 @@ pub(crate) enum Tone {
     Warning,
     Info,
     Danger,
-    Success,
 }
 
 impl Tone {
@@ -27,7 +25,6 @@ impl Tone {
             Tone::Warning => p.warning,
             Tone::Info => p.info,
             Tone::Danger => p.danger,
-            Tone::Success => p.success,
         }
     }
 
@@ -36,7 +33,6 @@ impl Tone {
         match self {
             Tone::Warning | Tone::Danger => "alert-02",
             Tone::Info => "information-circle",
-            Tone::Success => "tick-02",
         }
     }
 }
@@ -155,12 +151,6 @@ impl Banner {
         if self.actions.len() < MAX_ACTIONS {
             self.actions.push(button.into_any_element());
         }
-        self
-    }
-
-    /// The × at the right end (see [`banner_dismiss`]), for a banner that can be put away.
-    pub(crate) fn dismiss(mut self, button: impl IntoElement) -> Self {
-        self.dismiss = Some(button.into_any_element());
         self
     }
 

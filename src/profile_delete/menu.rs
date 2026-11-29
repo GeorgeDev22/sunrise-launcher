@@ -382,17 +382,23 @@ impl Launcher {
         };
         let side = groups.then(|| {
             let (rows, count) = self.group_choices(target, cx);
-            (rows, count, row_top)
+            SideList {
+                rows,
+                count,
+                row_top,
+            }
         });
-        self.menu_frame(
-            "profile-menu",
-            target.name.clone(),
+        let frame = MenuFrame {
+            id: "profile-menu",
+            name: target.name.clone(),
             rows,
-            (count, own),
+            count,
+            divided: own,
             side,
-            (top, button),
-            cx,
-        )
+            top,
+            button,
+        };
+        self.menu_frame(frame, cx)
     }
 
     /// The list beside the profile's menu: the groups to move it to, none, and a new one.
@@ -451,85 +457,13 @@ impl Launcher {
         (rows, count)
     }
 
-    /// The menu's frame: a title, the `rows` (`count` of them, with a divider if `divided`), at
-    /// `top` (and hung from the actions button's `(left, top)`, if it has one). `side` is a
-    /// list beside it, with its rows, their count and the top of the row it opens from; it fades
-    /// in beside the menu without moving it. Pressing the layer under it closes it.
-    #[allow(clippy::too_many_arguments)]
-    pub(super) fn menu_frame(
-        &self,
-        id: &'static str,
-        name: String,
-        rows: Vec<AnyElement>,
-        (count, divided): (usize, bool),
-        side: Option<(Vec<AnyElement>, usize, f32)>,
-        (top, button): (f32, Option<(f32, f32)>),
-        cx: &mut Context<Self>,
-    ) -> Stateful<Div> {
-        let p = palette();
-        // The rows, the title (26), the divider (9), 8 padding each side and the 1 px border.
-        let action_height =
-            count as f32 * tokens::CONTROL + 26. + if divided { 9. } else { 0. } + 18.;
-        let (at, top) = match button {
-            // Hung from the actions button: its left edge, below it, or above it when the
-            // window ends first.
-            Some((left, button_top)) => {
-                let fits = top + action_height + EDGE <= self.window_height;
-                (
-                    left.min(self.window_width - WIDTH - EDGE).max(EDGE),
-                    if fits {
-                        top
-                    } else {
-                        (button_top - 4. - action_height).max(EDGE)
-                    },
-                )
-            }
-            None => (
-                tokens::FRAME_INSET + crate::rail::rail_width(self.rail_open()) + 8.,
-                top.min(self.window_height - action_height - EDGE),
-            ),
-        };
-        let side = side.map(|(rows, count, row_top)| {
-            let height = (count as f32 * tokens::CONTROL + 18.).min(self.window_height - 2. * EDGE);
-            // Beside the menu, on its right, or on its left when the window ends first.
-            let (left, slide) = if at + WIDTH + SIDE_GAP + SIDE_WIDTH + EDGE <= self.window_width {
-                (at + WIDTH + SIDE_GAP, -SIDE_SLIDE)
-            } else {
-                ((at - SIDE_WIDTH - SIDE_GAP).max(EDGE), SIDE_SLIDE)
-            };
-            // Its first row is level with the menu's row: the card's border and padding sit above.
-            let top = (row_top - 9.)
-                .min(self.window_height - height - EDGE)
-                .max(EDGE);
-            div()
-                .id("profile-menu-side")
-                .absolute()
-                .left(px(left))
-                .top(px(top))
-                .w(px(SIDE_WIDTH))
-                .max_h(px(self.window_height - 2. * EDGE))
-                .overflow_y_scroll()
-                .p(px(8.))
-                .rounded(tokens::r(tokens::R_CARD))
-                .border_1()
-                .border_color(rgb(p.line))
-                .bg(rgb(p.raised))
-                .text_color(rgb(p.text))
-                .shadow_lg()
-                .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                .on_mouse_down(MouseButton::Right, |_, _, cx| cx.stop_propagation())
-                .on_hover(cx.listener(|this, hovered: &bool, _, cx| {
-                    this.group_sub_over(*hovered, cx);
-                }))
-                .children(rows)
-                .with_animation(
-                    "profile-menu-side-in",
-                    crate::motion::eased(sunrise_launcher_theme::QUICK),
-                    move |d, t| d.opacity(t).left(px(left + slide * (1. - t))),
-                )
-        });
+    /// The menu's frame ([`MenuFrame`]) at its place, its side list fading in beside it without
+    /// moving it. Pressing the layer under it closes it.
+    pub(super) fn menu_frame(&self, frame: MenuFrame, cx: &mut Context<Self>) -> Stateful<Div> {
+        let (at, top) = self.menu_place(&frame);
+        let side = frame.side.map(|side| self.menu_side(side, at, cx));
         div()
-            .id(id)
+            .id(frame.id)
             .absolute()
             .inset_0()
             .occlude()
@@ -560,35 +494,130 @@ impl Launcher {
                     cx.notify();
                 }),
             )
-            .child(
-                div()
-                    .absolute()
-                    .left(px(at))
-                    .top(px(top))
-                    .w(px(WIDTH))
-                    .p(px(8.))
-                    .rounded(tokens::r(tokens::R_CARD))
-                    .border_1()
-                    .border_color(rgb(p.line))
-                    .bg(rgb(p.raised))
-                    .text_color(rgb(p.text))
-                    .shadow_lg()
-                    .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                    .on_mouse_down(MouseButton::Right, |_, _, cx| cx.stop_propagation())
-                    .child(
-                        div()
-                            .h(px(26.))
-                            .px(px(8.))
-                            .truncate()
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .text_size(px(tokens::SMALL))
-                            .text_color(rgb(p.muted))
-                            .child(name),
-                    )
-                    .children(rows),
-            )
+            .child(menu_card(at, top, frame.name, frame.rows))
             .children(side)
     }
+
+    /// Where the menu's card stands: hung from the actions button (its left edge, below it, or
+    /// above it when the window ends first), else beside the sidebar at `top`.
+    fn menu_place(&self, frame: &MenuFrame) -> (f32, f32) {
+        // The rows, the title (26), the divider (9), 8 padding each side and the 1 px border.
+        let action_height =
+            frame.count as f32 * tokens::CONTROL + 26. + if frame.divided { 9. } else { 0. } + 18.;
+        let top = frame.top;
+        match frame.button {
+            Some((left, button_top)) => {
+                let fits = top + action_height + EDGE <= self.window_height;
+                (
+                    left.min(self.window_width - WIDTH - EDGE).max(EDGE),
+                    if fits {
+                        top
+                    } else {
+                        (button_top - 4. - action_height).max(EDGE)
+                    },
+                )
+            }
+            None => (
+                tokens::FRAME_INSET + self.rail_width_now() + 8.,
+                top.min(self.window_height - action_height - EDGE),
+            ),
+        }
+    }
+
+    /// The list beside the menu standing at `at`: on its right, or on its left when the window
+    /// ends first, its first row level with the menu's row it opens from.
+    fn menu_side(&self, side: SideList, at: f32, cx: &mut Context<Self>) -> AnyElement {
+        let p = palette();
+        let height =
+            (side.count as f32 * tokens::CONTROL + 18.).min(self.window_height - 2. * EDGE);
+        let (left, slide) = if at + WIDTH + SIDE_GAP + SIDE_WIDTH + EDGE <= self.window_width {
+            (at + WIDTH + SIDE_GAP, -SIDE_SLIDE)
+        } else {
+            ((at - SIDE_WIDTH - SIDE_GAP).max(EDGE), SIDE_SLIDE)
+        };
+        // The card's border and padding sit above its first row.
+        let top = (side.row_top - 9.)
+            .min(self.window_height - height - EDGE)
+            .max(EDGE);
+        div()
+            .id("profile-menu-side")
+            .absolute()
+            .left(px(left))
+            .top(px(top))
+            .w(px(SIDE_WIDTH))
+            .max_h(px(self.window_height - 2. * EDGE))
+            .overflow_y_scroll()
+            .p(px(8.))
+            .rounded(tokens::r(tokens::R_CARD))
+            .border_1()
+            .border_color(rgb(p.line))
+            .bg(rgb(p.raised))
+            .text_color(rgb(p.text))
+            .shadow_lg()
+            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+            .on_mouse_down(MouseButton::Right, |_, _, cx| cx.stop_propagation())
+            .on_hover(cx.listener(|this, hovered: &bool, _, cx| {
+                this.group_sub_over(*hovered, cx);
+            }))
+            .children(side.rows)
+            .with_animation(
+                "profile-menu-side-in",
+                crate::motion::eased(sunrise_launcher_theme::QUICK),
+                move |d, t| d.opacity(t).left(px(left + slide * (1. - t))),
+            )
+            .into_any_element()
+    }
+}
+
+/// What a profile or group menu shows and where: its title, its `rows` (`count` of them, with a
+/// divider if `divided`), at `top`, hung from the actions button's `(left, top)` if it has one,
+/// and a list beside it.
+pub(super) struct MenuFrame {
+    pub(super) id: &'static str,
+    pub(super) name: String,
+    pub(super) rows: Vec<AnyElement>,
+    pub(super) count: usize,
+    pub(super) divided: bool,
+    pub(super) side: Option<SideList>,
+    pub(super) top: f32,
+    pub(super) button: Option<(f32, f32)>,
+}
+
+/// The list beside a menu: its rows, their count, and the top of the menu's row it opens from.
+pub(super) struct SideList {
+    pub(super) rows: Vec<AnyElement>,
+    pub(super) count: usize,
+    pub(super) row_top: f32,
+}
+
+/// The menu's card at `(at, top)`: the muted title `name` over the `rows`.
+fn menu_card(at: f32, top: f32, name: String, rows: Vec<AnyElement>) -> Div {
+    let p = palette();
+    div()
+        .absolute()
+        .left(px(at))
+        .top(px(top))
+        .w(px(WIDTH))
+        .p(px(8.))
+        .rounded(tokens::r(tokens::R_CARD))
+        .border_1()
+        .border_color(rgb(p.line))
+        .bg(rgb(p.raised))
+        .text_color(rgb(p.text))
+        .shadow_lg()
+        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+        .on_mouse_down(MouseButton::Right, |_, _, cx| cx.stop_propagation())
+        .child(
+            div()
+                .h(px(26.))
+                .px(px(8.))
+                .truncate()
+                .font_weight(FontWeight::SEMIBOLD)
+                .text_size(px(tokens::SMALL))
+                .text_color(rgb(p.muted))
+                .child(name),
+        )
+        .children(rows)
 }
 
 /// The hairline between a menu's rows: 1 px with 4 px above and below.

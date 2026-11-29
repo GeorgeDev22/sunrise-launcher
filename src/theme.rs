@@ -14,7 +14,7 @@ pub use tokens::UI;
 pub const MONO: &str = tokens::MONO;
 
 /// Shapes and controls, shared with the game's menus and the website.
-pub use tokens::{DISABLED, PRESSED};
+pub use tokens::DISABLED;
 
 /// Blocks have square corners: this stays for the places that ask for a radius.
 pub const RADIUS_PLATE: f32 = 0.;

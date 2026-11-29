@@ -148,14 +148,16 @@ impl Launcher {
             );
             count += 1;
         }
-        self.menu_frame(
-            "group-menu",
-            named,
+        let frame = super::menu::MenuFrame {
+            id: "group-menu",
+            name: named,
             rows,
-            (count, true),
-            None,
-            (top, button),
-            cx,
-        )
+            count,
+            divided: true,
+            side: None,
+            top,
+            button,
+        };
+        self.menu_frame(frame, cx)
     }
 }

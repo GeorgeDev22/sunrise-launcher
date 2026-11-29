@@ -459,36 +459,91 @@ fn list_extent(all: &[Instance], open: f32) -> f32 {
     (rows as f32 * (row_height(open) + ROW_GAP) + heads as f32 * head - ROW_GAP).max(0.)
 }
 
-/// One small button on a group's heading: `mark` slides in from the right and fades in while the
-/// pointer is on the heading `hover_id` (see `track_hover`), as a profile's dots do, and the
-/// button itself is over it, clear until the keyboard has it. `right` is how far its right edge
-/// is from the heading's, `tip` its tooltip (kept away while `busy`: what it opened is up), and
-/// `press` runs on a click, which never reaches the heading (that folds the group).
-#[allow(clippy::too_many_arguments)]
-fn group_button(
+/// What a group heading's button is: its `key`, the heading `hover_id` whose pointer brings it
+/// in, how far its right edge is from the heading's (`right`), its tooltip `tip`, and whether
+/// what it opened is up (`busy`: the tooltip stays away).
+struct GroupButton<'a> {
     key: SharedString,
-    hover_id: &SharedString,
+    hover_id: &'a SharedString,
     right: f32,
     busy: bool,
     tip: SharedString,
+}
+
+/// A group button's size.
+const GROUP_BUTTON: (f32, f32) = (24., 22.);
+
+/// One small button on a group's heading: `mark` slides in from the right and fades in while the
+/// pointer is on the heading (see `track_hover`), as a profile's dots do, and the button itself
+/// is over it, clear until the keyboard has it. `press` runs on a click, which never reaches the
+/// heading (that folds the group).
+fn group_button(
+    button: GroupButton<'_>,
     mark: impl Fn() -> AnyElement + Clone + 'static,
     press: impl Fn(gpui::Bounds<gpui::Pixels>, &mut Launcher, &mut Context<Launcher>) + 'static,
     cx: &mut Context<Launcher>,
 ) -> Vec<AnyElement> {
-    const WIDE: f32 = 24.;
-    const HIGH: f32 = 22.;
-    let p = palette();
-    let hover = rgb(p.hover);
+    let (wide, high) = GROUP_BUTTON;
+    let GroupButton {
+        key,
+        hover_id,
+        right,
+        busy,
+        tip,
+    } = button;
+    let fade = group_button_fade(&key, hover_id, right, mark.clone());
+    let bounds = Rc::new(Cell::new(gpui::Bounds::<gpui::Pixels>::default()));
+    let read_bounds = bounds.clone();
+    let pressed = div()
+        .id(key)
+        .reach()
+        .absolute()
+        .top_0()
+        .right(px(right))
+        .w(px(wide))
+        .h(px(high))
+        .opacity(0.)
+        .focus(|s| s.text_bg(crate::widgets::focus::focus_mark()).opacity(1.))
+        .flex()
+        .items_center()
+        .justify_center()
+        .cursor_pointer()
+        .rounded(crate::tokens::r(crate::tokens::R_CONTROL))
+        .tooltip(crate::glass_ui::tip_unless(busy, tip))
+        .child(mark())
+        .child(
+            gpui::canvas(move |at, _, _| bounds.set(at), |_, _, _, _| {})
+                .absolute()
+                .inset_0(),
+        )
+        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+        .on_click(cx.listener(move |this, _, _, cx| {
+            press(read_bounds.get(), this, cx);
+            cx.notify();
+        }));
+    vec![fade, pressed.into_any_element()]
+}
+
+/// A group button's `mark` on its lit plate, sliding in from the right and fading in while the
+/// pointer is on the heading `hover_id`. It sits in its own keyed box, so two on one heading play
+/// under their own animation ids.
+fn group_button_fade(
+    key: &SharedString,
+    hover_id: &SharedString,
+    right: f32,
+    mark: impl Fn() -> AnyElement + 'static,
+) -> AnyElement {
+    let (wide, high) = GROUP_BUTTON;
+    let hover = rgb(palette().hover);
     let plate = SharedString::from(format!("{key}-plate"));
-    let drawn = mark.clone();
     let fade = crate::widgets::hover_fade(
         hover_id,
         || {
             div()
                 .absolute()
                 .top_0()
-                .w(px(WIDE))
-                .h(px(HIGH))
+                .w(px(wide))
+                .h(px(high))
                 .flex()
                 .items_center()
                 .justify_center()
@@ -506,47 +561,15 @@ fn group_button(
                         .rounded(crate::tokens::r(crate::tokens::R_CONTROL))
                         .hover(move |d| d.bg(hover)),
                 )
-                .child(drawn())
+                .child(mark())
         },
     );
-    // Each button's fade sits in its own keyed box, so two on one heading play under their own
-    // animation ids.
-    let fade = div()
+    div()
         .id(SharedString::from(format!("{key}-fade")))
         .absolute()
         .inset_0()
         .child(fade)
-        .into_any_element();
-    let button = Rc::new(Cell::new(gpui::Bounds::<gpui::Pixels>::default()));
-    let read_button = button.clone();
-    let pressed = div()
-        .id(key)
-        .reach()
-        .absolute()
-        .top_0()
-        .right(px(right))
-        .w(px(WIDE))
-        .h(px(HIGH))
-        .opacity(0.)
-        .focus(|s| s.text_bg(crate::widgets::focus::focus_mark()).opacity(1.))
-        .flex()
-        .items_center()
-        .justify_center()
-        .cursor_pointer()
-        .rounded(crate::tokens::r(crate::tokens::R_CONTROL))
-        .tooltip(crate::glass_ui::tip_unless(busy, tip))
-        .child(mark())
-        .child(
-            gpui::canvas(move |bounds, _, _| button.set(bounds), |_, _, _, _| {})
-                .absolute()
-                .inset_0(),
-        )
-        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-        .on_click(cx.listener(move |this, _, _, cx| {
-            press(read_button.get(), this, cx);
-            cx.notify();
-        }));
-    vec![fade, pressed.into_any_element()]
+        .into_any_element()
 }
 
 /// The buttons of a group's heading, which slide in from the right: a plus (a new profile in the
@@ -562,24 +585,28 @@ fn group_actions(
     let ink = rgb(crate::paint::palette().chrome_text);
     let named = group.to_owned();
     let mut buttons = group_button(
-        SharedString::from(format!("group-actions-{group}")),
-        hover_id,
-        4.,
-        busy,
-        tr("Group actions").into(),
+        GroupButton {
+            key: SharedString::from(format!("group-actions-{group}")),
+            hover_id,
+            right: 4.,
+            busy,
+            tip: tr("Group actions").into(),
+        },
         move || dots_mark(ink).into_any_element(),
         move |button, this, _| this.open_group_menu_under(&named, button),
         cx,
     );
     let added = group.to_owned();
     let plus = group_button(
-        SharedString::from(format!("group-add-{group}")),
-        hover_id,
-        4. + 24. + 2.,
-        busy,
-        locked
-            .unwrap_or_else(|| tr("New profile in this group"))
-            .into(),
+        GroupButton {
+            key: SharedString::from(format!("group-add-{group}")),
+            hover_id,
+            right: 4. + 24. + 2.,
+            busy,
+            tip: locked
+                .unwrap_or_else(|| tr("New profile in this group"))
+                .into(),
+        },
         move || crate::glass_ui::icon("plus-sign", 14., ink.into()).into_any_element(),
         move |_, this, cx| {
             if this.profile_lock().is_none() {

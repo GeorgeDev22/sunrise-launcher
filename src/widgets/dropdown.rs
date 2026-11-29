@@ -4,10 +4,9 @@
 //! The closed field is `FIELD` tall, drawn as a field box, with an optional icon first and a
 //! chevron last. Its width does not follow the choice: it is as wide as the widest label it could
 //! show (the real text laid out invisibly inside it), or the room it is given with
-//! [`Dropdown::fill`]. The open menu hangs 4 px under the field, exactly as wide (or wider with
-//! [`Dropdown::menu_min`]), and goes above it when there is no room below. The open state is the
+//! [`Dropdown::fill`]. The open menu hangs 4 px under the field, exactly as wide, and goes above it
+//! when there is no room below. The open state is the
 //! caller's: it passes `open` and what a press, a pick and a close do.
-#![allow(dead_code)] // Callers move over one page at a time.
 use super::focus::{c, Reach};
 use super::*;
 use crate::paint::palette;
@@ -629,12 +628,6 @@ impl Item {
         self
     }
 
-    /// Dimmed and not pressable.
-    pub(crate) fn disabled(mut self) -> Item {
-        self.enabled = false;
-        self
-    }
-
     /// A rule under this row.
     pub(crate) fn rule_after(mut self) -> Item {
         self.rule_after = true;
@@ -651,11 +644,8 @@ pub(crate) struct Dropdown {
     id: SharedString,
     items: Vec<Item>,
     open: bool,
-    glyph: Option<&'static str>,
-    placeholder: Option<SharedString>,
     fill: bool,
     max_width: Option<f32>,
-    menu_min: Option<f32>,
     toggle: Close,
     close: Close,
     pick: Pick,
@@ -690,28 +680,13 @@ impl Dropdown {
             id: id.into(),
             items,
             open,
-            glyph: None,
-            placeholder: None,
             fill: false,
             max_width: None,
-            menu_min: None,
             toggle: Rc::new(|_: &mut Window, _: &mut App| {}),
             close: Rc::new(|_: &mut Window, _: &mut App| {}),
             pick: Rc::new(|_: usize, _: &mut Window, _: &mut App| {}),
             create: None,
         }
-    }
-
-    /// An icon before the text.
-    pub(crate) fn icon(mut self, glyph: &'static str) -> Dropdown {
-        self.glyph = Some(glyph);
-        self
-    }
-
-    /// What the field says while no item is current.
-    pub(crate) fn placeholder(mut self, text: impl Into<SharedString>) -> Dropdown {
-        self.placeholder = Some(text.into());
-        self
     }
 
     /// As wide as its parent, not as its labels.
@@ -723,12 +698,6 @@ impl Dropdown {
     /// The field is never wider than this, however long a label.
     pub(crate) fn max_width(mut self, width: f32) -> Dropdown {
         self.max_width = Some(width);
-        self
-    }
-
-    /// The menu is at least this wide (it is the field's width otherwise).
-    pub(crate) fn menu_min(mut self, width: f32) -> Dropdown {
-        self.menu_min = Some(width);
         self
     }
 
@@ -790,11 +759,8 @@ impl Dropdown {
             id,
             items,
             open,
-            glyph,
-            placeholder,
             fill,
             max_width,
-            menu_min,
             toggle,
             close,
             pick,
@@ -804,13 +770,12 @@ impl Dropdown {
             .iter()
             .find(|i| i.current)
             .map(Item::face)
-            .or_else(|| placeholder.clone())
             .unwrap_or_else(|| SharedString::from(""));
-        let sizers: Vec<SharedString> = items.iter().map(Item::face).chain(placeholder).collect();
+        let sizers: Vec<SharedString> = items.iter().map(Item::face).collect();
         let face = Face {
             text,
             sizers,
-            glyph,
+            glyph: None,
             aside: None,
         };
         let press = toggle.clone();
@@ -985,6 +950,6 @@ impl Dropdown {
             .map_or("Type to filter", |made| made.hint);
         let head = filterable
             .then(|| search_line(&id, hint).child(typing(id.clone(), first, pick, close.clone())));
-        wrap.children(layer_with(&id, head, rows, count, at, menu_min, close))
+        wrap.children(layer_with(&id, head, rows, count, at, None, close))
     }
 }
