@@ -148,7 +148,7 @@ pub(crate) fn compact_choices<P: Copy + PartialEq + 'static>(
             .text_size(px(tokens::BODY))
             .text_color(c(if on { p.text } else { p.muted }));
         segment = if on {
-            segment.bg(c(p.raised))
+            segment.bg(c(p.selected))
         } else {
             segment.hover(|s| s.bg(c(palette().hover)))
         };

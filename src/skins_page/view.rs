@@ -9,8 +9,28 @@ use sunrise_launcher::account::capes::Cape;
 
 /// The left column: the preview's card, wide enough for the card's padding.
 const SIDE_W: f32 = PREVIEW_W + 32.;
+/// The choices' narrowest, beside the side and its gap.
+const CHOICES_MIN: f32 = 320.;
+/// The preview on a window too narrow for the two columns: two thirds of its size, with the
+/// player model and Save beside it instead of under it.
+const SMALL_W: f32 = 180.;
+const SMALL_H: f32 = 270.;
 
 impl Launcher {
+    /// Too narrow for the side and the choices side by side.
+    fn skins_narrow(&self) -> bool {
+        self.content_width() < SIDE_W + 32. + CHOICES_MIN
+    }
+
+    /// The preview's size as the window has room for it.
+    fn preview_size(&self) -> (f32, f32) {
+        if self.skins_narrow() {
+            (SMALL_W, SMALL_H)
+        } else {
+            (PREVIEW_W, PREVIEW_H)
+        }
+    }
+
     pub(crate) fn skins_page(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Div {
         let page = self.skins_view(window, cx);
         // The files the page asked for while it was drawn.
@@ -57,7 +77,7 @@ impl Launcher {
         let under = self.look_actions(slim, cx);
         let choices = div()
             .flex_1()
-            .min_w(px(320.))
+            .min_w(px(CHOICES_MIN))
             .flex()
             .flex_col()
             .gap(px(28.))
@@ -65,7 +85,7 @@ impl Launcher {
             .child(self.cape_choices(cape.as_ref(), cx));
         self.turned_by_dragging(
             page.child(skins_columns(
-                skins_side(Some(preview), Some(under)),
+                skins_side(Some(preview), Some(under), self.skins_narrow()),
                 choices,
             )),
             cx,
@@ -128,8 +148,8 @@ impl Launcher {
             "Offline developer session: skins and capes can't be changed here.",
         ));
         skins_columns(
-            skins_side(preview, None),
-            div().flex_1().min_w(px(320.)).child(beside),
+            skins_side(preview, None, self.skins_narrow()),
+            div().flex_1().min_w(px(CHOICES_MIN)).child(beside),
         )
     }
 
@@ -176,9 +196,10 @@ impl Launcher {
         cape: Option<&(String, Rc<Texture>)>,
         window: &mut Window,
     ) -> Arc<RenderImage> {
+        let (pw, ph) = self.preview_size();
         let (w, h) = (
-            (PREVIEW_W * self.scale).round() as usize,
-            (PREVIEW_H * self.scale).round() as usize,
+            (pw * self.scale).round() as usize,
+            (ph * self.scale).round() as usize,
         );
         let key = {
             use std::hash::{Hash, Hasher};
@@ -233,10 +254,11 @@ impl Launcher {
         let image = texture.map(|(skin_key, skin)| {
             self.preview_image(&skin_key, &skin, slim, cape.as_ref(), window)
         });
+        let (pw, ph) = self.preview_size();
         let stage = div()
             .id("skin-preview")
-            .w(px(PREVIEW_W))
-            .h(px(PREVIEW_H))
+            .w(px(pw))
+            .h(px(ph))
             .flex()
             .items_center()
             .justify_center()
@@ -246,7 +268,7 @@ impl Launcher {
                 gpui::CursorStyle::OpenHand
             })
             .map(|d| match image {
-                Ok(image) => d.child(img(image).w(px(PREVIEW_W)).h(px(PREVIEW_H))),
+                Ok(image) => d.child(img(image).w(px(pw)).h(px(ph))),
                 Err(true) => d.child(crate::settings::hint(tr("Loading your skin…"))),
                 Err(false) => d.child(crate::settings::hint(tr(
                     "This skin's picture couldn't be loaded.",
@@ -261,7 +283,7 @@ impl Launcher {
             );
         crate::home::card()
             .flex_none()
-            .w(px(SIDE_W))
+            .w(px(pw + 32.))
             .p(px(16.))
             .flex()
             .flex_col()
@@ -840,8 +862,18 @@ impl Launcher {
     }
 }
 
-/// The left column: the preview and what goes under it.
-fn skins_side(preview: Option<Div>, under: Option<Div>) -> Div {
+/// The left column: the preview and what goes under it. `narrow`: the whole width, the player
+/// model and Save beside the smaller preview, so they stay in view on a short window.
+fn skins_side(preview: Option<Div>, under: Option<Div>, narrow: bool) -> Div {
+    if narrow {
+        return div()
+            .w_full()
+            .flex()
+            .items_start()
+            .gap(px(20.))
+            .children(preview)
+            .children(under.map(|u| u.flex_1().min_w_0()));
+    }
     div()
         .flex_none()
         .w(px(SIDE_W))
