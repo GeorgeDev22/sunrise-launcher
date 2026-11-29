@@ -387,7 +387,8 @@ impl Launcher {
                 action: None,
                 gallery,
                 side: Some(side),
-                side_first: false,
+                // Level with the header, as a mod's page has it.
+                side_first: true,
             },
             body,
         )

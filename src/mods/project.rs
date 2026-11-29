@@ -530,7 +530,7 @@ impl Launcher {
                 action: Some(actions),
                 gallery: None,
                 side,
-                side_first: false,
+                side_first: true,
             },
             unreviewed.into_iter().map(IntoElement::into_any_element),
         )
