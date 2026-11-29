@@ -46,6 +46,11 @@ pub(crate) struct ImportState {
 }
 
 impl ImportState {
+    /// The name the pick put in the name field, if it did.
+    pub(crate) fn prefilled(&self) -> Option<&str> {
+        self.prefilled.as_deref()
+    }
+
     /// A start from another launcher: the launchers on this computer, none chosen yet.
     pub(super) fn looking() -> Self {
         Self {

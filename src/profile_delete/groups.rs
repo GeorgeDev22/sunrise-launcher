@@ -160,6 +160,9 @@ impl Launcher {
         self.servers
             .text(Field::InstanceGroup)
             .set(group.to_owned());
+        if let Some(d) = self.instances.dialog.as_mut() {
+            d.given_group = group.to_owned();
+        }
         cx.notify();
     }
 

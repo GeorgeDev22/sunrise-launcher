@@ -38,6 +38,7 @@ impl Launcher {
             discarding: false,
             menu: None,
             naming_group: false,
+            given_group: String::new(),
             choosing: true,
             stepped: true,
         });
@@ -79,6 +80,7 @@ impl Launcher {
             discarding: false,
             menu: None,
             naming_group: false,
+            given_group: String::new(),
             choosing: false,
             stepped: false,
         });

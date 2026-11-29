@@ -33,6 +33,8 @@ pub(super) struct InstanceDialog {
     pub(super) menu: Option<DialogMenu>,
     /// The "New group" popup is open over the dialog.
     pub(super) naming_group: bool,
+    /// The group the dialog opened with (New profile from a group's menu): no edit of its own.
+    pub(super) given_group: String,
     /// On the first step, how to start (`profile_dialog/start.rs`).
     pub(super) choosing: bool,
     /// It opened on that step, so the form has a Back to it.
@@ -168,9 +170,14 @@ impl Launcher {
     /// stays.
     pub(super) fn close_instance_dialog(&mut self) {
         // A new profile has nothing saved to compare with: what was typed or picked in it is
-        // the edit.
-        let typed = !self.servers.value(Field::InstanceName).trim().is_empty()
-            || !self.servers.value(Field::InstanceGroup).trim().is_empty();
+        // the edit. What the dialog filled in itself (an imported profile's name, the group it
+        // was opened from) is not.
+        let name = self.servers.value(Field::InstanceName).trim().to_owned();
+        let group = self.servers.value(Field::InstanceGroup).trim().to_owned();
+        let typed = self.instances.dialog.as_ref().is_some_and(|d| {
+            let prefilled = d.import.as_ref().and_then(|i| i.prefilled());
+            (!name.is_empty() && prefilled != Some(name.as_str())) || group != d.given_group
+        });
         let changed = self.sheet_changed()
             || self.instances.dialog.as_ref().is_some_and(|d| {
                 d.editing.is_none() && (typed || d.icon.is_some() || d.picture.is_some())
