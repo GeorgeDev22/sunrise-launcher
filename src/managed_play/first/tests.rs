@@ -889,7 +889,7 @@ fn a_pointer_written_by_the_released_launcher_is_read_and_kept() {
 /// the live build hashes them only that once (#701).
 #[test]
 fn edits_switch_and_copies_still_hash_the_prepared_files_and_refuse_damage() {
-    use crate::managed_play::FULL_VERIFICATIONS;
+    use crate::managed_play::{FAST_VERIFICATIONS, FULL_VERIFICATIONS};
     use std::collections::BTreeSet;
     use sunrise_launcher_smod::{manifest, mod_list};
     const CASE: &str = "managed_play::first::tests::edits_switch_and_copies_still_hash_the_prepared_files_and_refuse_damage";
@@ -965,6 +965,7 @@ fn edits_switch_and_copies_still_hash_the_prepared_files_and_refuse_damage() {
         .commit(BUILD, &native_mods::Cancellation::default())
         .unwrap();
     FULL_VERIFICATIONS.take();
+    FAST_VERIFICATIONS.take();
     let edit = profile
         .begin_edit(|| panic!("the build is already committed"), |_| {})
         .unwrap();
@@ -995,8 +996,13 @@ fn edits_switch_and_copies_still_hash_the_prepared_files_and_refuse_damage() {
     assert_eq!(edited.generation(), active.generation() + 1);
     assert_eq!(
         FULL_VERIFICATIONS.take(),
+        0,
+        "a mod edit ran a full tree hash despite stamps"
+    );
+    assert_eq!(
+        FAST_VERIFICATIONS.take(),
         1,
-        "a mod edit hashed more than once"
+        "a mod edit verified more than once"
     );
     let active = edited;
     fs::write(active.resource_path().join("fixture-blob.bin"), b"tampered").unwrap();
@@ -1006,11 +1012,17 @@ fn edits_switch_and_copies_still_hash_the_prepared_files_and_refuse_damage() {
         assert!(error.starts_with(prefix), "{what}: {error}");
         assert_eq!(
             FULL_VERIFICATIONS.take(),
+            0,
+            "{what} ran a full tree hash despite stamps"
+        );
+        assert_eq!(
+            FAST_VERIFICATIONS.take(),
             1,
-            "{what} did not hash exactly once"
+            "{what} did not verify exactly once"
         );
     };
     FULL_VERIFICATIONS.take();
+    FAST_VERIFICATIONS.take();
     counted(
         "edit",
         profile

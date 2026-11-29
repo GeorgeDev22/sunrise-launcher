@@ -1066,7 +1066,7 @@ fi
         let (result, at_handoff) = handoff(profile, &active, proof);
         result.unwrap();
         assert!(spawned.get());
-        assert_eq!(at_handoff, 1 - initial);
+        assert_eq!(at_handoff, 0);
         active
     };
     let snapshot_error = |active: &Active, error: String| {
@@ -1190,7 +1190,7 @@ fi
     assert_eq!(active, refreshed);
     let (result, at_handoff) = handoff(&profile, &active, None);
     snapshot_error(&active, result.unwrap_err());
-    assert_eq!((spawned.get(), at_handoff), (false, 1));
+    assert_eq!((spawned.get(), at_handoff), (false, 0));
 
     let failing_hook = crate::launch::Launch {
         pre_launch: "exit 23".into(),
@@ -1224,9 +1224,9 @@ fi
         .expect("damaged snapshot launched");
     assert!(matches!(error, StartError::Snapshot(_)), "{error:?}");
     snapshot_error(&active, error.into());
-    assert_eq!(FULL_VERIFICATIONS.take(), 1);
+    assert_eq!(FULL_VERIFICATIONS.take(), 0);
 
-    // Mod recovery still hashes the files itself, and refuses in its own words.
+    // Mod recovery still checks the files itself, and refuses in its own words.
     let recovery = ModRecovery {
         build: Arc::new(FailedBuild {
             build: Build::Active(refreshed.clone()),
@@ -1244,7 +1244,7 @@ fi
         result.unwrap_err(),
         "The profile's game build changed. No mods were turned off."
     );
-    assert_eq!(count, 1);
+    assert_eq!(count, 0);
 
     // A refresh over the changed file advances without sealing it: the next generation keeps
     // the original digest, so the next Play refuses the same way.
@@ -1255,7 +1255,7 @@ fi
     assert_eq!(profile.active().unwrap(), Some(advanced.clone()));
     let (result, at_handoff) = handoff(&profile, &advanced, None);
     snapshot_error(&advanced, result.unwrap_err());
-    assert_eq!((spawned.get(), at_handoff), (false, 1));
+    assert_eq!((spawned.get(), at_handoff), (false, 0));
     let (again, _, _) = ready(&mut profile).unwrap();
     let (result, _) = handoff(&profile, &again, None);
     snapshot_error(&again, result.unwrap_err());
@@ -1288,7 +1288,7 @@ fi
     assert!(!native_started.get());
     assert!(matches!(error, StartError::Snapshot(_)), "{error:?}");
     snapshot_error(&advanced, error.into());
-    assert_eq!(FULL_VERIFICATIONS.take(), 1);
+    assert_eq!(FULL_VERIFICATIONS.take(), 0);
     assert_eq!(profile.active().unwrap(), Some(advanced.clone()));
     let direct_error = profile
         .refresh_for_play(
@@ -1304,7 +1304,7 @@ fi
             if detail.contains("managed_play/resources.rs:")),
         "{direct_error:?}"
     );
-    assert_eq!(FULL_VERIFICATIONS.take(), 1);
+    assert_eq!(FULL_VERIFICATIONS.take(), 0);
     assert_eq!(profile.active().unwrap(), Some(advanced.clone()));
     fs::remove_dir_all(home.join(mod_list::NATIVE_DIR)).unwrap();
     fs::write(home.join(mod_list::FILE), b"mod.lantern:true\n").unwrap();
@@ -1341,7 +1341,7 @@ fi
         .unwrap();
         assert!(game.child.wait().unwrap().success());
         assert!(marker.is_file());
-        assert_eq!(FULL_VERIFICATIONS.take(), 1);
+        assert_eq!(FULL_VERIFICATIONS.take(), 0);
         drop(game);
         profile = Profile::open(&home, None).unwrap();
         assert_eq!(profile.active().unwrap(), Some(advanced.clone()));
@@ -1458,7 +1458,7 @@ fi
     let (result, replacement_verifications) = handoff(&profile, &upgraded, proof);
     result.unwrap();
     assert!(spawned.get());
-    assert_eq!(replacement_verifications, 1);
+    assert_eq!(replacement_verifications, 0);
 
     // An intact ServerOnly upgrade that freshly seals the new client snapshot inside prepare
     // verifies the old snapshot once and does not run a second verify pass after the seal.
@@ -1642,13 +1642,13 @@ fn pre_launch_hook_runs_outside_the_manifest_lock_and_reacquires_before_spawn() 
             Ok(_) => panic!("expected hook sentinel error"),
         }
         assert!(marker.is_file(), "hook did not acquire the manifest lock");
-        assert_eq!(FULL_VERIFICATIONS.take(), 1);
+        assert_eq!(FULL_VERIFICATIONS.take(), 0);
     }
 }
 
 #[test]
 fn successful_mutating_pre_launch_hook_is_refused_before_spawn_with_one_verify() {
-    use super::super::FULL_VERIFICATIONS;
+    use super::super::{FAST_VERIFICATIONS, FULL_VERIFICATIONS};
     const TEST: &str = "managed_play::client::tests::successful_mutating_pre_launch_hook_is_refused_before_spawn_with_one_verify";
     const ACTOR: &str = "PLAY_MUTATING_HOOK_ACTOR";
     const BUILD: &str = "v0.1.10";
@@ -1856,6 +1856,7 @@ touch "$SUNRISE_HOME/game-spawned"
         .unwrap();
     }
     FULL_VERIFICATIONS.take();
+    FAST_VERIFICATIONS.take();
     let error = profile
         .spawn_checked_account(
             &active,
@@ -1870,5 +1871,6 @@ touch "$SUNRISE_HOME/game-spawned"
     assert!(matches!(error, StartError::Snapshot(_)), "{error:?}");
     assert!(home.join("hook-mutated-resource").is_file());
     assert!(!home.join("game-spawned").exists());
-    assert_eq!(FULL_VERIFICATIONS.take(), 1);
+    assert_eq!(FULL_VERIFICATIONS.take(), 0);
+    assert_eq!(FAST_VERIFICATIONS.take(), 1);
 }
