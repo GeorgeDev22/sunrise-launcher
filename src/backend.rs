@@ -33,6 +33,7 @@ const fn version_or(injected: Option<&'static str>) -> &'static str {
 }
 
 mod architecture;
+pub mod builtins;
 mod game_dirs;
 mod http;
 mod install;

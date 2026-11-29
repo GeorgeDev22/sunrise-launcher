@@ -132,9 +132,19 @@ impl Artifact {
                 Some(Sha256::digest(bytes).into()),
             );
         }
-        // Keep existing static receipts and Play journals valid when there is no deps/ tree.
+        // Keep existing static receipts and Play journals valid when there is no deps/ or builtins/ tree.
         if let Some(deps) = tree(&dir.join("deps"), false)? {
             item(&mut hash, b"deps", Some(deps));
+        }
+        if let Some(builtins) = tree(
+            &dir.join(sunrise_launcher_smod::mod_list::BUILTINS_DIR),
+            false,
+        )? {
+            item(
+                &mut hash,
+                sunrise_launcher_smod::mod_list::BUILTINS_DIR.as_bytes(),
+                Some(builtins),
+            );
         }
         for file in [
             backend::GAME_BUILD_ARCHITECTURE,

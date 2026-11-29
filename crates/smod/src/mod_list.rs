@@ -15,6 +15,8 @@ pub const DIR: &str = "sunrise-mods";
 /// Where the launcher installs native mods (`<id>.smod`), beside [`DIR`]. They run only in a
 /// game the launcher built with them.
 pub const NATIVE_DIR: &str = "sunrise-native-mods";
+/// Where a build stages its built-in mod packages (`<build_dir>/builtins/<id>/`).
+pub const BUILTINS_DIR: &str = "builtins";
 /// Why a native mod installed in [`NATIVE_DIR`] doesn't run in this game.
 pub const NOT_BUILT: &str = "Installed, not built into this game: build the game with it in the launcher (Settings > Native mods), then play the profile that build is in.";
 
@@ -48,6 +50,8 @@ pub struct ModInfo {
     pub issues: Option<String>,
     /// The PNG bytes of `icon.png`.
     pub icon: Option<std::sync::Arc<[u8]>>,
+    /// Whether this mod is a statically linked built-in shipped with the game (`builtin = true`).
+    pub builtin: bool,
     /// Registration and dependency-policy warnings: translation key and literal arguments.
     pub warnings: Vec<(String, Vec<String>)>,
 }
@@ -63,6 +67,7 @@ impl ModInfo {
             homepage: manifest.homepage.clone(),
             issues: manifest.issues.clone(),
             icon: icon.map(|icon| icon.bytes().into()),
+            builtin: manifest.builtin,
             warnings: Vec::new(),
         }
     }
@@ -336,15 +341,24 @@ impl ModList {
             .unwrap_or_default()
     }
     pub fn parse(text: &str) -> Self {
-        let ids = |value: &str| -> BTreeSet<String> {
-            text.lines()
-                .filter_map(|l| l.split_once(':'))
-                .filter(|(_, v)| v.trim() == value)
-                .filter_map(|(k, _)| k.trim().strip_prefix("mod."))
-                .map(str::to_owned)
-                .collect()
-        };
-        let (enabled, disabled) = (ids("true"), ids("false"));
+        let mut enabled = BTreeSet::new();
+        let mut disabled = BTreeSet::new();
+        for (k, v) in text.lines().filter_map(|l| l.split_once(':')) {
+            let Some(id) = k.trim().strip_prefix("mod.") else {
+                continue;
+            };
+            match v.trim() {
+                "true" => {
+                    disabled.remove(id);
+                    enabled.insert(id.to_owned());
+                }
+                "false" => {
+                    enabled.remove(id);
+                    disabled.insert(id.to_owned());
+                }
+                _ => {}
+            }
+        }
         let mut keys: BTreeMap<String, BTreeMap<String, String>> = BTreeMap::new();
         for (k, v) in text.lines().filter_map(|l| l.split_once(':')) {
             // Mod ids have no dots; a key's name may.
@@ -411,6 +425,14 @@ impl ModList {
             return;
         }
         let _ = fs::write(path, self.serialize());
+    }
+    /// Installed third-party mods counted for the title screen's Mods button (excludes built-ins,
+    /// so a fresh install keeps vanilla's title).
+    pub fn title_count(&self) -> usize {
+        self.installed
+            .iter()
+            .filter(|row| !self.info.get(&row.id).is_some_and(|info| info.builtin))
+            .count()
     }
     pub fn is_on(&self, i: usize) -> bool {
         self.installed.get(i).is_some_and(|m| {
@@ -642,8 +664,30 @@ pub fn is_enabled(home: &Path, id: &str) -> bool {
     let key = format!("mod.{id}");
     selection_text(home)
         .lines()
+        .rev()
         .filter_map(|l| l.split_once(':'))
-        .any(|(k, v)| k.trim() == key && v.trim() == "true")
+        .find(|(k, _)| k.trim() == key)
+        .is_some_and(|(_, v)| v.trim() == "true")
+}
+
+/// Persists an explicit `mod.<id>:true` or `mod.<id>:false` toggle in `sunrise-mods.txt`,
+/// replacing any prior line for `id` while keeping all other lines. Built-ins with
+/// `default_enabled = true` require an explicit `:false` line to stay off.
+pub fn set_builtin_enabled(home: &Path, id: &str, on: bool) -> Result<(), String> {
+    let _lock = crate::install_lock::lock_home(home).map_err(|e| e.to_string())?;
+    let path = home.join(FILE);
+    let text = fs::read_to_string(&path).unwrap_or_default();
+    let key = format!("mod.{id}");
+    let mut lines: Vec<String> = text
+        .lines()
+        .filter(|l| l.split_once(':').is_none_or(|(k, _)| k.trim() != key))
+        .map(str::to_owned)
+        .collect();
+    let value = if on { "true" } else { "false" };
+    lines.push(format!("{key}:{value}"));
+    let mut out = lines.join("\n");
+    out.push('\n');
+    fs::write(&path, out).map_err(|e| format!("{}: {e}", path.display()))
 }
 
 /// Turns mod `id` on (or off) in `sunrise-mods.txt`, keeping the other lines.
@@ -724,5 +768,57 @@ mod native_setting_tests {
         assert_eq!(range.fraction(), 1.0, "2.8 snaps to 3.0");
         range.slide(-4.0);
         assert_eq!(range.fraction(), 0.0);
+    }
+
+    #[test]
+    fn title_count_excludes_builtin_mods() {
+        let mut list = ModList::default();
+        list.installed.push(Installed {
+            id: "sunrise_controllers".into(),
+            title: "Controller Support 1.0.0".into(),
+            description: String::new(),
+            problem: None,
+            dev: false,
+            native: None,
+        });
+        list.installed.push(Installed {
+            id: "player_mod".into(),
+            title: "Player Mod 1.0.0".into(),
+            description: String::new(),
+            problem: None,
+            dev: false,
+            native: None,
+        });
+        list.info.insert(
+            "sunrise_controllers".into(),
+            ModInfo {
+                name: "Controller Support".into(),
+                builtin: true,
+                ..ModInfo::default()
+            },
+        );
+        list.info.insert(
+            "player_mod".into(),
+            ModInfo {
+                name: "Player Mod".into(),
+                builtin: false,
+                ..ModInfo::default()
+            },
+        );
+        assert_eq!(list.title_count(), 1);
+    }
+
+    #[test]
+    fn set_builtin_enabled_writes_explicit_true_and_false() {
+        let home = tempfile::tempdir().unwrap();
+        set_builtin_enabled(home.path(), "sunrise_controllers", false).unwrap();
+        let text = std::fs::read_to_string(home.path().join(FILE)).unwrap();
+        assert!(text.contains("mod.sunrise_controllers:false"), "{text}");
+        assert!(!is_enabled(home.path(), "sunrise_controllers"));
+
+        set_builtin_enabled(home.path(), "sunrise_controllers", true).unwrap();
+        let text = std::fs::read_to_string(home.path().join(FILE)).unwrap();
+        assert!(text.contains("mod.sunrise_controllers:true"), "{text}");
+        assert!(is_enabled(home.path(), "sunrise_controllers"));
     }
 }

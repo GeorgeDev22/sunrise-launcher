@@ -93,7 +93,12 @@ pub fn ensure(version: &Path) -> io::Result<PathBuf> {
         Err(e) if e.kind() == io::ErrorKind::NotFound => remove_if_present(&to)?,
         Err(e) => return Err(e),
     }
-    for name in ["native-data", "native-content", "sunrise-native-mods"] {
+    for name in [
+        "native-data",
+        "native-content",
+        "sunrise-native-mods",
+        sunrise_launcher_smod::mod_list::BUILTINS_DIR,
+    ] {
         sync_native_directory(version, &programs, name)?;
     }
     for entry in fs::read_dir(version)? {
@@ -148,7 +153,12 @@ pub(crate) fn verify_links(version: &Path, image: &Path) -> io::Result<()> {
     for name in PROGRAMS.into_iter().chain(["native-mods.json"]) {
         exact_file(name.as_ref())?;
     }
-    for name in ["native-data", "native-content", "sunrise-native-mods"] {
+    for name in [
+        "native-data",
+        "native-content",
+        "sunrise-native-mods",
+        sunrise_launcher_smod::mod_list::BUILTINS_DIR,
+    ] {
         let source = version.join(name);
         let bundle = programs.join(name);
         match (fs::symlink_metadata(&source), fs::symlink_metadata(&bundle)) {

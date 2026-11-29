@@ -404,17 +404,14 @@ fn lock_missing_manifests(
 /// that held something before and fails with a plain tool failure or outputs that don't verify,
 /// once the compiler tree is proved gone, is emptied and built cold one more time
 /// (`retry_cold` allows it once).
-fn run_compile_attempt(
+fn run_compile_attempt<T>(
     attempt: &CompileAttempt<'_, '_>,
     workspace: &mut workspace::Workspace,
     mut before_build: impl FnMut(&Path) -> Result<(), Failed>,
     on_mod: &dyn Fn(&str, usize, usize),
     blame: impl Fn(tool::Failure) -> Failed,
-    mut verify: impl FnMut(
-        &workspace::Workspace,
-        &tool::Built,
-    ) -> Result<Vec<workspace::Library>, String>,
-) -> Result<(tool::Built, Vec<workspace::Library>), Failed> {
+    mut verify: impl FnMut(&workspace::Workspace, &tool::Built) -> Result<T, String>,
+) -> Result<(tool::Built, T), Failed> {
     lock_missing_manifests(attempt, workspace)?;
     loop {
         let work = workspace.work();
@@ -2353,7 +2350,7 @@ fn build_stages(
             cancellation,
             staging: options.staging,
         };
-        let (built, libraries) = run_compile_attempt(
+        let (built, (libraries, packages)) = run_compile_attempt(
             &attempt,
             &mut workspace,
             |work| {
@@ -2382,7 +2379,7 @@ fn build_stages(
             },
             blame,
             |workspace, built| {
-                workspace
+                let libraries = workspace
                     .verify_outputs(
                         built,
                         &game,
@@ -2391,7 +2388,11 @@ fn build_stages(
                         &revision,
                         mods.iter().map(|bundle| &bundle.manifest),
                     )
-                    .map_err(|error| error.to_string())
+                    .map_err(|error| error.to_string())?;
+                let packages = workspace
+                    .verify_packages(built, &game)
+                    .map_err(|error| error.to_string())?;
+                Ok((libraries, packages))
             },
         )?;
         let work = workspace.work();
@@ -2419,6 +2420,7 @@ fn build_stages(
             target,
             &verified_binary,
             &libraries,
+            &packages,
             &about(built.route.name(), &built.internals, &built.records),
             &ordered,
             cancellation,
@@ -3511,6 +3513,7 @@ mod tests {
             native,
             Target::Client,
             &binary,
+            &[],
             &[],
             &serde_json::json!({"base": base, "sunrise": "0".repeat(40), "target": "client"}),
             &[],
@@ -4866,6 +4869,7 @@ mod tests {
             version,
             Target::Server,
             &binary,
+            &[],
             &[],
             &serde_json::json!({"target":"server"}),
             &[bundle],

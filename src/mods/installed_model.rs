@@ -46,6 +46,8 @@ pub(super) struct InstalledRows {
         std::collections::HashMap<String, sunrise_launcher::managed_play::HeldReason>,
     /// Held local or source mods: their switch checks their exact bytes again.
     pub(super) local_holds: HashSet<String>,
+    /// Pure built-in libraries (`library = true`) currently required by an enabled mod.
+    pub(super) required_libraries: Vec<sunrise_launcher::backend::builtins::RequiredLibrary>,
 }
 
 #[derive(Debug)]
@@ -121,6 +123,15 @@ impl InstalledRows {
         let unbuilt = native_status::pending_for(home, active.as_ref(), profile, base)
             .into_iter()
             .collect();
+        let required_libraries = base
+            .map(|tag| {
+                sunrise_launcher::backend::builtins::resolve(
+                    &sunrise_launcher::backend::build_dir(tag),
+                    home,
+                )
+                .libraries
+            })
+            .unwrap_or_default();
         Ok(Some((
             Self {
                 entries,
@@ -132,6 +143,7 @@ impl InstalledRows {
                 unbuilt,
                 switch_held,
                 local_holds,
+                required_libraries,
             },
             backup_notice,
         )))

@@ -216,6 +216,15 @@ impl Launcher {
             return div().id("alt-profile-menu");
         };
         let home = instance.home.clone();
+        let extras_rows = self
+            .version_of(instance)
+            .map(|tag| backend::builtins::resolve(&backend::build_dir(tag), &home).extras)
+            .unwrap_or_default();
+        let extras_section = if extras_rows.is_empty() {
+            extras_placeholder().px(px(10.))
+        } else {
+            extras_list(extras_rows, &home, cx)
+        };
         let folder = div()
             .id("alt-profile-folder")
             .reach()
@@ -245,7 +254,7 @@ impl Launcher {
             .flex()
             .flex_col()
             .gap(px(10.))
-            .child(extras().px(px(10.)))
+            .child(extras_section)
             .child(div().h(px(1.)).bg(rgb(palette().line)))
             .child(folder);
         let at = self.ui.home.menu_at();
@@ -306,8 +315,8 @@ impl Launcher {
     }
 }
 
-/// Sunrise Extras' switch, shown off and dim: it arrives with the build that supports it.
-fn extras() -> Div {
+/// Sunrise Extras' switch, shown off and dim when the selected build has no staged built-ins.
+fn extras_placeholder() -> Div {
     div()
         .flex()
         .items_start()
@@ -330,16 +339,99 @@ fn extras() -> Div {
                         )),
                 ),
         )
-        .child(
-            div()
-                .mt(px(2.))
-                .flex_none()
-                .w(px(34.))
-                .h(px(20.))
-                .rounded_full()
-                .border_1()
-                .border_color(rgb(palette().line)),
-        )
+        .child(extra_switch_pill(false, true))
+}
+
+fn extra_switch_pill(on: bool, locked: bool) -> Div {
+    let knob = div().size(px(14.)).rounded_full().bg(rgb(if on {
+        palette().background
+    } else {
+        palette().muted
+    }));
+    div()
+        .mt(px(2.))
+        .flex_none()
+        .w(px(34.))
+        .h(px(20.))
+        .px(px(2.))
+        .flex()
+        .items_center()
+        .when(on, |d| d.justify_end().bg(rgb(palette().text)))
+        .when(!on, |d| d.justify_start())
+        .rounded_full()
+        .border_1()
+        .border_color(rgb(if on { palette().text } else { palette().line }))
+        .when(locked, |d| d.opacity(0.5))
+        .child(knob)
+}
+
+fn extras_list(
+    rows: Vec<backend::builtins::ExtraRow>,
+    home: &std::path::Path,
+    cx: &mut Context<Launcher>,
+) -> Div {
+    let mut section = div().flex().flex_col().gap(px(4.)).child(
+        div()
+            .px(px(10.))
+            .text_size(px(tokens::CAPTION))
+            .text_color(rgb(palette().muted))
+            .child(tr("SUNRISE EXTRAS")),
+    );
+    for (index, row) in rows.into_iter().enumerate() {
+        let locked = !row.required_by.is_empty();
+        let subtitle = if locked {
+            Some(trf(
+                "Required by {mods}",
+                &[("mods", &row.required_by.join(", "))],
+            ))
+        } else {
+            row.description.clone()
+        };
+        let mut item = div()
+            .id(("alt-extra", index))
+            .flex()
+            .items_start()
+            .justify_between()
+            .gap(px(12.))
+            .p(px(10.))
+            .rounded(crate::tokens::r(crate::tokens::R_CONTROL))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .flex()
+                    .flex_col()
+                    .child(div().text_size(px(tokens::BODY)).child(row.name))
+                    .children(subtitle.map(|text| {
+                        div()
+                            .text_size(px(tokens::SMALL))
+                            .text_color(rgb(palette().muted))
+                            .child(text)
+                    })),
+            )
+            .child(extra_switch_pill(row.enabled, locked));
+        if locked {
+            item = item.cursor_default();
+        } else {
+            let row_home = home.to_owned();
+            let row_id = row.id;
+            let next = !row.enabled;
+            item = item
+                .reach()
+                .cursor_pointer()
+                .hover(|d| d.bg(rgb(palette().hover)))
+                .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+                    if let Err(err) = backend::builtins::set_enabled(&row_home, &row_id, next) {
+                        this.open_notice(err.to_string(), None);
+                    } else {
+                        this.mods_refresh();
+                    }
+                    cx.notify();
+                }));
+        }
+        section = section.child(item);
+    }
+    section
 }
 
 /// The pinned preview has room for two lines. Every error can open in the scrollable notice.
