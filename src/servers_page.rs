@@ -3,7 +3,7 @@
 //! action runs `sunrise-server` or calls the running server's control API (`sunrise_launcher::servers`).
 use super::line_edit::{self, Key, LineEdit};
 use super::*;
-use crate::frame::Reach as _;
+use crate::widgets::focus::Reach as _;
 use serde_json::Value;
 use std::collections::{BTreeSet, HashMap};
 use std::path::{Path, PathBuf};

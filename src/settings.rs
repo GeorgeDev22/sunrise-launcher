@@ -1,11 +1,11 @@
 //! Settings for the whole launcher, one section at a time. The game build and its channel stay
 //! in the play bar, the one place that shows them.
 use super::*;
-use crate::frame::Reach as _;
 use crate::paint::palette;
 use crate::widgets::check::switch;
 use crate::widgets::choice::choices;
 use crate::widgets::feedback::{banner, Tone};
+use crate::widgets::focus::Reach as _;
 use crate::widgets::nav::nav_row;
 use gpui::rgb;
 use storage::Category;
@@ -216,7 +216,7 @@ fn scroll_here() -> impl IntoElement {
             if WANTED.with(|w| w.borrow_mut().take()).is_none() {
                 return;
             }
-            let handle = crate::frame::scrolls("settings");
+            let handle = crate::widgets::scrolls::scrolls("settings");
             let offset = handle.offset();
             let in_content = bounds.origin.y - handle.bounds().origin.y - offset.y;
             let top = (in_content - px(16.)).max(px(0.));
@@ -389,7 +389,7 @@ impl Launcher {
         self.corners_focused = self.corners_focus.is_focused(window);
         let section = self.ui.settings.section;
         let folded = self.settings_folded();
-        let scroll = crate::frame::scrolls("settings");
+        let scroll = crate::widgets::scrolls::scrolls("settings");
         // The title and the section list stay in view as the section scrolls (`Sticky`, which
         // reads the columns row as the scroll's item 0).
         let column = if folded {
@@ -601,6 +601,11 @@ impl Launcher {
         }
     }
 
+    /// Settings › Account, as the account menu opens it.
+    pub(crate) fn open_account_settings(&mut self) {
+        self.settings_open(Section::Account);
+    }
+
     pub(super) fn settings_open(&mut self, section: Section) {
         // A row asked for on another visit and never drawn is not asked for now.
         WANTED.with(|w| w.borrow_mut().take());
@@ -608,7 +613,7 @@ impl Launcher {
         // section's scroll would cut the new one's title off, and the list would hold on to
         // where the old one had pushed it.
         if self.ui.settings.section != section {
-            crate::frame::scrolls("settings").set_offset(gpui::point(px(0.), px(0.)));
+            crate::widgets::scrolls::scrolls("settings").set_offset(gpui::point(px(0.), px(0.)));
             self.settings_sticky.reset();
             self.collection.view = None;
         }

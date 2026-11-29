@@ -270,7 +270,7 @@ fn microsoft_button(id: &'static str, label: impl Into<SharedString>, dark: bool
         .whitespace_nowrap()
         .cursor_pointer()
         .hover(|s| s.opacity(0.9))
-        .focus_visible(|s| s.shadow(crate::frame::focus_ring(palette().focus)))
+        .focus_visible(|s| s.shadow(crate::widgets::focus::focus_ring(palette().focus)))
         .child(crate::microsoft::logo(16.))
         .child(label.into())
 }

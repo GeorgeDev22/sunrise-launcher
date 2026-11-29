@@ -1,4 +1,5 @@
 use super::*;
+use crate::mod_icons::initial;
 use sunrise_launcher_friends::invite::Invite;
 
 #[test]

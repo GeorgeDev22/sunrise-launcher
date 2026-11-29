@@ -2,12 +2,13 @@
 //! (and joins one without saving it: quick join), and the question before a removal. The hosted
 //! servers' own menu and dialogs are `servers_page::hosting::menu`.
 use super::*;
-use crate::frame::{Page, Reach as _};
+use crate::frame::Page;
 use crate::line_edit::{self, Key, LineEdit};
 use crate::multiplayer_page::{ServerDialog, ServerMenu};
 use crate::paint::palette;
 use crate::sheets::{modal_frame, title};
 use crate::widgets::button::{danger, primary, secondary};
+use crate::widgets::focus::Reach as _;
 use crate::widgets::menu::{self, Row};
 
 fn name_edit(this: &mut Launcher) -> &mut LineEdit {

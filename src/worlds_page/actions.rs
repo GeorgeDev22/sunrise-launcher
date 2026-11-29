@@ -3,10 +3,10 @@
 //! shared backend (`sunrise_launcher::worlds`, which the CLI uses too) in the background, and
 //! say how it went in a toast.
 use super::*;
-use crate::frame::Reach as _;
 use crate::paint::palette;
 use crate::sheets::{modal_frame, title};
 use crate::widgets::button::{danger, primary, secondary};
+use crate::widgets::focus::Reach as _;
 use gpui::{
     rgb, Bounds, ClickEvent, KeyDownEvent, MouseButton, MouseDownEvent, PathPromptOptions, Pixels,
 };
@@ -123,11 +123,11 @@ impl Launcher {
         // In the tab row it turns into its icon when the row runs out of room, as the other
         // tabs' actions do (`tabs::action`); the empty state's keeps its words.
         let compact = id == "home-worlds-add" && self.ui.home.tabs.compact;
-        crate::home::tabs::action(id, tr("Add world"), "plus-sign", compact).on_click(cx.listener(
-            |this, _: &ClickEvent, _, cx| {
+        crate::widgets::button::tab_action(id, tr("Add world"), "plus-sign", compact).on_click(
+            cx.listener(|this, _: &ClickEvent, _, cx| {
                 this.add_world(cx);
-            },
-        ))
+            }),
+        )
     }
 
     /// The layer over the page for the open menu or dialog, if any.

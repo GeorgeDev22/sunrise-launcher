@@ -623,7 +623,7 @@ impl Launcher {
             .gap(px(1.))
             .min_h_0()
             .overflow_y_scroll()
-            .track_scroll(&crate::frame::scrolls("build-sub"))
+            .track_scroll(&crate::widgets::scrolls::scrolls("build-sub"))
             .on_key_down(cx.listener(|this, ev: &gpui::KeyDownEvent, window, cx| {
                 match ev.keystroke.key.as_str() {
                     "left" | "escape" => this.build_sub_back(window, cx),
@@ -997,7 +997,7 @@ fn extras_list(
         .gap(px(4.))
         .min_h_0()
         .overflow_y_scroll()
-        .track_scroll(&crate::frame::scrolls("profile-extras"));
+        .track_scroll(&crate::widgets::scrolls::scrolls("profile-extras"));
     for (index, row) in rows.into_iter().enumerate() {
         let locked = !row.required_by.is_empty();
         let subtitle = if locked {

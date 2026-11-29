@@ -4,9 +4,9 @@
 //! The sign-in runs on it, code and all: the code in the centre, the way to its page under it,
 //! and what Microsoft is doing under that.
 use super::*;
-use crate::frame::Reach as _;
 use crate::paint::palette;
 use crate::widgets::button::{button, secondary, Look, Size, Style};
+use crate::widgets::focus::Reach as _;
 use gpui::rgb;
 
 mod code;
@@ -112,7 +112,7 @@ impl Launcher {
             .max_w_full()
             .max_h_full()
             .overflow_y_scroll()
-            .track_scroll(&crate::frame::scrolls("sign-in"))
+            .track_scroll(&crate::widgets::scrolls::scrolls("sign-in"))
             .rounded(crate::tokens::r(crate::tokens::R_PANEL))
             .border_1()
             .border_color(rgb(palette().line))
@@ -221,7 +221,7 @@ impl Launcher {
             .justify_center()
             .tab_index(0)
             .seen()
-            .focus_visible(|s| s.shadow(crate::frame::focus_ring(palette().focus)))
+            .focus_visible(|s| s.shadow(crate::widgets::focus::focus_ring(palette().focus)))
             .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
                 this.sign_in_from_screen();
                 cx.notify();

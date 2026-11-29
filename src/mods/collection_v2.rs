@@ -26,7 +26,7 @@ impl Launcher {
     pub(super) fn mods_show_v2_collection(&mut self, id: String, from: Page) {
         self.mods_state.nightly.open = None;
         self.mods_state.nightly.collection = None;
-        crate::frame::scrolls("project").set_offset(gpui::point(px(0.), px(0.)));
+        crate::widgets::scrolls::scrolls("project").set_offset(gpui::point(px(0.), px(0.)));
         self.mods_state.page_request += 1;
         self.mods_state.open = Some(Open {
             id,

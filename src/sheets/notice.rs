@@ -64,7 +64,7 @@ impl Launcher {
         let play_log = self
             .settings_save_error
             .is_none()
-            .then(|| crate::home::tabs::error_log(&self.launch_facts()))
+            .then(|| self.launch_error_log())
             .flatten();
         let logs = play_log.map(|source| {
             secondary("alt-notice-logs", tr("View logs")).on_click(cx.listener(

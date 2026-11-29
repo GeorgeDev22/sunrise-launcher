@@ -2,7 +2,6 @@
 //! labels would run past the panel, they turn into icon buttons that keep the label as their
 //! tooltip; below that, the tabs themselves scroll sideways rather than overlap.
 use super::*;
-use crate::widgets::button::{button, icon_only, Look, Size, Style};
 
 #[cfg(test)]
 mod tests;
@@ -85,21 +84,7 @@ pub(super) fn action_labels(tab: Tab) -> Vec<&'static str> {
     }
 }
 
-/// A tab-row action: a Secondary Medium button with `icon` and `label`, or, when `compact`, the
-/// icon alone with `label` as its tooltip. The caller attaches the click.
-pub(crate) fn action(
-    id: impl Into<gpui::ElementId>,
-    label: &'static str,
-    icon: &'static str,
-    compact: bool,
-) -> Stateful<Div> {
-    let look = Look::new(Style::Secondary, Size::Medium).icon(icon);
-    if compact {
-        icon_only(id, look).tooltip(crate::glass_ui::tip(label))
-    } else {
-        button(id, label, look)
-    }
-}
+pub(crate) use crate::widgets::button::tab_action as action;
 
 impl Launcher {
     /// The tab row's width as the window and the sidebar (this frame's, as it folds) reckon it.

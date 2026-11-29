@@ -324,7 +324,7 @@ impl Launcher {
             // The box is the form's last line, under the fold in a small window: bring it up
             // to where the footer's message points.
             // (The form's own scroll, `hosting/create.rs`.)
-            if let Some(body) = crate::frame::drawn_scroll("host-create-body") {
+            if let Some(body) = crate::widgets::scrolls::drawn_scroll("host-create-body") {
                 body.scroll_to_bottom();
             }
             return;

@@ -4,7 +4,7 @@ use crate::paint::palette;
 use std::path::PathBuf;
 use std::rc::Rc;
 
-pub(super) use crate::frame::c;
+pub(super) use crate::widgets::focus::c;
 
 pub(super) fn muted(text: impl Into<SharedString>) -> Div {
     div()
@@ -184,14 +184,6 @@ pub(super) fn card() -> Div {
         .border_1()
         .border_color(palette().rule())
         .bg(palette().card())
-}
-
-/// The theme the shared text field draws with, in this look's colours.
-pub(crate) fn field_theme(mut t: crate::theme::Theme) -> crate::theme::Theme {
-    t.ink = c(palette().text);
-    t.muted = c(palette().muted);
-    t.glass = false;
-    t
 }
 
 /// For the row or control a page was opened at: moves `scroll` until the row is in view, puts the

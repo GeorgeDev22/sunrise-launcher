@@ -203,7 +203,7 @@ impl Launcher {
                 .id("build-lines")
                 .max_h(px((self.window_height - 330. - log_height).max(96.)))
                 .overflow_y_scroll()
-                .track_scroll(&crate::frame::scrolls("build-lines"))
+                .track_scroll(&crate::widgets::scrolls::scrolls("build-lines"))
                 .child(list),
         );
 

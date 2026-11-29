@@ -150,10 +150,7 @@ impl Launcher {
                 self.home_inventory_changed();
             }
             Then::DataPacks => self.data_packs_restored(),
-            Then::Profiles => {
-                crate::rail::reload_group_folds();
-                self.refresh_instances_list();
-            }
+            Then::Profiles => self.reload_profiles(),
             Then::Themes => {
                 sunrise_launcher::theme_files::reload();
             }

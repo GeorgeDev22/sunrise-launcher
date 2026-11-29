@@ -511,7 +511,7 @@ impl Launcher {
             .flex_1()
             .min_h_0()
             .overflow_y_scroll()
-            .track_scroll(&crate::frame::scrolls("host-create-body"))
+            .track_scroll(&crate::widgets::scrolls::scrolls("host-create-body"))
             .child(title(tr("Create a server").to_string()))
             .child(hint(tr(
                 "Everything has a default: accept Minecraft's terms and Create makes a friends-only survival world. You can change all of it later.",

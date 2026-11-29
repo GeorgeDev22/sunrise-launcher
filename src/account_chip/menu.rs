@@ -271,7 +271,7 @@ impl Launcher {
             .flex_col()
             .min_h_0()
             .overflow_y_scroll()
-            .track_scroll(&crate::frame::scrolls("account-menu"));
+            .track_scroll(&crate::widgets::scrolls::scrolls("account-menu"));
         for (n, row) in rows(&self.accounts, &self.auth_status)
             .into_iter()
             .enumerate()

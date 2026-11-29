@@ -151,7 +151,7 @@ pub(crate) fn no_tick() -> AnyElement {
 
 /// A server card, built as a world's row is: its height, padding, gaps and hover light.
 pub(crate) fn server_row(id: SharedString, parts: RowParts) -> Stateful<Div> {
-    crate::home::card()
+    crate::widgets::list_card()
         .id(id)
         .flex_none()
         .h(px(ROW))
@@ -179,7 +179,7 @@ pub(crate) fn server_row(id: SharedString, parts: RowParts) -> Stateful<Div> {
 /// search, or when nothing animates.
 pub(crate) fn ghost_card(ghost: &glides::Ghost, query: &str) -> Option<AnyElement> {
     let seen = &ghost.seen;
-    if !crate::home::tabs::matches_query(query, &[seen.name.as_str(), seen.address.as_str()]) {
+    if !crate::widgets::field::search_matches(query, &[seen.name.as_str(), seen.address.as_str()]) {
         return None;
     }
     let picture = server_picture(
@@ -208,7 +208,7 @@ pub(crate) fn ghost_card(ghost: &glides::Ghost, query: &str) -> Option<AnyElemen
         "server-glide",
         &ghost.key,
         ghost.gone(),
-        (ROW, crate::home::tabs::GAP),
+        (ROW, crate::tokens::LIST_GAP),
     )
 }
 

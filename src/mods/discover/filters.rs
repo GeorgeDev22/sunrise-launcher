@@ -172,7 +172,7 @@ impl Launcher {
         window: &Window,
         cx: &mut Context<Self>,
     ) -> Stateful<Div> {
-        let t = crate::mods::ui::field_theme(self.theme);
+        let t = crate::widgets::field::field_theme(self.theme);
         let focused = focus.is_focused(window);
         let packs = tab != KindTab::Mods;
         let placeholder: SharedString = tab.search_placeholder().into();

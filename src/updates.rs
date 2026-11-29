@@ -687,7 +687,7 @@ impl Launcher {
                 self.window_height - f32::from(at.bottom()),
             ),
             // The sidebar was not drawn yet; it is by the next frame.
-            None => (crate::rail::rail_width(0.) + GAP, EDGE),
+            None => (self.rail_width_now() + GAP, EDGE),
         };
         let left = left.min(self.window_width - width - EDGE).max(EDGE);
         let bottom = bottom.max(EDGE);
@@ -699,7 +699,7 @@ impl Launcher {
             .w(px(width))
             .max_h(px((self.window_height - bottom - EDGE).max(120.)))
             .overflow_y_scroll()
-            .track_scroll(&crate::frame::scrolls("launcher-update"))
+            .track_scroll(&crate::widgets::scrolls::scrolls("launcher-update"))
             .p(px(20.))
             .gap(px(16.))
             .rounded(crate::tokens::r(crate::tokens::R_CARD))

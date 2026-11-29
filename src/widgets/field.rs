@@ -6,6 +6,14 @@ use crate::glass_ui::icon;
 use crate::paint::palette;
 use crate::tokens;
 
+/// The theme the shared text field draws with, in this look's colours.
+pub(crate) fn field_theme(mut t: crate::theme::Theme) -> crate::theme::Theme {
+    t.ink = c(palette().text);
+    t.muted = c(palette().muted);
+    t.glass = false;
+    t
+}
+
 /// The edge a field draws: `danger` when invalid (over focus), else the focus ring, else `line`.
 fn edge(focused: bool, invalid: bool) -> u32 {
     let p = palette();
@@ -108,4 +116,15 @@ pub(crate) fn select_button(
     };
     let paint = move |d: Div, a: f32| d.border_color(lighter.opacity(a));
     track_hover(base, id.clone()).child(hover_fade(&id, layer, paint))
+}
+
+/// True when every word of `query` (already lower-cased) is in one of `fields`: what a search
+/// field over a list keeps.
+pub(crate) fn search_matches(query: &str, fields: &[&str]) -> bool {
+    query.is_empty()
+        || query.split_whitespace().all(|word| {
+            fields
+                .iter()
+                .any(|field| field.to_lowercase().contains(word))
+        })
 }

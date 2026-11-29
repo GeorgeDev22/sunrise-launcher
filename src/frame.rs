@@ -8,10 +8,9 @@ use gpui::{rgb, AnimationExt};
 mod page;
 mod play;
 mod title_bar;
-pub(crate) use crate::widgets::focus::{c, focus_ring, Reach};
+pub(crate) use crate::widgets::focus::Reach;
 use crate::widgets::scrolls::scrolls_begin;
-pub(crate) use crate::widgets::scrolls::{drawn_scroll, focused_bounds, scrolls, scrolls_with};
-pub(crate) use page::{Page, State};
+pub(crate) use page::{Page, ProfileRows, State};
 
 impl Launcher {
     /// Shows `page`, remembering the one left so Back returns to it.

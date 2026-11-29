@@ -375,7 +375,7 @@ impl Launcher {
         let menu = self.home_item_menu(active, cx);
         let view = &self.ui.home.tabs.views[active.index()];
         let scroll = view.scroll.clone();
-        crate::frame::scrolls_with(&scroll);
+        crate::widgets::scrolls::scrolls_with(&scroll);
         if let Some(opener) = self.ui.home.tabs.opener.take() {
             let root = self.root_focus.clone();
             let win = window.window_handle();

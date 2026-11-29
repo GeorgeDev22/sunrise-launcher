@@ -36,3 +36,11 @@ pub(crate) fn name_over(
                 .child(text)
         }))
 }
+
+/// A dialog's heading, selectable like the rest of its text.
+pub(crate) fn title(text: String) -> Div {
+    div()
+        .text_size(px(tokens::HEADING))
+        .font_weight(FontWeight::SEMIBOLD)
+        .child(crate::selectable::selectable(text))
+}

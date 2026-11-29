@@ -623,7 +623,7 @@ impl Launcher {
                 .into_any_element()
             }
         };
-        crate::frame::scrolls_with(&self.mods_state.packs.scroll);
+        crate::widgets::scrolls::scrolls_with(&self.mods_state.packs.scroll);
         page.child(crate::scrollbar::wrap_handle(
             "pack-discover",
             self.mods_state.packs.scroll.clone(),

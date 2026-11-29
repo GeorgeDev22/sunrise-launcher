@@ -53,7 +53,7 @@ impl Launcher {
             return Some(section(tr("Hosted on this computer"), div().child(problem)));
         }
         let body = div().flex().flex_col().gap(px(8.)).children(problem);
-        let mut cards = div().flex().flex_col().gap(px(crate::home::tabs::GAP));
+        let mut cards = div().flex().flex_col().gap(px(crate::tokens::LIST_GAP));
         let mut shown = 0;
         for (i, entry) in self.servers.list.clone().into_iter().enumerate() {
             let name = entry.name.to_lowercase();

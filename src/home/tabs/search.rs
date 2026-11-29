@@ -5,15 +5,7 @@ use crate::i18n::tr_key;
 use crate::line_edit::{self, Key};
 use crate::widgets::field::search_box;
 
-/// True when every word of `query` (already lower-cased) is in one of `fields`.
-pub(crate) fn matches(query: &str, fields: &[&str]) -> bool {
-    query.is_empty()
-        || query.split_whitespace().all(|word| {
-            fields
-                .iter()
-                .any(|field| field.to_lowercase().contains(word))
-        })
-}
+pub(crate) use crate::widgets::field::search_matches as matches;
 
 /// What a tab shows when its search finds nothing, with a way back to the whole list.
 pub(super) fn no_matches(tab: Tab, cx: &mut Context<Launcher>) -> Div {

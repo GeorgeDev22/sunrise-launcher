@@ -4,9 +4,9 @@
 //! * **Resolve** handles the same-base native build’s world stop; Stay writes nothing.
 //! * **Build** picks a channel or an exact build. Both use the staged switch.
 use super::*;
-use crate::frame::Reach as _;
 use crate::paint::palette;
 use crate::widgets::button::{primary, secondary};
+use crate::widgets::focus::Reach as _;
 use gpui::{rgb, MouseButton, MouseDownEvent};
 use std::sync::mpsc::Sender;
 

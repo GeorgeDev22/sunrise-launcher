@@ -2,6 +2,16 @@
 
 use super::*;
 
+/// Each drawn profile row of the sidebar that opens a context menu, with its bounds in the window.
+pub(crate) type ProfileRows = std::rc::Rc<
+    std::cell::RefCell<
+        Vec<(
+            gpui::Bounds<gpui::Pixels>,
+            sunrise_launcher::instances::Instance,
+        )>,
+    >,
+>;
+
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub(crate) enum Page {
     #[default]
@@ -123,7 +133,7 @@ pub(crate) struct State {
     pub help_open: bool,
     /// Where the last frame drew each profile that has a context menu: the open menu covers
     /// them, so a right-click on one reaches it through here.
-    pub profile_rows: crate::rail::ProfileRows,
+    pub profile_rows: ProfileRows,
     /// When the status strip appeared, so each appearance eases in once without jumping the page.
     pub status_strip_since: Option<Instant>,
     /// When the status strip went away, so its space closes as smoothly as it opened.

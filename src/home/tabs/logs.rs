@@ -68,6 +68,11 @@ pub(crate) fn error_log(facts: &crate::launch_state::Facts) -> Option<Source> {
 }
 
 impl Launcher {
+    /// The log the last failed Play left, if it left one ([`error_log`]).
+    pub(crate) fn launch_error_log(&self) -> Option<Source> {
+        error_log(&self.launch_facts())
+    }
+
     /// Shows Home's Logs tab with `source` selected, from any page: the "View logs" of an error.
     /// A list source (crash reports, launcher diagnostics) opens on its newest file.
     pub(crate) fn show_logs(&mut self, source: Source) {

@@ -2,10 +2,10 @@
 //! buttons for what applies to them. A card of its own, as wide as the list's cards and lifted
 //! off the panel's edge; it rises in on the quick curve, and is simply there under reduced
 //! motion.
-use crate::frame::Reach as _;
 use crate::paint::palette;
 use crate::tokens;
 use crate::widgets::button::{danger, secondary};
+use crate::widgets::focus::Reach as _;
 use gpui::{
     div, prelude::*, px, rgb, AnimationExt, AnyElement, Div, ElementId, FontWeight, SharedString,
     Stateful,

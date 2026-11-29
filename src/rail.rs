@@ -5,8 +5,6 @@
 use super::*;
 use crate::{frame::Page, paint::palette};
 use gpui::rgb;
-use instances::Instance;
-use std::{cell::RefCell, rc::Rc};
 
 mod nav;
 mod profiles;
@@ -14,8 +12,7 @@ mod update_notice;
 
 pub(crate) use profiles::{group_collapsed, reload_group_folds};
 
-/// Each drawn profile row that opens a context menu, with its bounds in the window.
-pub(crate) type ProfileRows = Rc<RefCell<Vec<(gpui::Bounds<gpui::Pixels>, Instance)>>>;
+pub(crate) use crate::frame::ProfileRows;
 
 /// How wide the sidebar is closed, and open.
 const CLOSED: f32 = 54.;
@@ -106,6 +103,22 @@ fn group_headings<'a>(groups: impl Iterator<Item = Option<&'a str>>) -> Vec<Opti
 }
 
 impl Launcher {
+    /// Reads the profiles again, with the sidebar's folded groups: after a restore put some back.
+    pub(crate) fn reload_profiles(&mut self) {
+        reload_group_folds();
+        self.refresh_instances_list();
+    }
+
+    /// How wide the sidebar is drawn now, for the title bar to lay itself out by.
+    pub(crate) fn rail_width_now(&self) -> f32 {
+        rail_width(self.rail_open())
+    }
+
+    /// Where a folded sidebar's icons stand, for the title bar's brand to line up with.
+    pub(crate) fn rail_icon_centre(&self) -> f32 {
+        CLOSED_ICON_CENTRE
+    }
+
     pub(super) fn toggle_sidebar(&mut self) {
         let open = !self.settings.sidebar_expanded;
         self.settings.sidebar_expanded = open;

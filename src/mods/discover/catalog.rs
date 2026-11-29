@@ -231,7 +231,7 @@ impl Launcher {
             }
             hash.finish()
         });
-        let scroll = crate::frame::scrolls("discover");
+        let scroll = crate::widgets::scrolls::scrolls("discover");
         let grid = cull.column(
             &scroll,
             visible.len(),

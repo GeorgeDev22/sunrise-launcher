@@ -29,6 +29,8 @@ pub(crate) fn r(radius: f32) -> gpui::Pixels {
 
 /// Tags, counts and the rail's labels.
 pub(crate) const CAPTION: f32 = 11.;
+/// The gap between the rows of Home's lists, and the cards laid out like them.
+pub(crate) const LIST_GAP: f32 = 4.;
 /// A second line under a name; hints.
 pub(crate) const SMALL: f32 = 12.;
 /// Controls, and the muted sentence under a heading.

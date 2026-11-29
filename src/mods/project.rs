@@ -546,7 +546,7 @@ impl Launcher {
             side,
             side_first,
         } = layout;
-        let scroll = crate::frame::scrolls(key);
+        let scroll = crate::widgets::scrolls::scrolls(key);
         let wide = self.content_width() >= 860.;
         let from_top = wide && side_first && side.is_some();
         let (top_action, above_action) = match (wide, action) {

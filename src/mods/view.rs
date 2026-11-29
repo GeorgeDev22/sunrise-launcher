@@ -183,7 +183,7 @@ impl Launcher {
         window: &Window,
         cx: &mut Context<Self>,
     ) -> Stateful<Div> {
-        use ui::field_theme;
+        use crate::widgets::field::field_theme;
         let t = field_theme(self.theme);
         let focused = focus.is_focused(window);
         let placeholder: SharedString = if packs {

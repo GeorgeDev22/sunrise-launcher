@@ -95,7 +95,7 @@ pub(crate) fn modal_plate(
                         .max_w_full()
                         .max_h_full()
                         .overflow_y_scroll()
-                        .track_scroll(&crate::frame::scrolls("sheet"))
+                        .track_scroll(&crate::widgets::scrolls::scrolls("sheet"))
                         .p(px(pad))
                         .when(pad > 0., |d| d.gap(px(16.)))
                         .rounded(crate::tokens::r(crate::tokens::R_PANEL))
@@ -188,7 +188,7 @@ pub(crate) fn warning_frame(
                 .max_w_full()
                 .max_h_full()
                 .overflow_y_scroll()
-                .track_scroll(&crate::frame::scrolls("sheet"))
+                .track_scroll(&crate::widgets::scrolls::scrolls("sheet"))
                 .rounded(crate::tokens::r(crate::tokens::R_PANEL))
                 .border_2()
                 .border_color(border)
@@ -200,12 +200,7 @@ pub(crate) fn warning_frame(
         )
 }
 
-pub(crate) fn title(text: String) -> Div {
-    div()
-        .text_size(px(tokens::HEADING))
-        .font_weight(FontWeight::SEMIBOLD)
-        .child(crate::selectable::selectable(text))
-}
+pub(crate) use crate::widgets::label::title;
 
 /// Moves the keyboard to the next Tab stop inside the layer that `focus` holds, or the one
 /// before it (`back`); the page's own stops are passed over.

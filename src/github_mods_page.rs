@@ -9,12 +9,13 @@ mod form;
 mod local_source;
 mod rows;
 mod unreviewed;
-use crate::frame::{Page, Reach as _};
+use crate::frame::Page;
 use crate::mods::ManualBadge;
 use crate::mods_page::install::GithubTarget;
 use crate::paint::palette;
 use crate::sheets::{self, Sheet};
 use crate::widgets::button::{button, Look, Size, Style};
+use crate::widgets::focus::Reach as _;
 use std::{collections::BTreeSet, path::PathBuf, sync::Arc};
 use sunrise_launcher::{
     browser::sunrise::{self, sources::Failure, PastedSource, PreparedSource, SourceError},

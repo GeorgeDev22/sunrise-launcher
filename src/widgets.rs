@@ -318,6 +318,17 @@ pub(crate) fn short(path: &std::path::Path) -> String {
     }
 }
 
+/// A card of Home's lists and of the ones like them (servers): the card's fill, a soft rule and
+/// the card corners.
+pub(crate) fn list_card() -> Div {
+    div()
+        .bg(crate::paint::palette().card())
+        .border_1()
+        .border_color(crate::paint::palette().rule())
+        .rounded(crate::tokens::r(crate::tokens::R_CARD))
+        .overflow_hidden()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

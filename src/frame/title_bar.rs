@@ -40,16 +40,17 @@ impl Launcher {
         };
         let compact_account = chip_is_compact(
             self.window_width,
-            crate::account_chip::full_width(&chip_name),
+            self.search_field_width(self.window_width),
+            self.chip_full_width(&chip_name),
             controls.is_some(),
         );
         let account = self.account_chip(compact_account, cx);
         let drag = titlebar::drag_area(window, cx);
-        let rail = crate::rail::rail_width(self.rail_open());
+        let rail = self.rail_width_now();
         // Over the page only while it clears the account (where that was last drawn): on a
         // narrow window it stays in the window's middle, where the bar keeps room for it.
         let width = self.window_width;
-        let right_edge = (rail + width) / 2. + crate::command_search::search_width(width) / 2.;
+        let right_edge = (rail + width) / 2. + self.search_field_width(width) / 2.;
         let over_page = self.settings.header_align
             == sunrise_launcher::backend::HeaderAlign::CenterPanel
             && right_edge + 8. <= CHIP_LEFT.get().unwrap_or(width);
@@ -85,7 +86,7 @@ impl Launcher {
             .child(
                 div()
                     .flex_none()
-                    .w(px(2. * (crate::rail::CLOSED_ICON_CENTRE - 8.)))
+                    .w(px(2. * (self.rail_icon_centre() - 8.)))
                     .flex()
                     .justify_center()
                     .child(sidebar),
@@ -126,10 +127,10 @@ impl Launcher {
 const CHIP_GAP: f32 = 16.;
 
 /// Whether the account chip shows only its face: when its full width would leave less than
-/// `CHIP_GAP` between it and the centred search field. The right end of the bar is the
-/// window controls and the chip, with the bar's 8 px padding and gaps.
-fn chip_is_compact(window: f32, chip: f32, controls: bool) -> bool {
-    let search_right = window / 2. + crate::command_search::search_width(window) / 2.;
+/// `CHIP_GAP` between it and the centred search field, `search` wide. The right end of the bar
+/// is the window controls and the chip, with the bar's 8 px padding and gaps.
+fn chip_is_compact(window: f32, search: f32, chip: f32, controls: bool) -> bool {
+    let search_right = window / 2. + search / 2.;
     let controls = if controls { 3. * 46. + 8. } else { 0. };
     let chip_left = window - 8. - controls - chip;
     chip_left - search_right < CHIP_GAP

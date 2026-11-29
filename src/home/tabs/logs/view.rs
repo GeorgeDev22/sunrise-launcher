@@ -199,7 +199,7 @@ impl Launcher {
         let logs = &self.ui.home.tabs.logs;
         let view = &self.ui.home.tabs.views[Tab::Logs.index()];
         let scroll = view.scroll.clone();
-        crate::frame::scrolls_with(&scroll);
+        crate::widgets::scrolls::scrolls_with(&scroll);
         let now = (revision, shown.len());
         let height = scroll.bounds().size.height;
         if height > px(0.) && logs.seen.get() != now {

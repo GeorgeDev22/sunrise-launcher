@@ -129,15 +129,6 @@ pub(crate) fn entry(text: &str) -> Entry {
     }
 }
 
-/// The first letter of `name`, upper case, for a plain tile.
-pub(crate) fn initial(name: &str) -> String {
-    name.trim()
-        .chars()
-        .next()
-        .map(|c| c.to_uppercase().collect())
-        .unwrap_or_else(|| "?".into())
-}
-
 /// The host an address names, without its port, in lower case.
 fn host(address: &str) -> Option<String> {
     sunrise_launcher_telemetry::server_status::split_address(address)
@@ -164,6 +155,21 @@ fn server_picture(
         (None, Some(Badge::Horizon)) => horizon_mark(size).into_any_element(),
         (None, Some(Badge::Sunrise)) => crate::mark(size).into_any_element(),
         (icon, _) => crate::mod_icons::tile(icon, address, name, size).into_any_element(),
+    }
+}
+
+impl Launcher {
+    /// The featured servers the profile at `home` took away (`hidden`).
+    pub(crate) fn load_hidden_servers(home: &std::path::Path) -> Vec<String> {
+        hidden::load(home)
+    }
+
+    /// Saves the featured servers the profile at `home` took away.
+    pub(crate) fn save_hidden_servers(
+        home: &std::path::Path,
+        keys: &[String],
+    ) -> Result<(), String> {
+        hidden::save(home, keys)
     }
 }
 

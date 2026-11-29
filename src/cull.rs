@@ -106,7 +106,7 @@ impl Cull {
             .children(children)
             .on_children_prepainted(move |bounds, window, cx| {
                 let mut drawn = state.borrow_mut();
-                drawn.focused = crate::frame::focused_bounds().and_then(|focus| {
+                drawn.focused = crate::widgets::scrolls::focused_bounds().and_then(|focus| {
                     spans
                         .iter()
                         .zip(&bounds)

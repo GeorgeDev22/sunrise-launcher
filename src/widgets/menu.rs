@@ -3,10 +3,10 @@
 //! one outside the card shuts it. The Servers pages' cards share it; the caller says what each
 //! row does and how the menu closes.
 use super::*;
-use crate::frame::Reach as _;
 use crate::paint::palette;
 use crate::tokens;
 use crate::widgets::focus::c;
+use crate::widgets::focus::Reach as _;
 use gpui::{rgb, MouseButton, MouseDownEvent};
 
 /// The menu card's width, and how close to the window's edge it may come.

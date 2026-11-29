@@ -3,7 +3,7 @@
 use super::*;
 use crate::servers_page::Field;
 use crate::widgets::button::{danger, primary, secondary};
-use crate::{selectable::selectable, sheets::title};
+use crate::{selectable::selectable, widgets::label::title};
 
 /// What deleting a group did: the profiles that went to the Trash, and the first one that
 /// didn't (its name and why).

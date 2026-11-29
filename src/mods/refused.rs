@@ -1,8 +1,8 @@
 //! A refused Add or Update, said once, in one modal: what it means for the player first, by the
 //! mod's name; the checker's own words and the build log behind Show details.
 use super::*;
-use crate::frame::c;
 use crate::widgets::button::{button, primary, secondary, Look, Size, Style};
+use crate::widgets::focus::c;
 use std::sync::Arc;
 use sunrise_launcher::browser::sunrise::{sources::Failure, SourceError};
 

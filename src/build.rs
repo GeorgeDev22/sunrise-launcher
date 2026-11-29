@@ -3,8 +3,8 @@
 //! beside Play; a press on it opens the build window again. When a build ends with its window
 //! closed, the same places say how it went for a moment.
 use super::*;
-use crate::frame::Reach as _;
 use crate::mods::build_run::Run;
+use crate::widgets::focus::Reach as _;
 
 impl Launcher {
     /// The build window's build, when it is the selected profile's.

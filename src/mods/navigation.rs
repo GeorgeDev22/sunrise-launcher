@@ -242,7 +242,7 @@ impl Launcher {
         from: Page,
         installed: Option<InstalledProject>,
     ) {
-        crate::frame::scrolls("project").set_offset(gpui::point(px(0.), px(0.)));
+        crate::widgets::scrolls::scrolls("project").set_offset(gpui::point(px(0.), px(0.)));
         let scope = self.mods_page_scope();
         self.mods_state.page_request += 1;
         let request = self.mods_state.page_request;
@@ -261,7 +261,7 @@ impl Launcher {
     }
 
     pub(super) fn mods_load_v2_page(&mut self, id: String, from: Page) {
-        crate::frame::scrolls("project").set_offset(gpui::point(px(0.), px(0.)));
+        crate::widgets::scrolls::scrolls("project").set_offset(gpui::point(px(0.), px(0.)));
         let scope = self.mods_page_scope();
         let exact_build = self.selected_exact_build();
         self.mods_state.page_request += 1;

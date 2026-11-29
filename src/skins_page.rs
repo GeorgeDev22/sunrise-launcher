@@ -30,8 +30,8 @@
 //! request made online is still taken in (a Save that went through is recorded), but starts
 //! nothing.
 use super::*;
-use crate::frame::Reach as _;
 use crate::paint::palette;
+use crate::widgets::focus::Reach as _;
 use account::look::{self, Change, Kept};
 use gpui::{img, rgb, ExternalPaths, MouseButton, MouseDownEvent, MouseMoveEvent, RenderImage};
 use std::cell::RefCell;

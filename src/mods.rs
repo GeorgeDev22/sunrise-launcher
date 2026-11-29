@@ -18,8 +18,8 @@
 //! down what the registry revoked is left to `before_play` and the row says so.
 use super::*;
 use crate::frame::Page;
-use crate::frame::Reach as _;
 use crate::line_edit::{self, Key, LineEdit};
+use crate::widgets::focus::Reach as _;
 use std::collections::{BTreeSet, HashSet};
 use std::path::{Path, PathBuf};
 use sunrise_launcher::browser::{
@@ -60,6 +60,7 @@ mod rows;
 mod state;
 mod view;
 
+pub(crate) use crate::widgets::field::field_theme;
 use catalog::*;
 pub(crate) use installed_model::HomeModFacts;
 use installed_model::*;
@@ -68,7 +69,7 @@ pub(crate) use state::ModsState;
 use state::*;
 use std::{rc::Rc, sync::Arc};
 use sunrise_launcher::native_mods::local_fit;
-pub(crate) use ui::{field_theme, reveal};
+pub(crate) use ui::reveal;
 
 use crate::paint::palette;
 use model::Row;

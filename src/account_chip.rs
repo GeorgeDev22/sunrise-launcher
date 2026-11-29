@@ -10,10 +10,10 @@
 //! goes back to the chip. The sign-in that "Add another account" starts opens over the menu and
 //! comes back to it, however it ends.
 use super::*;
-use crate::frame::{Page, Reach as _};
+use crate::frame::Page;
 use crate::paint::palette;
-use crate::settings::Section;
 use crate::sheets::Sheet;
+use crate::widgets::focus::Reach as _;
 use gpui::{rgb, Pixels};
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
@@ -206,6 +206,13 @@ pub(crate) fn sign_in_title(again: bool, signed_in: usize) -> &'static str {
     })
 }
 
+impl Launcher {
+    /// [`full_width`], for the title bar to lay itself out by.
+    pub(crate) fn chip_full_width(&self, name: &str) -> f32 {
+        full_width(name)
+    }
+}
+
 /// How wide the chip is drawn with `name` and its name showing, about: border, padding, face, gap,
 /// the name (capped at its 160 px box) and the chevron.
 pub(crate) fn full_width(name: &str) -> f32 {
@@ -371,7 +378,7 @@ impl Launcher {
                 self.sign_in_to_play();
             }
             Action::Manage => {
-                self.settings_open(Section::Account);
+                self.open_account_settings();
                 self.navigate(Page::Settings);
             }
             Action::Settings => self.navigate(Page::Settings),

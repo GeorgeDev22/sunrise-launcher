@@ -1,7 +1,7 @@
 //! The selected profile, its launch controls, and four browsable collections.
 use super::*;
-use crate::frame::Reach as _;
 use crate::paint::palette;
+use crate::widgets::focus::Reach as _;
 use crate::worlds_page;
 use gpui::rgb;
 use std::cell::Cell;
@@ -19,7 +19,7 @@ const WORLD_ICON: f32 = 40.;
 /// A world's card row, and the room between two: taller than the other tabs' rows, for the
 /// picture and the two lines beside it.
 const WORLD_ROW: f32 = 52.;
-const WORLD_ROW_GAP: f32 = 4.;
+const WORLD_ROW_GAP: f32 = crate::tokens::LIST_GAP;
 /// And as a tile: its 64 pixels, doubled.
 const WORLD_TILE: f32 = 128.;
 /// How far the tabs and their content stand in from the panel's edge: as far as the banner's
@@ -190,14 +190,7 @@ pub(crate) fn sentence(text: &str) -> String {
     }
 }
 
-pub(crate) fn card() -> Div {
-    div()
-        .bg(palette().card())
-        .border_1()
-        .border_color(palette().rule())
-        .rounded(crate::tokens::r(crate::tokens::R_CARD))
-        .overflow_hidden()
-}
+pub(crate) use crate::widgets::list_card as card;
 
 pub(crate) fn heading(label: &str) -> Div {
     div()
@@ -324,7 +317,7 @@ impl Launcher {
             .relative()
             .cursor_pointer()
             .rounded(radius)
-            .focus_visible(|s| s.shadow(crate::frame::focus_ring(palette().focus)))
+            .focus_visible(|s| s.shadow(crate::widgets::focus::focus_ring(palette().focus)))
             .seen()
             .child(self.world_icon(world, WORLD_TILE))
             .on_click(cx.listener(move |this, ev: &ClickEvent, _, cx| {

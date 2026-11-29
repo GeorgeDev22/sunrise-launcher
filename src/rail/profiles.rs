@@ -1053,7 +1053,7 @@ impl Launcher {
         let selected = self.selected_instance().map(|i| i.id.clone());
         let rows = self.ui.profile_rows.clone();
         rows.borrow_mut().clear();
-        let scroll = crate::frame::scrolls("sidebar");
+        let scroll = crate::widgets::scrolls::scrolls("sidebar");
         let list = div()
             .id("sidebar-profiles")
             .flex()

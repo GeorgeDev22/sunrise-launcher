@@ -165,7 +165,7 @@ fn search_line(id: &SharedString, hint: &'static str) -> Div {
     let p = palette();
     let theme = THEME.with_borrow(|t| *t);
     let field = theme.map(|theme| {
-        let t = crate::mods::field_theme(theme);
+        let t = super::field::field_theme(theme);
         let content = with_filter(id, |e| {
             crate::line_edit::content(e, &t, true, false, false, hint)
         });

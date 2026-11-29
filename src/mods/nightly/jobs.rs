@@ -153,7 +153,7 @@ impl Launcher {
         }
         let state = &mut self.mods_state.nightly;
         if state.open.as_ref().is_none_or(|open| open.source != source) {
-            crate::frame::scrolls("project").set_offset(gpui::point(px(0.), px(0.)));
+            crate::widgets::scrolls::scrolls("project").set_offset(gpui::point(px(0.), px(0.)));
         }
         state.detail_request += 1;
         let request = state.detail_request;

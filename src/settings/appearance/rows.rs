@@ -142,7 +142,11 @@ impl Launcher {
                 .clone();
             // Opened from the search: the page scrolls here and the keyboard is on it.
             let asked = state.worlds_asked.clone().map(|done| {
-                crate::mods::reveal(crate::frame::scrolls("settings"), done, Some(focus.clone()))
+                crate::mods::reveal(
+                    crate::widgets::scrolls::scrolls("settings"),
+                    done,
+                    Some(focus.clone()),
+                )
             });
             div().child(
                 crate::widgets::choice::choices(

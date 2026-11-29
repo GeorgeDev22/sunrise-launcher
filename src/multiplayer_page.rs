@@ -157,7 +157,7 @@ impl Launcher {
     pub(super) fn load_servers(&mut self, home: PathBuf) {
         if self.multiplayer.home.as_ref() != Some(&home) {
             self.multiplayer = Multiplayer {
-                hidden: crate::join::hidden::load(&home),
+                hidden: Launcher::load_hidden_servers(&home),
                 home: Some(home.clone()),
                 ..Multiplayer::default()
             };
@@ -244,7 +244,7 @@ impl Launcher {
         let Some(home) = self.multiplayer.home.clone() else {
             return Ok(());
         };
-        let saved = crate::join::hidden::save(&home, &self.multiplayer.hidden);
+        let saved = Launcher::save_hidden_servers(&home, &self.multiplayer.hidden);
         self.multiplayer.error = saved.clone().err();
         saved
     }

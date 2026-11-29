@@ -315,3 +315,19 @@ fn make(id: ElementId, look: Look, square: bool, text: Option<SharedString>) -> 
 
 #[cfg(test)]
 mod tests;
+
+/// A tab-row action: a Secondary Medium button with `icon` and `label`, or, when `compact`, the
+/// icon alone with `label` as its tooltip. The caller attaches the click.
+pub(crate) fn tab_action(
+    id: impl Into<ElementId>,
+    label: &'static str,
+    icon: &'static str,
+    compact: bool,
+) -> Stateful<Div> {
+    let look = Look::new(Style::Secondary, Size::Medium).icon(icon);
+    if compact {
+        icon_only(id, look).tooltip(crate::glass_ui::tip(label))
+    } else {
+        button(id, label, look)
+    }
+}

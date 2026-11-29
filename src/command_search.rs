@@ -13,12 +13,13 @@
 //! It grew from 1.0.x's palette (`glass_palette.rs`): bounded results, the same keys. It no
 //! longer starts the game, installs or removes anything: it only goes to places.
 use super::*;
-use crate::frame::{Page, Reach as _};
+use crate::frame::Page;
 use crate::line_edit::{self, Key, LineEdit};
 use crate::paint::palette;
 use crate::settings::Section;
 use crate::sheets::Sheet;
 use crate::widgets::field::search_box;
+use crate::widgets::focus::Reach as _;
 use gpui::{rgb, MouseButton, MouseDownEvent};
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -36,6 +37,13 @@ const WIDTH: f32 = 620.;
 const ROW_H: f32 = 36.;
 /// From this width the title bar's field shows its key and the long placeholder.
 const SEARCH_ROOMY: f32 = 260.;
+
+impl Launcher {
+    /// [`search_width`], for the title bar to lay itself out by.
+    pub(crate) fn search_field_width(&self, window: f32) -> f32 {
+        search_width(window)
+    }
+}
 
 /// The title bar's search field width for a `window` this wide: what the middle of the bar
 /// leaves between the brand (about 200) and the account and window controls (about 260) on
