@@ -177,6 +177,7 @@ print(json.dumps({
     }
 
     #[test]
+    #[ignore = "daily; build the launcher binary first"]
     fn concurrent_profile_builds_isolate_staging_and_select_own_mods() {
         if std::env::var_os(CHILD).is_none() {
             let home = tempfile::tempdir().unwrap();
@@ -187,7 +188,7 @@ print(json.dumps({
             let path = std::env::join_paths([bin].into_iter().chain(std::env::split_paths(&path)))
                 .unwrap();
             let output = Command::new(std::env::current_exe().unwrap())
-                .args(["--exact", TEST, "--nocapture"])
+                .args(["--exact", TEST, "--include-ignored", "--nocapture"])
                 .env(CHILD, &fixture)
                 .env("SUNRISE_LAUNCHER_HOME", home.path().join("launcher"))
                 .env("SUNRISE_HOME", home.path().join("home"))
