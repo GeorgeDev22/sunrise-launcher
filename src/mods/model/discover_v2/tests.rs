@@ -90,6 +90,7 @@ fn make_project(
         workflow: "sunrise-org/sunrise-mods/.github/workflows/release.yml".to_owned(),
         releases,
         downloads: None,
+        counter: None,
     }
 }
 

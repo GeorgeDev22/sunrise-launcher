@@ -9,6 +9,8 @@ pub(super) fn local_fit_filled(index: &Index) -> Arc<Index> {
 }
 
 /// Install one or more schema-2 registry projects (by permanent 8-char project ID) into `instance`.
+/// Once they are installed, each requested project's install counter hears of it once (the
+/// window and the CLI alike); dependencies installed along are not counted.
 pub fn install_registry_v2(
     target: &Target,
     identity: Identity,
@@ -21,7 +23,8 @@ pub fn install_registry_v2(
         catalogue_v2::change_index().map_err(|error| InstallError::Unproved(error.to_string()))?;
     let stop = hooks.install.cancellation;
     let fetch = |url: &str, max: u64| fetch_release_bytes_cancellable(url, max, stop);
-    install_registry_v2_with(
+    let counted = requested_projects.clone();
+    let installed = install_registry_v2_with(
         V2EditRequest {
             target,
             identity,
@@ -35,7 +38,17 @@ pub fn install_registry_v2(
         requested_projects,
         choose,
         hooks,
-    )
+    )?;
+    for id in &counted {
+        if let Some(counter) = catalog.index.project(id).and_then(|p| p.counter.as_deref()) {
+            crate::browser::sunrise::install_counter::count(
+                crate::browser::sunrise::install_counter::Counted::Project,
+                id,
+                counter,
+            );
+        }
+    }
+    Ok(installed)
 }
 
 /// Update installed schema-2 registry mods in `instance`, always preserving each mod's chosen

@@ -127,9 +127,10 @@ impl Launcher {
         self.submit_registry_change(Kind::InstallV2, &project_id, ids, BTreeMap::new());
     }
 
-    /// Install a collection's picked projects from the signed v2 index, planned together. Once
-    /// the install is queued, the registry's counter for the collection hears of it once; a
-    /// single member installed on its own never does.
+    /// Install a collection's picked projects from the signed v2 index, planned together. Each
+    /// project counts its own install once installed (`install_registry_v2`); once the install
+    /// is queued, the collection's own counter hears of it once. A member installed on its own
+    /// never counts the collection.
     pub(super) fn add_v2_collection(&mut self, collection: &str, project_ids: Vec<String>) {
         if !self.submit_registry_change(Kind::InstallV2, collection, project_ids, BTreeMap::new()) {
             return;
@@ -137,12 +138,11 @@ impl Launcher {
         let V2Catalog::Ready { collections, .. } = &self.mods_state.v2_catalog else {
             return;
         };
-        if let Some(counter) = collections
-            .iter()
-            .find(|c| c.id == collection)
-            .and_then(|c| c.counter.as_deref())
-        {
-            sunrise_launcher::browser::sunrise::install_counter::count(collection, counter);
+        if let Some(found) = collections.iter().find(|c| c.id == collection) {
+            if let Some(counter) = found.counter.as_deref() {
+                use sunrise_launcher::browser::sunrise::install_counter::{count, Counted};
+                count(Counted::Collection, &found.id, counter);
+            }
         }
     }
 

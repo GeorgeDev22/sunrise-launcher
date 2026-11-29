@@ -126,9 +126,13 @@ pub struct Project {
     /// Expected signer workflow path (without `@ref`).
     pub workflow: String,
     pub releases: Vec<Release>,
-    /// How many times the project was downloaded; absent when the registry doesn't say.
+    /// How many times players installed the project; absent when the registry doesn't say.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub downloads: Option<u64>,
+    /// The HTTPS address a launcher fetches once per install of the project so the registry can
+    /// count it; absent when the registry doesn't count installs.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub counter: Option<String>,
 }
 
 /// One gallery screenshot entry on a project's page.
