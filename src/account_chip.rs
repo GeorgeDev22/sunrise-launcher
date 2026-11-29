@@ -197,10 +197,12 @@ pub(crate) fn shows(sheet: Option<Sheet>, signing_in: bool) -> bool {
 }
 
 /// The sign-in screen's title. With accounts already here, a sign-in that renews none of them
-/// adds one.
-pub(crate) fn sign_in_title(again: bool, signed_in: usize) -> &'static str {
+/// adds one; otherwise it says what the sign-in is for (`install`: a mod, a pack or a build).
+pub(crate) fn sign_in_title(again: bool, signed_in: usize, install: bool) -> &'static str {
     crate::i18n::tr_key(if signed_in > 0 && !again {
         "Add a Microsoft account"
+    } else if install {
+        "Sign in to install"
     } else {
         "Sign in to play"
     })

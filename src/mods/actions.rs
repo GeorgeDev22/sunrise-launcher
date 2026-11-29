@@ -436,7 +436,7 @@ impl Launcher {
             Err(why) => {
                 self.mods_state.notice = Some(Err(why));
                 if signs_in {
-                    self.sign_in_to_play();
+                    self.sign_in_to_install();
                 }
                 false
             }

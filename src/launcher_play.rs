@@ -820,6 +820,8 @@ pub(crate) struct SignInScreen {
     pub(crate) target: Option<account::Account>,
     /// Whether the sign-in screen is open.
     pub(crate) open: bool,
+    /// It opened for an install (a mod, a pack, a build) rather than for Play: its title says so.
+    pub(crate) install: bool,
 }
 
 impl SignInScreen {
@@ -980,6 +982,7 @@ mod tests {
                     cape: None,
                 }),
                 open: false,
+                install: false,
             },
             ..FakeSignIn::default()
         };

@@ -171,7 +171,7 @@ impl Launcher {
             && self.accounts.selected().is_none()
             && !sunrise_launcher::developer_offline::selected()
         {
-            self.sign_in_to_play();
+            self.sign_in_to_install();
             return Ok(false);
         }
         if let Some(why) = self.mods_locked() {

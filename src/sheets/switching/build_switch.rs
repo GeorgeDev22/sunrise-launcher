@@ -174,7 +174,7 @@ impl Launcher {
         // started when it opens.
         if !self.account_ready() {
             self.close_sheet();
-            self.sign_in_to_play();
+            self.sign_in_to_install();
             return;
         }
         let release = self.release_to_install(&tag);

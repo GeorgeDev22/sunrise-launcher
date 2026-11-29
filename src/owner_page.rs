@@ -17,6 +17,18 @@ impl Launcher {
     /// Opens the screen and starts the sign-in on it; a sign-in already under way (its code on
     /// screen, or Microsoft still answering) is shown as it is, not started over.
     pub(crate) fn sign_in_to_play(&mut self) {
+        self.sign_in_screen.install = false;
+        self.open_sign_in();
+    }
+
+    /// [`Self::sign_in_to_play`] for an install that needs the account first: a mod, a pack or a
+    /// build. The screen says "Sign in to install".
+    pub(crate) fn sign_in_to_install(&mut self) {
+        self.sign_in_screen.install = true;
+        self.open_sign_in();
+    }
+
+    fn open_sign_in(&mut self) {
         self.sign_in_screen.open = true;
         if !self.sign_in_under_way() {
             code::forget();
@@ -63,6 +75,7 @@ impl Launcher {
         crate::account_chip::sign_in_title(
             self.sign_in_screen.target.is_some(),
             self.accounts.accounts.len(),
+            self.sign_in_screen.install,
         )
     }
 

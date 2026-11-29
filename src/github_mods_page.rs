@@ -575,7 +575,7 @@ impl Launcher {
     pub(crate) fn open_add_from_source(&mut self) {
         // Signed out, it opens the sign-in, as Install and Play do: the next press adds.
         if self.accounts.selected().is_none() && !sunrise_launcher::developer_offline::selected() {
-            self.sign_in_to_play();
+            self.sign_in_to_install();
             return;
         }
         self.github.close();

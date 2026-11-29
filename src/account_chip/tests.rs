@@ -100,10 +100,14 @@ fn the_menu_is_back_when_the_sign_in_it_started_ends() {
 
 #[test]
 fn the_sign_in_opened_to_add_an_account_is_titled_so() {
-    assert_eq!(sign_in_title(false, 3), "Add a Microsoft account");
+    assert_eq!(sign_in_title(false, 3, false), "Add a Microsoft account");
     // Nobody signed in yet, or one account signing in again.
-    assert_eq!(sign_in_title(false, 0), "Sign in to play");
-    assert_eq!(sign_in_title(true, 3), "Sign in to play");
+    assert_eq!(sign_in_title(false, 0, false), "Sign in to play");
+    assert_eq!(sign_in_title(true, 3, false), "Sign in to play");
+    // Opened by an install, it says so; adding an account beside others still says that.
+    assert_eq!(sign_in_title(false, 0, true), "Sign in to install");
+    assert_eq!(sign_in_title(true, 1, true), "Sign in to install");
+    assert_eq!(sign_in_title(false, 2, true), "Add a Microsoft account");
 }
 
 #[test]

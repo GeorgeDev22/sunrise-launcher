@@ -762,6 +762,8 @@ impl Launcher {
             Act::BuildResult => self.open_sheet(Sheet::ModBuild),
             Act::Notice { text, way_out } => self.open_notice(text.clone(), way_out.clone()),
             Act::Resolve => self.open_sheet(Sheet::Resolve),
+            // A build waiting to be installed signs in to install it; else to play.
+            Act::SignIn if self.launch_facts().switch_build.is_some() => self.sign_in_to_install(),
             Act::SignIn => self.sign_in_to_play(),
             Act::ChooseBuild => self.open_sheet(Sheet::Build),
             // One press: download, prepare and switch to the channel's newest build, in the
