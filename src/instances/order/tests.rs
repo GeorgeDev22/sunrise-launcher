@@ -148,3 +148,13 @@ fn a_move_at_an_edge_changes_nothing_on_disk() {
     let saved = fs::read_to_string(data.join(FILE)).expect("the saved choices");
     assert!(!saved.contains("order"));
 }
+
+#[test]
+fn the_default_profile_put_in_a_group_sorts_into_that_group() {
+    let (_root, home, data) = with_profiles("default-group", &["Attic", "Barn"]);
+    let mut store = Store::load(&data);
+    store.instances.entry(DEFAULT.into()).or_default().group = Some("Old".into());
+    store.save(&data).expect("saved");
+    // Ungrouped profiles first, then the group with the default profile in it.
+    assert_eq!(names(&home, &data), ["Attic", "Barn", "Sunrise"]);
+}

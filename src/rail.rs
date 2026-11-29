@@ -89,19 +89,17 @@ fn profile_lock_reason(
 }
 
 /// The heading above each profile in the sidebar: a group's name over its first profile.
-/// `instances::list` keeps the default profile first and sorts the rest by group, so only the
-/// rest are headed: a group the default profile has would otherwise seem to hold the ungrouped
-/// profiles under it. A blank group, as an earlier launcher saved an empty field, is no group.
+/// `instances::list` sorts by group, ungrouped profiles first (the default profile too, until
+/// it is put in a group, when it sorts into that group like the rest). A blank group, as an
+/// earlier launcher saved an empty field, is no group.
 fn group_headings<'a>(groups: impl Iterator<Item = Option<&'a str>>) -> Vec<Option<String>> {
     let mut before: Option<&str> = None;
     groups
         .enumerate()
         .map(|(n, group)| {
             let group = group.filter(|g| !g.trim().is_empty());
-            let heads = n > 0 && group.is_some() && group != before;
-            if n > 0 {
-                before = group;
-            }
+            let heads = group.is_some() && (n == 0 || group != before);
+            before = group;
             heads.then(|| group.unwrap_or_default().to_owned())
         })
         .collect()
@@ -310,15 +308,18 @@ mod tests {
     }
 
     #[test]
-    fn groups_head_their_first_profile_and_the_pinned_default_heads_none() {
+    fn groups_head_their_first_profile_even_at_the_top() {
         let heads = |groups: &[Option<&str>]| group_headings(groups.iter().copied());
         let a = || Some("A".to_owned());
         assert_eq!(
             heads(&[None, None, Some("A"), Some("A"), Some("B")]),
             [None, None, a(), None, Some("B".to_owned())]
         );
-        // The default profile in a group, then ungrouped ones: no heading would cover them.
-        assert_eq!(heads(&[Some("A"), None, Some("A")]), [None, None, a()]);
+        // A list that starts in a group (the default profile put in one) heads that group too.
+        assert_eq!(
+            heads(&[Some("A"), Some("A"), Some("B")]),
+            [a(), None, Some("B".to_owned())]
+        );
         // A blank group is no group.
         assert_eq!(heads(&[None, Some(" "), Some("A")]), [None, None, a()]);
     }
