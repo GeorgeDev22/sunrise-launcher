@@ -98,10 +98,11 @@ impl Launcher {
             .as_deref()
             .and_then(|rel| self.v2_mod_image(&id, rel, images::ICON));
         let publisher = trf("by {authors}", &[("authors", &collection.publisher)]);
-        let facts = vec![trf(
+        let mut facts = vec![trf(
             "Collection · {count} mods",
             &[("count", &collection.members.len().to_string())],
         )];
+        facts.extend(collection.downloads.map(super::model::downloads));
         let header_block = head(
             tile(icon, &collection.id, &collection.name, 64.).into_any_element(),
             &collection.name,

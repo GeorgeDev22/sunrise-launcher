@@ -319,7 +319,7 @@ impl Launcher {
         let control = self.card_control(n, &id, card_data.fit.fits(), working, cx);
 
         let foot = match (card_data.fit.fitting_version(), card_data.fit.reason()) {
-            (Some(version), _) => fit_foot(version, card_data.make.label()),
+            (Some(version), _) => fit_foot(version, card_data.make.label(), card_data.downloads),
             (None, Some(reason)) => muted(reason).truncate(),
             (None, None) => div(),
         };

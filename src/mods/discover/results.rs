@@ -69,23 +69,7 @@ impl Launcher {
             // Install takes the members on by default that fit, as the page opens picked.
             let to_install =
                 collection.to_install(cards, &collection.initial_picks(cards), &is_installed);
-            let mut meta = match fitting {
-                0 => tr("No mod in it fits this build").to_owned(),
-                f if f == all => trf("{count} mods", &[("count", &all.to_string())]),
-                _ => trf(
-                    "{fitting} of {all} mods fit build",
-                    &[("fitting", &fitting.to_string()), ("all", &all.to_string())],
-                ),
-            };
-            if added > 0 {
-                meta = format!(
-                    "{meta} · {}",
-                    trf(
-                        "{added} of {total} added",
-                        &[("added", &added.to_string()), ("total", &all.to_string())],
-                    )
-                );
-            }
+            let meta = collection_meta(fitting, all, added, collection.downloads);
             let members = if members.is_empty() {
                 vec![tile(picture, &id, &collection.name, 30.).into_any_element()]
             } else {
@@ -196,6 +180,32 @@ impl Launcher {
 
 /// A collection above the mods: its first members' icons overlapped, its name, what it holds and
 /// who publishes it, and Install all.
+/// A collection card's line under its name: how many members fit, how often the collection was
+/// installed when the registry says, and how many of its members are already added.
+fn collection_meta(fitting: usize, all: usize, added: usize, downloads: Option<u64>) -> String {
+    let mut meta = match fitting {
+        0 => tr("No mod in it fits this build").to_owned(),
+        f if f == all => trf("{count} mods", &[("count", &all.to_string())]),
+        _ => trf(
+            "{fitting} of {all} mods fit build",
+            &[("fitting", &fitting.to_string()), ("all", &all.to_string())],
+        ),
+    };
+    if let Some(n) = downloads {
+        meta = format!("{meta} · {}", crate::mods::model::downloads(n));
+    }
+    if added > 0 {
+        meta = format!(
+            "{meta} · {}",
+            trf(
+                "{added} of {total} added",
+                &[("added", &added.to_string()), ("total", &all.to_string())],
+            )
+        );
+    }
+    meta
+}
+
 fn collection_card(
     id: (&'static str, usize),
     members: Vec<AnyElement>,

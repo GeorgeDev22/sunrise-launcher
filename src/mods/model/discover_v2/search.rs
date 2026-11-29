@@ -7,16 +7,23 @@ pub(in crate::mods) enum V2Sort {
     #[default]
     Relevance,
     Updated,
+    Downloads,
     Name,
 }
 
 impl V2Sort {
-    pub(in crate::mods) const ALL: [V2Sort; 3] = [V2Sort::Relevance, V2Sort::Updated, V2Sort::Name];
+    pub(in crate::mods) const ALL: [V2Sort; 4] = [
+        V2Sort::Relevance,
+        V2Sort::Updated,
+        V2Sort::Downloads,
+        V2Sort::Name,
+    ];
 
     pub(in crate::mods) fn label(self) -> &'static str {
         match self {
             V2Sort::Relevance => tr("Relevance"),
             V2Sort::Updated => tr("Recently updated"),
+            V2Sort::Downloads => tr("Most downloaded"),
             V2Sort::Name => tr("Name"),
         }
     }
@@ -126,6 +133,13 @@ pub(in crate::mods) fn discover(cards: &[V2Card], filters: &V2Filters) -> Vec<us
             V2Sort::Updated => b
                 .updated
                 .cmp(&a.updated)
+                .then_with(|| a.name_lc.cmp(&b.name_lc))
+                .then_with(|| a.id.cmp(&b.id)),
+            // Most first. `None` orders below every count, so a mod the registry has no count
+            // for goes last.
+            V2Sort::Downloads => b
+                .downloads
+                .cmp(&a.downloads)
                 .then_with(|| a.name_lc.cmp(&b.name_lc))
                 .then_with(|| a.id.cmp(&b.id)),
             V2Sort::Name => a.name_lc.cmp(&b.name_lc).then_with(|| a.id.cmp(&b.id)),

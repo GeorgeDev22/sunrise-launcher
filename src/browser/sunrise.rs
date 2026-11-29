@@ -133,6 +133,7 @@ pub fn activate(
 }
 
 pub mod auto;
+pub mod install_counter;
 pub mod pack;
 pub mod ratings;
 mod registry_install;

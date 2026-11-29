@@ -162,9 +162,9 @@ impl Launcher {
         card: String,
         ids: Vec<String>,
         displayed_names: BTreeMap<String, String>,
-    ) -> Result<(), String> {
+    ) -> Result<bool, String> {
         if ids.is_empty() {
-            return Ok(());
+            return Ok(false);
         }
         // Signed out, Install opens the sign-in, as Play does; the next press installs.
         if kind == Kind::InstallV2
@@ -172,7 +172,7 @@ impl Launcher {
             && !sunrise_launcher::developer_offline::selected()
         {
             self.sign_in_to_play();
-            return Ok(());
+            return Ok(false);
         }
         if let Some(why) = self.mods_locked() {
             return Err(why.into());
@@ -203,7 +203,7 @@ impl Launcher {
             picks: None,
         });
         self.start_registry_queue();
-        Ok(())
+        Ok(true)
     }
 
     pub(in crate::mods_page) fn start_registry_queue(&mut self) -> bool {

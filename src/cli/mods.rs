@@ -729,7 +729,7 @@ fn search_registry(
                 .map(|p| {
                     serde_json::json!({
                         "id": p.id, "slug": p.slug, "title": p.name, "summary": p.summary,
-                        "authors": p.authors,
+                        "authors": p.authors, "downloads": p.downloads,
                         "fits": build.and_then(|b| fit_of(p, b)),
                     })
                 })
@@ -786,7 +786,7 @@ fn search_collections(
                 .map(|c| {
                     serde_json::json!({
                         "id": c.id, "title": c.name, "summary": c.summary,
-                        "publisher": c.publisher, "mods": c.members.len(),
+                        "publisher": c.publisher, "mods": c.members.len(), "downloads": c.downloads,
                     })
                 })
                 .collect(),

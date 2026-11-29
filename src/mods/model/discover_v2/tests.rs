@@ -89,6 +89,7 @@ fn make_project(
         },
         workflow: "sunrise-org/sunrise-mods/.github/workflows/release.yml".to_owned(),
         releases,
+        downloads: None,
     }
 }
 
@@ -560,6 +561,8 @@ fn a_collection_picks_its_default_members_that_fit_and_installs_only_the_rest() 
             member("Bc4eF0yR", false),
             member("Cd5fG1zS", true),
         ],
+        downloads: None,
+        counter: None,
     }];
     let cards = cards(&index, Some(build), &label_build, &LocalFits::default());
     let found = collections(&index, &cards);
@@ -827,6 +830,8 @@ fn a_collection_whose_base_has_no_release_for_the_build_installs_the_others_and_
         members: ["Ab3dE9xQ", "Bc4eF0yR", "Cd5fG1zS", "De6gH2aT"]
             .map(member)
             .into(),
+        downloads: None,
+        counter: None,
     }];
     let cards = cards(&index, Some(build), &label_build, &LocalFits::default());
     let found = collections(&index, &cards);
@@ -914,66 +919,4 @@ fn the_mod_page_shows_the_reason_when_a_required_dependency_has_no_release_for_t
     assert!(p.dependencies[0].no_release_for.is_none());
 }
 
-#[test]
-fn category_counts_ignore_the_category_pick_and_follow_fit_and_search() {
-    let build = "26.3-0.1.0";
-    let release = |c| vec![make_release("1.0.0", "2026-11-22", build, &[build], &[], c)];
-    let other = vec![make_release(
-        "1.0.0",
-        "2026-11-22",
-        build,
-        &[],
-        &[build],
-        '3',
-    )];
-    let index = sample_index(
-        vec![
-            make_project(
-                "Aa11Bb22",
-                "wayfinder",
-                "Wayfinder",
-                "Minimap",
-                &["utility"],
-                release('1'),
-            ),
-            make_project(
-                "Cc33Dd44",
-                "lamps",
-                "Lamps",
-                "Light blocks",
-                &["decoration", "utility"],
-                release('2'),
-            ),
-            make_project(
-                "Ee55Ff66",
-                "old",
-                "Old Lamps",
-                "Light blocks",
-                &["decoration"],
-                other,
-            ),
-        ],
-        Vec::new(),
-    );
-    let list = cards(&index, Some(build), &label_build, &LocalFits::default());
-    let cats = vec!["utility".to_owned(), "decoration".to_owned()];
-    let picked = V2Filters {
-        category: Some("utility".to_owned()),
-        ..V2Filters::default()
-    };
-    let counts = category_counts(&list, &cats, &picked);
-    assert_eq!(
-        counts,
-        vec![("utility".to_owned(), 2), ("decoration".to_owned(), 1)]
-    );
-    let all = V2Filters {
-        show_all: true,
-        ..V2Filters::default()
-    };
-    assert_eq!(category_counts(&list, &cats, &all)[1].1, 2);
-    let lamps = V2Filters {
-        text: "lamps".to_owned(),
-        ..V2Filters::default()
-    };
-    assert_eq!(category_counts(&list, &cats, &lamps)[0].1, 1);
-}
+mod search;

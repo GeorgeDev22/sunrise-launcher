@@ -263,8 +263,13 @@ fn tile_head(
         )
 }
 
-/// A tile's foot for a mod that fits: a green dot and the version, then what kind of mod it is.
-pub(super) fn fit_foot(version: &str, kind: &str) -> Div {
+/// A tile's foot for a mod that fits: a green dot and the version, then what kind of mod it is
+/// and, when the registry counts them, its downloads. One line that truncates when crowded.
+pub(super) fn fit_foot(version: &str, kind: &str, downloads: Option<u64>) -> Div {
+    let text = match downloads {
+        Some(n) => format!("{version} · {kind} · {}", super::model::downloads(n)),
+        None => format!("{version} · {kind}"),
+    };
     div()
         .flex()
         .items_center()
@@ -278,7 +283,7 @@ pub(super) fn fit_foot(version: &str, kind: &str) -> Div {
                 .rounded_full()
                 .bg(c(palette().success)),
         )
-        .child(div().truncate().child(format!("{version} · {kind}")))
+        .child(div().truncate().child(text))
 }
 
 /// "Installed", where a card's control would be.

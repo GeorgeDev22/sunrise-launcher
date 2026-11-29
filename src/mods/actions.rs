@@ -127,9 +127,23 @@ impl Launcher {
         self.submit_registry_change(Kind::InstallV2, &project_id, ids, BTreeMap::new());
     }
 
-    /// Install a collection's picked projects from the signed v2 index, planned together.
+    /// Install a collection's picked projects from the signed v2 index, planned together. Once
+    /// the install is queued, the registry's counter for the collection hears of it once; a
+    /// single member installed on its own never does.
     pub(super) fn add_v2_collection(&mut self, collection: &str, project_ids: Vec<String>) {
-        self.submit_registry_change(Kind::InstallV2, collection, project_ids, BTreeMap::new());
+        if !self.submit_registry_change(Kind::InstallV2, collection, project_ids, BTreeMap::new()) {
+            return;
+        }
+        let V2Catalog::Ready { collections, .. } = &self.mods_state.v2_catalog else {
+            return;
+        };
+        if let Some(counter) = collections
+            .iter()
+            .find(|c| c.id == collection)
+            .and_then(|c| c.counter.as_deref())
+        {
+            sunrise_launcher::browser::sunrise::install_counter::count(collection, counter);
+        }
     }
 
     /// A direct switch has no world-loss question. Enabling still requires the dependencies;
@@ -409,7 +423,7 @@ impl Launcher {
         card: &str,
         ids: Vec<String>,
         displayed_names: BTreeMap<String, String>,
-    ) {
+    ) -> bool {
         self.mods_state.notice = None;
         self.mods.message = None;
         // Signed out, an install can't start: rather than only a line on the page, the sign-in
@@ -417,10 +431,14 @@ impl Launcher {
         let signs_in = kind == Kind::InstallV2
             && self.accounts.selected().is_none()
             && !sunrise_launcher::developer_offline::selected();
-        if let Err(why) = self.queue_registry_change(kind, card.to_owned(), ids, displayed_names) {
-            self.mods_state.notice = Some(Err(why));
-            if signs_in {
-                self.sign_in_to_play();
+        match self.queue_registry_change(kind, card.to_owned(), ids, displayed_names) {
+            Ok(queued) => queued,
+            Err(why) => {
+                self.mods_state.notice = Some(Err(why));
+                if signs_in {
+                    self.sign_in_to_play();
+                }
+                false
             }
         }
     }

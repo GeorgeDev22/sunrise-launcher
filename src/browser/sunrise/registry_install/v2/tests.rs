@@ -101,6 +101,7 @@ fn make_project(
         },
         workflow: RELEASE_WORKFLOW_PATH.into(),
         releases,
+        downloads: None,
     }
 }
 

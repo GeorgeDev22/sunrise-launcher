@@ -180,6 +180,7 @@ impl Fixture {
             },
             workflow: attestation::RELEASE_WORKFLOW_PATH.into(),
             releases: Vec::new(),
+            downloads: None,
         });
     }
 
