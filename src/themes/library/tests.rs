@@ -1,4 +1,5 @@
 use super::*;
+use crate::appearance::editor::{current, drop_unsaved, migrate_working_copy};
 use crate::backend::Settings;
 
 const NIGHT_ROLES: Roles = Roles {
@@ -196,11 +197,11 @@ fn imported_themes_are_added_under_names_that_are_free() {
 #[test]
 fn the_colours_painted_are_the_editors_start() {
     let dark = current(&Settings::parse("{}"));
-    assert_eq!(dark, roles_of(&themes::DAWN_DARK));
+    assert_eq!(dark, roles_of(&crate::themes::DAWN_DARK));
     assert!(!dark.light);
     let light = current(&Settings::parse(r#"{"theme": "dawn_light"}"#));
     assert!(light.light);
-    assert_eq!(light.card, themes::DAWN_LIGHT.card);
+    assert_eq!(light.card, crate::themes::DAWN_LIGHT.card);
 }
 
 /// The folder the colour editor used to paint (`my-colours`, "Custom") is a theme of the
@@ -339,8 +340,10 @@ fn the_migration_leaves_other_settings_and_a_missing_folder_alone() {
 fn a_migration_that_cannot_be_saved_puts_everything_back() {
     let root = tempfile::tempdir().unwrap();
     let mut settings = working_copy(root.path(), "Custom");
-    let failed = migrate_working_copy(root.path(), &mut settings, |_| Err("disk full".into()));
-    assert_eq!(failed, Err("disk full".to_string()));
+    let failed = migrate_working_copy(root.path(), &mut settings, |_| {
+        Err(ThemeError::from("disk full".to_string()))
+    });
+    assert_eq!(failed, Err(ThemeError::from("disk full".to_string())));
     assert_eq!(settings.theme.as_deref(), Some("local:my-colours"));
     assert!(root.path().join("my-colours").exists());
     assert!(!root.path().join("custom").exists());
@@ -373,7 +376,7 @@ fn a_confirmed_copy_is_kept_at_start() {
     confirm(root.path(), &slug).unwrap();
     let theme = format!("local:{slug}");
     let mut settings = Settings::parse(&format!(r#"{{"theme": "{theme}"}}"#));
-    let never = |_: &Settings| Err("nothing to save".to_string());
+    let never = |_: &Settings| Err(ThemeError::from("nothing to save".to_string()));
     assert_eq!(drop_unsaved(root.path(), &mut settings, never), Ok(0));
     assert_eq!(names(root.path()), ["Sunrise copy"]);
     assert_eq!(settings.theme.as_deref(), Some(theme.as_str()));
@@ -386,7 +389,7 @@ fn dropping_another_provisional_copy_leaves_the_chosen_theme_alone() {
     let (stray, _) = make_copy(root.path(), "Sunrise", &NIGHT_ROLES).unwrap();
     let theme = format!("local:{kept}");
     let mut settings = Settings::parse(&format!(r#"{{"theme": "{theme}"}}"#));
-    let never = |_: &Settings| Err("nothing to save".to_string());
+    let never = |_: &Settings| Err(ThemeError::from("nothing to save".to_string()));
     assert_eq!(drop_unsaved(root.path(), &mut settings, never), Ok(1));
     assert!(!root.path().join(stray).exists());
     assert_eq!(names(root.path()), ["Ember"]);

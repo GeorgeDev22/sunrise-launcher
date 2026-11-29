@@ -5,9 +5,34 @@ use super::*;
 /// Maximum accepted `.sigstore.json` attestation bundle size (1 MiB).
 const MAX_ATTESTATION_BYTES: u64 = 1 << 20;
 
+/// Why a registry release couldn't be fetched: the message as the player reads it. Converting
+/// from and into a `String` keeps `?` working and the text unchanged.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct StageError(String);
+
+impl std::fmt::Display for StageError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+impl std::error::Error for StageError {}
+
+impl From<String> for StageError {
+    fn from(detail: String) -> Self {
+        Self(detail)
+    }
+}
+
+impl From<StageError> for String {
+    fn from(error: StageError) -> Self {
+        error.0
+    }
+}
+
 /// Default production HTTPS byte fetcher for v2 release `.smod` archives and `.sigstore.json`
 /// attestation bundles.
-pub(crate) fn fetch_release_bytes(url: &str, max_bytes: u64) -> Result<Vec<u8>, String> {
+pub(crate) fn fetch_release_bytes(url: &str, max_bytes: u64) -> Result<Vec<u8>, StageError> {
     read_release_bytes(url, max_bytes, None)
 }
 
@@ -20,7 +45,7 @@ pub(crate) fn fetch_release_bytes_cancellable(
     stop: Option<&native_mods::Cancellation>,
 ) -> Result<Vec<u8>, String> {
     let Some(stop) = stop else {
-        return read_release_bytes(url, max_bytes, None);
+        return read_release_bytes(url, max_bytes, None).map_err(String::from);
     };
     stop.check()?;
     let (tx, rx) = std::sync::mpsc::sync_channel(1);
@@ -36,7 +61,7 @@ pub(crate) fn fetch_release_bytes_cancellable(
     loop {
         stop.check()?;
         match rx.recv_timeout(std::time::Duration::from_millis(50)) {
-            Ok(result) => return result,
+            Ok(result) => return result.map_err(String::from),
             Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {}
             Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => {
                 stop.check()?;
@@ -50,12 +75,12 @@ fn read_release_bytes(
     url: &str,
     max_bytes: u64,
     stop: Option<&native_mods::Cancellation>,
-) -> Result<Vec<u8>, String> {
+) -> Result<Vec<u8>, StageError> {
     if !download::github_release_asset(url) {
-        return Err(trf(
+        return Err(StageError(trf(
             "{url} is not a GitHub release asset URL allowed by the Sunrise v2 registry.",
             &[("url", url)],
-        ));
+        )));
     }
     let agent = download::agent(url)?;
     let response = agent.get(url).call().map_err(|e| {
@@ -85,10 +110,10 @@ fn read_release_bytes(
         )
     })?;
     if bytes.len() as u64 > max_bytes {
-        return Err(trf(
+        return Err(StageError(trf(
             "{url} exceeded maximum allowed size of {max_bytes} bytes",
             &[("url", url), ("max_bytes", &max_bytes.to_string())],
-        ));
+        )));
     }
     Ok(bytes)
 }

@@ -247,7 +247,7 @@ impl Launcher {
                         &look::Tools {
                             ep: &ep,
                             token,
-                            library: skin_library::folder(&account.uuid),
+                            library: skin_library::folder(&account.uuid).map_err(String::from),
                             fetch: &fetch,
                             record: &record,
                         },
@@ -339,7 +339,7 @@ impl Launcher {
                     Msg::SkinsAdded(account.clone(), added, listing(&account, id))
                 },
                 || {
-                    let listed = (id, Err(stopped()));
+                    let listed = (id, Err(stopped().into()));
                     Msg::SkinsAdded(account.clone(), vec![Err(stopped())], listed)
                 },
             )
@@ -434,12 +434,12 @@ impl Launcher {
                     Msg::SkinRemoved(
                         account.clone(),
                         skin.clone(),
-                        removed,
+                        removed.map_err(String::from),
                         listing(&account, listed),
                     )
                 },
                 || {
-                    let after = (listed, Err(stopped()));
+                    let after = (listed, Err(stopped().into()));
                     Msg::SkinRemoved(account.clone(), skin.clone(), Err(stopped()), after)
                 },
             )

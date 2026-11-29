@@ -4,7 +4,7 @@ use super::*;
 /// Moves the profile `query` one place up or down among the profiles of its group, in the order
 /// the sidebar shows them. The default profile moves like any other; a profile already at the end
 /// it is sent to stays where it is.
-pub fn move_profile(query: &str, up: bool) -> Result<(), String> {
+pub fn move_profile(query: &str, up: bool) -> Result<(), ProfileError> {
     move_profile_in(&backend::game_home(), &backend::data_dir(), query, up)
 }
 
@@ -25,7 +25,7 @@ pub(super) fn move_profile_in(
     data: &Path,
     query: &str,
     up: bool,
-) -> Result<(), String> {
+) -> Result<(), ProfileError> {
     let all = list_in(game_home, data);
     let instance = find_in(&all, query)?;
     // The whole group is written back with its places, the default profile's too, so a profile

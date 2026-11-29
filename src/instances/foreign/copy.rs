@@ -32,14 +32,14 @@ struct Plan {
     files: Vec<(PathBuf, u64)>,
 }
 
-fn stopped(cancel: &Cancellation) -> Result<(), String> {
+fn stopped(cancel: &Cancellation) -> Result<(), ProfileError> {
     if cancel.is_stopped() {
-        return Err(crate::i18n::tr("The import was stopped.").to_owned());
+        return Err(crate::i18n::tr("The import was stopped.").into());
     }
     Ok(())
 }
 
-fn failed(path: &Path, error: io::Error) -> String {
+fn failed(path: &Path, error: io::Error) -> ProfileError {
     crate::i18n::trf(
         "Could not import {path}: {error}",
         &[
@@ -47,6 +47,7 @@ fn failed(path: &Path, error: io::Error) -> String {
             ("error", &error.to_string()),
         ],
     )
+    .into()
 }
 
 /// The top-level names of the game folder `options` bring.
@@ -68,7 +69,12 @@ fn wanted(options: &CopyOptions) -> Vec<&'static str> {
 }
 
 /// Collects everything under `from`'s `name` (a file or a folder) into `plan`.
-fn collect(from: &Path, name: &str, plan: &mut Plan, cancel: &Cancellation) -> Result<(), String> {
+fn collect(
+    from: &Path,
+    name: &str,
+    plan: &mut Plan,
+    cancel: &Cancellation,
+) -> Result<(), ProfileError> {
     let mut pending = vec![PathBuf::from(name)];
     while let Some(rel) = pending.pop() {
         stopped(cancel)?;
@@ -128,7 +134,7 @@ pub(super) fn copy_into(
     to: &Path,
     cancel: &Cancellation,
     progress: &Progress,
-) -> Result<(), String> {
+) -> Result<(), ProfileError> {
     let mut plan = Plan::default();
     for name in wanted(options) {
         collect(&from.folder, name, &mut plan, cancel)?;

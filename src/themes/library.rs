@@ -6,12 +6,11 @@
 //! other, and a file is only written once `theme_files::parse` accepts what is about to be in
 //! it. Every function takes the themes folder it works in, so a test never touches the
 //! player's.
-use crate::backend::Settings;
+use super::ThemeError;
 use crate::i18n::tr_key;
 use crate::theme_files::{self, Entry, Local, Reason, Roles};
-use crate::themes::{self, Resolved};
 use std::path::Path;
-use sunrise_launcher_theme::night::{Night, NIGHT};
+use sunrise_launcher_theme::night::Night;
 
 /// The most characters a name may have (`theme_files::parse`'s limit).
 const NAME_MAX: usize = 64;
@@ -109,55 +108,8 @@ pub fn roles_of(night: &Night) -> Roles {
     }
 }
 
-/// The colours being painted now, whichever theme they come from: the editor starts from them.
-pub fn current(settings: &Settings) -> Roles {
-    let id = settings.theme.as_deref();
-    let mut roles = match themes::resolve(id) {
-        Resolved::Local(local) => local.roles,
-        Resolved::Builtin(theme) => {
-            roles_of(theme.palette_in(!themes::is_light(id)).unwrap_or(&NIGHT))
-        }
-        Resolved::Twilight => roles_of(&NIGHT),
-        Resolved::Missing => roles_of(&themes::DAWN_DARK),
-    };
-    // An accent picked on its own (`settings accent`) is the one painted.
-    roles.accent = crate::appearance::accent(settings).rgb();
-    roles
-}
-
-/// Paints `roles` as the colours of the saved theme `slug`: they are written to its folder
-/// (its name and picture kept) and it becomes the chosen theme. The accent picked under it
-/// before is forgotten, since the theme's own is the one meant.
-pub fn paint(settings: &mut Settings, slug: &str, roles: &Roles) -> Result<(), String> {
-    let id = format!("{}{slug}", theme_files::PREFIX);
-    let local = theme_files::find(&id).ok_or_else(|| Reason::NoFile.text())?;
-    write(
-        &theme_files::dir(),
-        slug,
-        &local.name,
-        roles,
-        picture_file(&local),
-    )?;
-    theme_files::reload();
-    settings.theme_accents.remove(&id);
-    crate::appearance::select_theme(settings, &id)
-}
-
-/// [`paint`] in memory only: the editor's colours are shown while they are dragged, and
-/// written by [`paint`] once the drag ends.
-pub fn preview(settings: &mut Settings, slug: &str, roles: &Roles) -> Result<(), String> {
-    let id = format!("{}{slug}", theme_files::PREFIX);
-    let local = theme_files::find(&id).ok_or_else(|| Reason::NoFile.text())?;
-    theme_files::preview(Local {
-        roles: *roles,
-        ..local
-    });
-    settings.theme_accents.remove(&id);
-    crate::appearance::select_theme(settings, &id)
-}
-
 /// The file name of a theme's picture inside its folder.
-fn picture_file(local: &Local) -> Option<&str> {
+pub(crate) fn picture_file(local: &Local) -> Option<&str> {
     local
         .picture
         .as_deref()
@@ -197,12 +149,12 @@ pub fn render(name: &str, roles: &Roles, picture: Option<&str>) -> String {
     text
 }
 
-fn said(path: &Path, e: impl std::fmt::Display) -> String {
-    format!("{}: {e}", path.display())
+pub(crate) fn said(path: &Path, e: impl std::fmt::Display) -> ThemeError {
+    ThemeError(format!("{}: {e}", path.display()))
 }
 
-fn linked() -> String {
-    Reason::Linked(tr_key("folder")).text()
+pub(crate) fn linked() -> ThemeError {
+    ThemeError(Reason::Linked(tr_key("folder")).text())
 }
 
 /// Writes the theme `slug` under `root`: its folder is made, and `theme.toml` replaces the old
@@ -214,7 +166,7 @@ pub fn write(
     name: &str,
     roles: &Roles,
     picture: Option<&str>,
-) -> Result<(), String> {
+) -> Result<(), ThemeError> {
     let text = render(name, roles, picture);
     theme_files::parse(&text).map_err(|reason| reason.text())?;
     if !theme_files::slug_ok(slug) || theme_files::root_linked(root) {
@@ -287,7 +239,7 @@ pub fn saved(root: &Path) -> Vec<Local> {
     listed(&theme_files::scan(root))
 }
 
-fn find(root: &Path, slug: &str) -> Result<Local, String> {
+pub(crate) fn find(root: &Path, slug: &str) -> Result<Local, ThemeError> {
     saved(root)
         .into_iter()
         .find(|local| local.slug == slug)
@@ -296,7 +248,7 @@ fn find(root: &Path, slug: &str) -> Result<Local, String> {
 
 /// Saves `roles` as a new theme in the library. The name is made unique ("Ember (2)"). Returns
 /// the folder it is in.
-pub fn save_new(root: &Path, name: &str, roles: &Roles) -> Result<String, String> {
+pub fn save_new(root: &Path, name: &str, roles: &Roles) -> Result<String, ThemeError> {
     let names: Vec<String> = saved(root).into_iter().map(|l| l.name).collect();
     let name = unique_name(&names, name);
     let slug = slug_for(root, &name);
@@ -324,7 +276,7 @@ pub fn copy_name(names: &[String], source: &str) -> String {
 
 /// Makes a new saved theme with the colours `roles`, a copy of the theme called `source`
 /// (see [`copy_name`]). Returns its folder and its name.
-pub fn make_copy(root: &Path, source: &str, roles: &Roles) -> Result<(String, String), String> {
+pub fn make_copy(root: &Path, source: &str, roles: &Roles) -> Result<(String, String), ThemeError> {
     let names: Vec<String> = saved(root).into_iter().map(|l| l.name).collect();
     let name = copy_name(&names, source);
     let slug = slug_for(root, &name);
@@ -335,12 +287,12 @@ pub fn make_copy(root: &Path, source: &str, roles: &Roles) -> Result<(String, St
 }
 
 /// The file in a theme's folder while the theme only exists for an open Edit dialog. A crash
-/// or a kill leaves it behind, and the next start deletes the theme ([`drop_unsaved`]). The
+/// or a kill leaves it behind, and the next start deletes the theme (`appearance::editor`). The
 /// theme reader looks at `theme.toml` and the picture only, so it never sees this.
-const UNSAVED: &str = ".unsaved";
+pub(crate) const UNSAVED: &str = ".unsaved";
 
 /// The theme `slug` is kept: Done was pressed, so it is no longer provisional.
-pub fn confirm(root: &Path, slug: &str) -> Result<(), String> {
+pub fn confirm(root: &Path, slug: &str) -> Result<(), ThemeError> {
     let marker = root.join(slug).join(UNSAVED);
     match std::fs::remove_file(&marker) {
         Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(said(&marker, e)),
@@ -348,117 +300,15 @@ pub fn confirm(root: &Path, slug: &str) -> Result<(), String> {
     }
 }
 
-/// Deletes every theme folder under `root` still holding the provisional marker, and points
-/// the chosen theme back at the default when it was one of them (`save` writes the settings).
-/// Returns how many were deleted.
-pub fn drop_unsaved(
-    root: &Path,
-    settings: &mut Settings,
-    save: impl FnOnce(&Settings) -> Result<(), String>,
-) -> Result<usize, String> {
-    if theme_files::root_linked(root) {
-        return Ok(0);
-    }
-    let folders = std::fs::read_dir(root).into_iter().flatten().flatten();
-    let provisional: Vec<(String, std::path::PathBuf)> = folders
-        .map(|e| (e.file_name().to_string_lossy().into_owned(), e.path()))
-        .filter(|(_, path)| {
-            let real = std::fs::symlink_metadata(path).is_ok_and(|m| m.is_dir());
-            real && std::fs::symlink_metadata(path.join(UNSAVED)).is_ok()
-        })
-        .collect();
-    let mut dropped = 0;
-    let mut chosen_gone = false;
-    for (slug, path) in provisional {
-        std::fs::remove_dir_all(&path).map_err(|e| said(&path, e))?;
-        dropped += 1;
-        let id = format!("{}{slug}", theme_files::PREFIX);
-        settings.theme_accents.remove(&id);
-        chosen_gone |= settings.theme.as_deref() == Some(id.as_str());
-    }
-    if chosen_gone {
-        crate::appearance::select_theme(settings, "default")?;
-        save(settings)?;
-    }
-    Ok(dropped)
-}
-
-/// [`drop_unsaved`] on the player's own themes folder and settings, at startup.
-pub fn drop_unsaved_at_start() {
-    let mut settings = Settings::load();
-    if let Err(why) = drop_unsaved(&theme_files::dir(), &mut settings, Settings::save) {
-        eprintln!("{why}");
-    }
-}
-
 /// Puts the theme `slug` back as `theme` (its name and colours), keeping its picture: what
 /// Cancel does after the colours were painted into its file as they were edited.
-pub fn restore(root: &Path, slug: &str, theme: &Custom) -> Result<(), String> {
+pub fn restore(root: &Path, slug: &str, theme: &Custom) -> Result<(), ThemeError> {
     let local = find(root, slug)?;
     write(root, slug, &theme.name, &theme.roles, picture_file(&local))
 }
 
-/// The folder the colour editor used to paint, before it worked on saved themes.
-const OLD_WORKING: &str = "my-colours";
-
-/// Turns the old hidden working copy into a theme of the library, once. When the chosen theme
-/// is `local:my-colours` and its folder is there, the folder becomes "Custom" (`custom`, or
-/// `custom-2`… when that is taken) and the setting follows it. `save` writes the settings; if
-/// it fails the folder goes back, so the setting never points at a folder that isn't there.
-/// Returns whether anything moved. Run again, it finds nothing to do.
-pub fn migrate_working_copy(
-    root: &Path,
-    settings: &mut Settings,
-    save: impl FnOnce(&Settings) -> Result<(), String>,
-) -> Result<bool, String> {
-    let old_id = format!("{}{OLD_WORKING}", theme_files::PREFIX);
-    let old = root.join(OLD_WORKING);
-    let is_there = std::fs::symlink_metadata(&old).is_ok_and(|m| m.is_dir());
-    if settings.theme.as_deref() != Some(old_id.as_str()) || !is_there {
-        return Ok(false);
-    }
-    if theme_files::root_linked(root) {
-        return Err(linked());
-    }
-    let slug = slug_for(root, "Custom");
-    let new = root.join(&slug);
-    std::fs::rename(&old, &new).map_err(|e| said(&new, e))?;
-    let new_id = format!("{}{slug}", theme_files::PREFIX);
-    let accent = settings.theme_accents.remove(&old_id);
-    settings.theme = Some(new_id.clone());
-    if let Some(accent) = accent {
-        settings.theme_accents.insert(new_id.clone(), accent);
-    }
-    // The file already says "Custom" when the editor wrote it; a hand-edited one is named.
-    let named = find(root, &slug).and_then(|local| {
-        if local.name == "Custom" {
-            return Ok(());
-        }
-        write(root, &slug, "Custom", &local.roles, picture_file(&local))
-    });
-    let done = named.and_then(|()| save(settings));
-    if let Err(why) = done {
-        let _ = std::fs::rename(&new, &old);
-        settings.theme = Some(old_id.clone());
-        if let Some(accent) = settings.theme_accents.remove(&new_id) {
-            settings.theme_accents.insert(old_id, accent);
-        }
-        return Err(why);
-    }
-    Ok(true)
-}
-
-/// [`migrate_working_copy`] on the player's own themes folder and settings, at startup.
-pub fn migrate_working_copy_at_start() {
-    let mut settings = Settings::load();
-    let moved = migrate_working_copy(&theme_files::dir(), &mut settings, Settings::save);
-    if let Err(why) = moved {
-        eprintln!("{why}");
-    }
-}
-
 /// Saves each of `themes` as a new theme. Returns how many were saved.
-pub fn add_all(root: &Path, themes: &[Custom]) -> Result<usize, String> {
+pub fn add_all(root: &Path, themes: &[Custom]) -> Result<usize, ThemeError> {
     for theme in themes {
         save_new(root, &theme.name, &theme.roles)?;
     }
@@ -466,20 +316,20 @@ pub fn add_all(root: &Path, themes: &[Custom]) -> Result<usize, String> {
 }
 
 /// Gives the theme `slug` another name, keeping its colours and its picture.
-pub fn rename(root: &Path, slug: &str, name: &str) -> Result<(), String> {
+pub fn rename(root: &Path, slug: &str, name: &str) -> Result<(), ThemeError> {
     let local = find(root, slug)?;
     write(root, slug, name.trim(), &local.roles, picture_file(&local))
 }
 
 /// A copy of the theme `slug` under a new name, without its picture. Returns its folder.
-pub fn duplicate(root: &Path, slug: &str) -> Result<String, String> {
+pub fn duplicate(root: &Path, slug: &str) -> Result<String, ThemeError> {
     let local = find(root, slug)?;
     save_new(root, &local.name, &local.roles)
 }
 
 /// Deletes the theme `slug`: its `theme.toml` and its picture, then its folder if nothing else
 /// is in it.
-pub fn remove(root: &Path, slug: &str) -> Result<(), String> {
+pub fn remove(root: &Path, slug: &str) -> Result<(), ThemeError> {
     let local = find(root, slug)?;
     let folder = root.join(slug);
     let gone = |path: &Path| match std::fs::remove_file(path) {
@@ -497,7 +347,7 @@ pub fn remove(root: &Path, slug: &str) -> Result<(), String> {
 
 /// Moves the theme `slug`'s whole folder (its colours and its picture) to the system's trash,
 /// where the player can still get it back.
-pub fn trash(root: &Path, slug: &str) -> Result<(), String> {
+pub fn trash(root: &Path, slug: &str) -> Result<(), ThemeError> {
     find(root, slug)?;
     let folder = root.join(slug);
     crate::desktop_seams::to_trash(&folder).map_err(|e| said(&folder, e))

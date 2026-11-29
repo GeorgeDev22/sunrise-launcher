@@ -664,9 +664,7 @@ fn a_server_export_writes_the_jar_its_mod_lists_into_the_export_with_a_stub_down
 fn a_stopped_transport_refuses_requests_and_cuts_a_body_read() {
     use std::io::Read as _;
     let stop = crate::native_mods::Cancellation::default();
-    let transport = Transport {
-        stop: Some(stop.clone()),
-    };
+    let transport = Transport::stopping(Some(&stop));
     let mut body = transport.guard(Box::new(&b"jar bytes"[..]));
     let mut first = [0u8; 3];
     assert_eq!(body.read(&mut first).unwrap(), 3);

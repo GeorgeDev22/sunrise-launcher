@@ -434,6 +434,31 @@ use crate::theme_files;
 use cap_fs_ext::{FollowSymlinks, OpenOptionsFollowExt};
 use cap_std::fs::Dir;
 
+/// Why a theme in the library couldn't be found, written or moved: the message as the player
+/// reads it. Converting from and into a `String` keeps `?` working and the text unchanged.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ThemeError(String);
+
+impl std::fmt::Display for ThemeError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+impl std::error::Error for ThemeError {}
+
+impl From<String> for ThemeError {
+    fn from(detail: String) -> Self {
+        Self(detail)
+    }
+}
+
+impl From<ThemeError> for String {
+    fn from(error: ThemeError) -> Self {
+        error.0
+    }
+}
+
 /// Keeps `file` as Home's background in `dir` (`background-<hash>.<ext>`: a new picture gets a
 /// new name, so the window doesn't show the one it cached), and returns the kept file's name.
 /// Nothing is kept unless it is a picture Home can show: at most 40 MB are read, what kind it

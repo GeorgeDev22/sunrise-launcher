@@ -1,5 +1,6 @@
 //! Changing a world's name: `LevelName` in its level.dat, which the game's list shows. The
 //! world's folder keeps its name, so nothing that points at it breaks.
+use super::import::WorldError;
 use super::*;
 use crate::i18n::{tr, trf};
 
@@ -9,22 +10,22 @@ pub fn rename(
     instance: &crate::instances::Instance,
     query: &str,
     name: &str,
-) -> Result<World, String> {
+) -> Result<World, WorldError> {
     let profile = crate::managed_play::Profile::open_selected(instance)?;
     rename_in(profile.home(), query, name)
 }
 
-pub(crate) fn rename_in(home: &Path, query: &str, name: &str) -> Result<World, String> {
+pub(crate) fn rename_in(home: &Path, query: &str, name: &str) -> Result<World, WorldError> {
     let name = name.trim();
     if name.is_empty() {
-        return Err(tr("A world needs a name.").into());
+        return Err(WorldError::from(tr("A world needs a name.").to_string()));
     }
     let world = find(home, query)?;
     let failed = |e: &dyn std::fmt::Display| {
-        trf(
+        WorldError::from(trf(
             "Could not rename {world}: {error}",
             &[("world", &world.name), ("error", &e.to_string())],
-        )
+        ))
     };
     let _lock = lock_world(&world)?;
     let mut root = level_dat(&world.path.join("level.dat"))

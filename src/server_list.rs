@@ -20,6 +20,32 @@ const ICON_BASE64: GeneralPurpose = GeneralPurpose::new(
     &ALPHABET,
     GeneralPurposeConfig::new().with_decode_padding_mode(DecodePaddingMode::Indifferent),
 );
+
+/// Why a change to the server list couldn't be made or saved: the message as the player reads
+/// it. Converting from and into a `String` keeps `?` working and the text unchanged.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ServerListError(String);
+
+impl std::fmt::Display for ServerListError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+impl std::error::Error for ServerListError {}
+
+impl From<String> for ServerListError {
+    fn from(detail: String) -> Self {
+        Self(detail)
+    }
+}
+
+impl From<ServerListError> for String {
+    fn from(error: ServerListError) -> Self {
+        error.0
+    }
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct Server {
     pub name: String,
@@ -61,13 +87,15 @@ fn entry(name: &str, ip: &str) -> Compound {
 
 /// A name and address as the game's Add Server screen takes them: trimmed, the address a valid
 /// one, and a name of "Minecraft Server" when none was given.
-fn checked<'a>(name: &'a str, ip: &'a str) -> Result<(&'a str, &'a str), String> {
+fn checked<'a>(name: &'a str, ip: &'a str) -> Result<(&'a str, &'a str), ServerListError> {
     let (name, ip) = (name.trim(), ip.trim());
     if ip.is_empty() {
-        return Err(tr("A server needs an address.").into());
+        return Err(ServerListError(tr("A server needs an address.").into()));
     }
     if !valid_address(ip) {
-        return Err(tr("That is not a server address: use a name or IP address, then an optional port from 0 to 65535.").into());
+        return Err(ServerListError(
+            tr("That is not a server address: use a name or IP address, then an optional port from 0 to 65535.").into(),
+        ));
     }
     let name = if name.is_empty() {
         "Minecraft Server"
@@ -136,7 +164,7 @@ impl List {
     }
 
     /// Adds a server at the end of the shown ones, as the game's Add Server does.
-    pub fn add(&mut self, name: &str, ip: &str) -> Result<(), String> {
+    pub fn add(&mut self, name: &str, ip: &str) -> Result<(), ServerListError> {
         let (name, ip) = checked(name, ip)?;
         let at = self
             .entries
@@ -156,7 +184,7 @@ impl List {
 
     /// Gives the `index`th shown server a new name and address, as the game's Edit Server does:
     /// every other field stays, except the picture of a server that moved to another address.
-    pub fn edit(&mut self, index: usize, name: &str, ip: &str) -> Result<(), String> {
+    pub fn edit(&mut self, index: usize, name: &str, ip: &str) -> Result<(), ServerListError> {
         let (name, ip) = checked(name, ip)?;
         let at = self.slot(index).ok_or_else(|| missing(index))?;
         let entry = &mut self.entries[at];
@@ -169,7 +197,7 @@ impl List {
     }
 
     /// Swaps the `a`th and the `b`th shown servers: how one moves up or down the list.
-    pub fn swap(&mut self, a: usize, b: usize) -> Result<(), String> {
+    pub fn swap(&mut self, a: usize, b: usize) -> Result<(), ServerListError> {
         let first = self.slot(a).ok_or_else(|| missing(a))?;
         let second = self.slot(b).ok_or_else(|| missing(b))?;
         self.entries.swap(first, second);
@@ -177,7 +205,7 @@ impl List {
     }
 
     /// Removes the `index`th shown server.
-    pub fn remove(&mut self, index: usize) -> Result<Server, String> {
+    pub fn remove(&mut self, index: usize) -> Result<Server, ServerListError> {
         let server = self.servers().into_iter().nth(index).ok_or_else(|| {
             trf(
                 "There is no server {number}.",
@@ -193,7 +221,7 @@ impl List {
     }
 
     /// Writes the list as the game does: a new file first, the old one kept as `servers.dat_old`.
-    pub fn save(&self, home: &Path) -> Result<(), String> {
+    pub fn save(&self, home: &Path) -> Result<(), ServerListError> {
         // The game writes the shown servers first, then the hidden ones.
         let (shown, hidden_entries): (Vec<&Compound>, Vec<&Compound>) =
             self.entries.iter().partition(|e| !hidden(e));
@@ -221,10 +249,10 @@ impl List {
             })
             .and_then(|()| fs::rename(&new, &current));
         written.map_err(|e| {
-            trf(
+            ServerListError(trf(
                 "Could not save the server list: {error}",
                 &[("error", &e.to_string())],
-            )
+            ))
         })
     }
 }
@@ -257,7 +285,7 @@ fn valid_address(address: &str) -> bool {
 }
 
 /// The shown server a command names: its position from 1, its name (any case) or its address.
-pub fn find(list: &List, query: &str) -> Result<(usize, Server), String> {
+pub fn find(list: &List, query: &str) -> Result<(usize, Server), ServerListError> {
     let servers = list.servers();
     let q = query.trim();
     q.parse::<usize>()
@@ -267,7 +295,7 @@ pub fn find(list: &List, query: &str) -> Result<(usize, Server), String> {
         .or_else(|| servers.iter().position(|s| s.name.eq_ignore_ascii_case(q)))
         .or_else(|| servers.iter().position(|s| s.ip.eq_ignore_ascii_case(q)))
         .map(|i| (i, servers[i].clone()))
-        .ok_or_else(|| trf("No server {query} in the list", &[("query", q)]))
+        .ok_or_else(|| ServerListError(trf("No server {query} in the list", &[("query", q)])))
 }
 
 #[cfg(test)]

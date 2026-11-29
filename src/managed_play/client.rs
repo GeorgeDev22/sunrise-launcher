@@ -45,6 +45,12 @@ pub enum StartError {
     Other(String),
 }
 
+impl From<crate::instances::ProfileError> for StartError {
+    fn from(error: crate::instances::ProfileError) -> Self {
+        Self::Other(error.into())
+    }
+}
+
 impl From<String> for StartError {
     fn from(error: String) -> Self {
         Self::Other(error)

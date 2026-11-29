@@ -74,48 +74,8 @@ impl Profile {
                     drop(manifest);
                     self.begin_first_cancellable(choose, download, stop)?
                 } else {
-                    // A cancelled Install must not bind later Play to its attempted build.
-                    // Reserve the images before transfer without creating a resumable Play selection.
                     let choice = choose()?;
-                    let proof = match &choice.selection {
-                        Selection::Download { archive } => {
-                            Some(archive.prove_cancellable(&choice.base, stop)?)
-                        }
-                        Selection::Cached { .. } => None,
-                    };
-                    let bound = Bound {
-                        base: choice.base,
-                        image: choice.image,
-                        profile: profile_identity()?,
-                        inputs: before,
-                        selection: choice.selection,
-                        proof,
-                    };
-                    let stage = {
-                        let _references = ReferencePublication::begin(&home)?;
-                        if matches!(bound.selection, Selection::Cached { .. }) {
-                            bound.verify_image()?;
-                        }
-                        let targets = [bound.base.clone(), bound.image.clone()]
-                            .into_iter()
-                            .collect();
-                        self.0.reserve(Intent::Install, targets)?
-                    };
-                    drop(manifest);
-                    if let Selection::Download { archive } = &bound.selection {
-                        archive.install_cancellable(
-                            &bound.base,
-                            bound.proof.as_ref().expect("proved download"),
-                            stop,
-                            download,
-                        )?;
-                    }
-                    bound.verify_image()?;
-                    FirstAttempt {
-                        home: home.clone(),
-                        bound,
-                        stage,
-                    }
+                    self.first_for_install(&home, manifest, before, choice, download, stop)?
                 };
                 if before != first.bound.inputs {
                     return Err(unsettled!());
@@ -127,6 +87,58 @@ impl Profile {
             basis,
             home,
             before,
+        })
+    }
+
+    /// The first build of a profile that has none, for an Install: `choice`'s images are
+    /// reserved before the transfer without creating a resumable Play selection, since a
+    /// cancelled Install must not bind a later Play to the build it attempted. `manifest` is
+    /// let go once they are reserved, before anything is downloaded.
+    fn first_for_install(
+        &mut self,
+        home: &Path,
+        manifest: HomeLockGuard,
+        before: [u8; 32],
+        choice: FirstBuild,
+        download: impl Fn(f32),
+        stop: Option<&native_mods::Cancellation>,
+    ) -> Result<FirstAttempt<'_>, FirstPlayError> {
+        let proof = match &choice.selection {
+            Selection::Download { archive } => Some(archive.prove_cancellable(&choice.base, stop)?),
+            Selection::Cached { .. } => None,
+        };
+        let bound = Bound {
+            base: choice.base,
+            image: choice.image,
+            profile: profile_identity()?,
+            inputs: before,
+            selection: choice.selection,
+            proof,
+        };
+        let stage = {
+            let _references = ReferencePublication::begin(home)?;
+            if matches!(bound.selection, Selection::Cached { .. }) {
+                bound.verify_image()?;
+            }
+            let targets = [bound.base.clone(), bound.image.clone()]
+                .into_iter()
+                .collect();
+            self.0.reserve(Intent::Install, targets)?
+        };
+        drop(manifest);
+        if let Selection::Download { archive } = &bound.selection {
+            archive.install_cancellable(
+                &bound.base,
+                bound.proof.as_ref().expect("proved download"),
+                stop,
+                download,
+            )?;
+        }
+        bound.verify_image()?;
+        Ok(FirstAttempt {
+            home: home.to_owned(),
+            bound,
+            stage,
         })
     }
 

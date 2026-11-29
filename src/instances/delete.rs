@@ -166,7 +166,7 @@ pub(super) fn delete_selected_at(
                 // The name still belongs to this operation, but an external writer may
                 // have filled it. Never restore by overwriting that directory.
                 return match durable::move_new_directory(&gone, work) {
-                    Ok(()) => Err(changed),
+                    Ok(()) => Err(changed.into()),
                     Err(error) => Err(crate::i18n::trf(
                         "The profile changed and could not be restored: {error}.",
                         &[("error", &error.to_string())],

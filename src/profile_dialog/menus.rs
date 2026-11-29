@@ -255,7 +255,7 @@ impl Launcher {
                                         d.import = None;
                                         d.error = None;
                                     }
-                                    Err(error) => d.error = Some(error),
+                                    Err(error) => d.error = Some(error.into()),
                                 }
                                 d.menu = None;
                             }

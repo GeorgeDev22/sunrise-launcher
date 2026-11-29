@@ -236,14 +236,16 @@ fn an_import_brings_what_was_ticked_and_never_mods() {
     let made = create_importing_in(
         &home,
         &data,
-        "Imported",
-        &from,
-        CopyOptions {
-            screenshots: false,
-            ..CopyOptions::everything()
+        ImportRequest {
+            name: "Imported",
+            from: &from,
+            options: CopyOptions {
+                screenshots: false,
+                ..CopyOptions::everything()
+            },
+            cancel: &Cancellation::default(),
+            progress: &Progress::default(),
         },
-        &Cancellation::default(),
-        &Progress::default(),
         None,
         |_| {},
     )
@@ -278,11 +280,13 @@ fn play_time_comes_only_when_it_is_ticked() {
     let made = create_importing_in(
         &home,
         &data,
-        "Fresh",
-        &from,
-        CopyOptions::default(),
-        &Cancellation::default(),
-        &Progress::default(),
+        ImportRequest {
+            name: "Fresh",
+            from: &from,
+            options: CopyOptions::default(),
+            cancel: &Cancellation::default(),
+            progress: &Progress::default(),
+        },
         None,
         |_| {},
     )
@@ -300,11 +304,13 @@ fn a_stopped_import_leaves_no_profile_and_no_folder() {
     let error = create_importing_in(
         &home,
         &data,
-        "Stopped",
-        &from,
-        CopyOptions::everything(),
-        &cancel,
-        &Progress::default(),
+        ImportRequest {
+            name: "Stopped",
+            from: &from,
+            options: CopyOptions::everything(),
+            cancel: &cancel,
+            progress: &Progress::default(),
+        },
         None,
         |_| {},
     );
@@ -326,11 +332,13 @@ fn a_linked_folder_is_not_followed_out_of_the_source() {
     let made = create_importing_in(
         &home,
         &data,
-        "Linked",
-        &from,
-        CopyOptions::everything(),
-        &Cancellation::default(),
-        &Progress::default(),
+        ImportRequest {
+            name: "Linked",
+            from: &from,
+            options: CopyOptions::everything(),
+            cancel: &Cancellation::default(),
+            progress: &Progress::default(),
+        },
         None,
         |_| {},
     )

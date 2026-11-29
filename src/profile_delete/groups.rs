@@ -22,7 +22,7 @@ fn trash_all(doomed: Vec<Instance>, group: String) -> Outcome {
     }
     let left = instances::ungroup_group(&group)
         .err()
-        .map(|detail| (group, DeleteError::from(detail)));
+        .map(|detail| (group, DeleteError::from(String::from(detail))));
     (gone, left)
 }
 
@@ -112,7 +112,7 @@ impl Launcher {
             return true;
         }
         let result = match (&rename, &profile) {
-            (Some(old), _) => instances::rename_group(old, &name),
+            (Some(old), _) => instances::rename_group(old, &name).map_err(String::from),
             (None, Some(id)) => instances::edit(id, |m| m.group = Some(name.clone())).map(|_| ()),
             (None, None) => Ok(()),
         };

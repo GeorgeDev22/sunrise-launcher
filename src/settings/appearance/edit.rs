@@ -27,7 +27,7 @@ impl Launcher {
         theme_files::reload();
         match made {
             Ok((slug, _)) => self.edit_start(&slug, true, window),
-            Err(why) => self.ui.settings.appearance.error = Some(why),
+            Err(why) => self.ui.settings.appearance.error = Some(why.into()),
         }
     }
 
@@ -101,7 +101,7 @@ impl Launcher {
                 state.dialog = None;
                 self.close_sheet();
             }
-            Err(why) => self.ui.settings.appearance.dialog_error = Some(why),
+            Err(why) => self.ui.settings.appearance.dialog_error = Some(why.into()),
         }
     }
 
@@ -152,7 +152,7 @@ impl Launcher {
             window,
         );
         if let Err(why) = undone {
-            self.ui.settings.appearance.error = Some(why);
+            self.ui.settings.appearance.error = Some(why.into());
         }
         true
     }

@@ -234,7 +234,7 @@ fn keep(found: impl IntoIterator<Item = Foreign>, own: &[PathBuf]) -> Vec<Foreig
 /// The profile `spec` names among `all`: `launcher/name` (the launcher as [`Foreign::key`]
 /// writes it or as its name is spelled, in any case), or a name or launcher alone when only one
 /// profile matches.
-pub fn find_import<'a>(all: &'a [Foreign], spec: &str) -> Result<&'a Foreign, String> {
+pub fn find_import<'a>(all: &'a [Foreign], spec: &str) -> Result<&'a Foreign, ProfileError> {
     let same = |a: &str, b: &str| a.eq_ignore_ascii_case(b);
     let launcher_is = |f: &Foreign, l: &str| same(&slug_of(&f.launcher), &slug_of(l));
     let matches: Vec<&Foreign> = match spec.split_once('/') {
@@ -252,20 +252,22 @@ pub fn find_import<'a>(all: &'a [Foreign], spec: &str) -> Result<&'a Foreign, St
         [] => Err(crate::i18n::trf(
             "No profile of another launcher is called {name}.",
             &[("name", spec)],
-        )),
+        )
+        .into()),
         _ => Err(crate::i18n::trf(
             "More than one profile matches {name}: write it as launcher/name.",
             &[("name", spec)],
-        )),
+        )
+        .into()),
     }
 }
 
 /// A game folder the player picked, read like the launchers' own: a profile folder of Prism
 /// Launcher, the Modrinth App, ATLauncher, GDLauncher or CurseForge, or a plain game folder
 /// (with `.minecraft` or `minecraft` in it, or the saves and options right there).
-pub fn read_import_folder(folder: &Path) -> Result<Foreign, String> {
+pub fn read_import_folder(folder: &Path) -> Result<Foreign, ProfileError> {
     launchers::read_folder(folder)
-        .ok_or_else(|| crate::i18n::tr("There is nothing in that folder to import.").to_owned())
+        .ok_or_else(|| crate::i18n::tr("There is nothing in that folder to import.").into())
 }
 
 /// Creates the profile `name` from `from`'s game folder, bringing what `options` keep (never
@@ -279,42 +281,61 @@ pub fn create_importing(
     progress: &Progress,
     picture: Option<Option<&[u8]>>,
     choose: impl FnOnce(&mut Meta),
-) -> Result<Instance, String> {
-    create_importing_in(
-        &backend::game_home(),
-        &backend::data_dir(),
+) -> Result<Instance, ProfileError> {
+    let request = ImportRequest {
         name,
         from,
         options,
         cancel,
         progress,
+    };
+    create_importing_in(
+        &backend::game_home(),
+        &backend::data_dir(),
+        request,
         picture,
         choose,
     )
 }
 
-#[allow(clippy::too_many_arguments)]
+/// One import as [`create_importing`] is asked for it: the new profile's name, the other
+/// launcher's profile it starts from, the parts it brings, and the stop and progress the copy
+/// answers to.
+pub(super) struct ImportRequest<'a> {
+    pub(super) name: &'a str,
+    pub(super) from: &'a Foreign,
+    pub(super) options: CopyOptions,
+    pub(super) cancel: &'a Cancellation,
+    pub(super) progress: &'a Progress,
+}
+
 pub(super) fn create_importing_in(
     game_home: &Path,
     data: &Path,
-    name: &str,
-    from: &Foreign,
-    options: CopyOptions,
-    cancel: &Cancellation,
-    progress: &Progress,
+    request: ImportRequest<'_>,
     picture: Option<Option<&[u8]>>,
     choose: impl FnOnce(&mut Meta),
-) -> Result<Instance, String> {
+) -> Result<Instance, ProfileError> {
+    let ImportRequest {
+        name,
+        from,
+        options,
+        cancel,
+        progress,
+    } = request;
     let options = CopyOptions {
         mods: false,
         ..options
     };
+    let creation = super::create::Creation {
+        name,
+        copy: None,
+        picture,
+    };
     super::create::create_staged(
         game_home,
         data,
-        name,
-        None,
-        picture,
+        creation,
         |meta| {
             choose(meta);
             if options.play_time {

@@ -81,11 +81,12 @@ pub fn move_group_options(list: &[Instance], group: &str) -> (bool, bool) {
     )
 }
 
-fn no_group(group: &str) -> String {
+fn no_group(group: &str) -> ProfileError {
     crate::i18n::trf(
         "No group {name}: sunrise-launcher instance groups shows them",
         &[("name", group)],
     )
+    .into()
 }
 
 fn members<'a>(all: &'a [Instance], group: &str) -> Vec<&'a Instance> {
@@ -96,7 +97,7 @@ fn members<'a>(all: &'a [Instance], group: &str) -> Vec<&'a Instance> {
 
 /// Moves the group `group` one place up or down among the groups, in the order the sidebar
 /// shows them. A group already at the end it is sent to stays where it is.
-pub fn move_group(group: &str, up: bool) -> Result<(), String> {
+pub fn move_group(group: &str, up: bool) -> Result<(), ProfileError> {
     move_group_in(&backend::game_home(), &backend::data_dir(), group, up)
 }
 
@@ -105,7 +106,7 @@ pub(super) fn move_group_in(
     data: &Path,
     group: &str,
     up: bool,
-) -> Result<(), String> {
+) -> Result<(), ProfileError> {
     let mut names = group_names(&list_in(game_home, data));
     let at = names
         .iter()
@@ -126,7 +127,7 @@ pub(super) fn move_group_in(
 
 /// Gives every profile in the group `group` the group `new`. A name another group has joins
 /// the two, and the folded and placed state of the old name goes to the new one.
-pub fn rename_group(group: &str, new: &str) -> Result<(), String> {
+pub fn rename_group(group: &str, new: &str) -> Result<(), ProfileError> {
     rename_group_in(&backend::game_home(), &backend::data_dir(), group, new)
 }
 
@@ -135,7 +136,7 @@ pub(super) fn rename_group_in(
     data: &Path,
     group: &str,
     new: &str,
-) -> Result<(), String> {
+) -> Result<(), ProfileError> {
     let new = new.trim();
     if new.is_empty() {
         return Err(crate::i18n::tr("A group needs a name.").into());
@@ -172,11 +173,15 @@ pub(super) fn rename_group_in(
 
 /// Takes every profile out of the group `group` (they keep existing, with no group) and forgets
 /// its place and fold. Nothing happens to a group nobody is in.
-pub fn ungroup_group(group: &str) -> Result<(), String> {
+pub fn ungroup_group(group: &str) -> Result<(), ProfileError> {
     ungroup_group_in(&backend::game_home(), &backend::data_dir(), group)
 }
 
-pub(super) fn ungroup_group_in(game_home: &Path, data: &Path, group: &str) -> Result<(), String> {
+pub(super) fn ungroup_group_in(
+    game_home: &Path,
+    data: &Path,
+    group: &str,
+) -> Result<(), ProfileError> {
     let all = list_in(game_home, data);
     let inside = members(&all, group);
     Store::mutate(data, |store| {
@@ -194,11 +199,15 @@ pub(super) fn ungroup_group_in(game_home: &Path, data: &Path, group: &str) -> Re
 }
 
 /// Folds the group `group` under its heading, or unfolds it.
-pub fn collapse_group(group: &str, collapsed: bool) -> Result<(), String> {
+pub fn collapse_group(group: &str, collapsed: bool) -> Result<(), ProfileError> {
     collapse_group_in(&backend::data_dir(), group, collapsed)
 }
 
-pub(super) fn collapse_group_in(data: &Path, group: &str, collapsed: bool) -> Result<(), String> {
+pub(super) fn collapse_group_in(
+    data: &Path,
+    group: &str,
+    collapsed: bool,
+) -> Result<(), ProfileError> {
     Store::mutate(data, |store| {
         if collapsed {
             store.collapsed_groups.insert(group.to_owned());
@@ -210,11 +219,11 @@ pub(super) fn collapse_group_in(data: &Path, group: &str, collapsed: bool) -> Re
 }
 
 /// Folds the whole profile list under the sidebar's "Profiles" heading, or unfolds it.
-pub fn fold_profiles(folded: bool) -> Result<(), String> {
+pub fn fold_profiles(folded: bool) -> Result<(), ProfileError> {
     fold_profiles_in(&backend::data_dir(), folded)
 }
 
-pub(super) fn fold_profiles_in(data: &Path, folded: bool) -> Result<(), String> {
+pub(super) fn fold_profiles_in(data: &Path, folded: bool) -> Result<(), ProfileError> {
     Store::mutate(data, |store| {
         store.profiles_folded = folded;
         Ok(())

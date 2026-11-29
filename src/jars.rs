@@ -7,6 +7,7 @@ use std::{
     collections::{BTreeMap, BTreeSet},
     fmt, fs, io,
     path::{Path, PathBuf},
+    rc::Rc,
 };
 use sunrise_launcher_jar_fetch::{Http, Modrinth};
 use sunrise_launcher_smod::manifest::{JarRef, JarRequirement, MissingJar};
@@ -23,35 +24,49 @@ const MODRINTH: Modrinth<'static> = Modrinth {
 #[derive(Default)]
 struct Transport {
     /// Checked before each request and each read, so a stopped install ends within a chunk.
-    stop: Option<crate::native_mods::Cancellation>,
+    stop: Option<Rc<dyn Stop>>,
+}
+
+/// What stops a jar download once its install is stopped (`native_mods::Cancellation` is one).
+/// The jars ask only this of it, so they never depend on what owns the stop.
+pub trait Stop {
+    /// Fails, saying why, once the download has to stop.
+    fn stopped(&self) -> io::Result<()>;
 }
 
 /// A body whose every read first checks the stop.
-struct Stoppable<R>(crate::native_mods::Cancellation, R);
+struct Stoppable<R>(Rc<dyn Stop>, R);
 
 impl<R: io::Read> io::Read for Stoppable<R> {
     fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
-        self.0.check().map_err(io::Error::other)?;
+        self.0.stopped()?;
         self.1.read(buf)
     }
 }
 
 impl Transport {
+    /// A transport that checks `stop`, when there is one.
+    fn stopping<S: Stop + Clone + 'static>(stop: Option<&S>) -> Self {
+        Self {
+            stop: stop.map(|stop| Rc::new(stop.clone()) as Rc<dyn Stop>),
+        }
+    }
+
     fn guard(&self, body: Box<dyn io::Read>) -> Box<dyn io::Read> {
         match &self.stop {
-            Some(stop) => Box::new(Stoppable(stop.clone(), body)),
+            Some(stop) => Box::new(Stoppable(Rc::clone(stop), body)),
             None => body,
         }
     }
 
-    fn check(&self) -> Result<(), String> {
-        self.stop.as_ref().map_or(Ok(()), |stop| stop.check())
+    fn check(&self) -> io::Result<()> {
+        self.stop.as_ref().map_or(Ok(()), |stop| stop.stopped())
     }
 }
 
 impl Http for Transport {
     fn get(&self, url: &str) -> Result<Option<Box<dyn io::Read>>, String> {
-        self.check()?;
+        self.check().map_err(|e| e.to_string())?;
         // The CDN host check lives in sunrise_launcher_jar_fetch::download; this host list only
         // blocks redirects to another host.
         let host = url::Url::parse(url)
@@ -63,7 +78,7 @@ impl Http for Transport {
     }
 
     fn post_json(&self, url: &str, body: &str) -> Result<Box<dyn io::Read>, String> {
-        self.check()?;
+        self.check().map_err(|e| e.to_string())?;
         let response =
             crate::proxy::agent("jar-version-files", url, |builder| builder.redirects(0))?
                 .post(url)
@@ -204,21 +219,30 @@ pub fn prepare(
     registry_mods: &BTreeSet<String>,
     permission: Permission<'_>,
 ) -> Result<(), PrepareError> {
-    prepare_cancellable(home, jars, registry_mods, permission, None)
+    prepare_through(home, jars, registry_mods, permission, Transport::default())
 }
 
 /// [`prepare`], whose downloads stop at the next chunk once `stop` is asked. A half-read jar is
 /// never kept.
-pub fn prepare_cancellable(
+pub fn prepare_cancellable<S: Stop + Clone + 'static>(
     home: &Path,
     jars: &[JarRequirement],
     registry_mods: &BTreeSet<String>,
     permission: Permission<'_>,
-    stop: Option<&crate::native_mods::Cancellation>,
+    stop: Option<&S>,
 ) -> Result<(), PrepareError> {
-    let transport = Transport {
-        stop: stop.cloned(),
-    };
+    let transport = Transport::stopping(stop);
+    prepare_through(home, jars, registry_mods, permission, transport)
+}
+
+/// [`prepare`] with its downloads through `transport`.
+fn prepare_through(
+    home: &Path,
+    jars: &[JarRequirement],
+    registry_mods: &BTreeSet<String>,
+    permission: Permission<'_>,
+    transport: Transport,
+) -> Result<(), PrepareError> {
     prepare_with(
         home,
         jars,
@@ -244,14 +268,21 @@ fn jar_owners(jars: &[JarRequirement]) -> BTreeSet<String> {
 /// asks nothing: each listing mod is a reviewed registry release. A jar Modrinth no longer has
 /// fails with [`PrepareError::NoLongerOnModrinth`].
 pub fn fetch_listed(home: &Path, jars: &[JarRequirement]) -> Result<(), PrepareError> {
-    fetch_listed_cancellable(home, jars, None)
+    let owners = jar_owners(jars);
+    prepare_through(
+        home,
+        jars,
+        &owners,
+        Permission::Refuse,
+        Transport::default(),
+    )
 }
 
 /// [`fetch_listed`], which stops at the next chunk once `stop` is asked.
-pub fn fetch_listed_cancellable(
+pub fn fetch_listed_cancellable<S: Stop + Clone + 'static>(
     home: &Path,
     jars: &[JarRequirement],
-    stop: Option<&crate::native_mods::Cancellation>,
+    stop: Option<&S>,
 ) -> Result<(), PrepareError> {
     prepare_cancellable(home, jars, &jar_owners(jars), Permission::Refuse, stop)
 }

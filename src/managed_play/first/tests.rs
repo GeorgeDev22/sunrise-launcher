@@ -65,7 +65,10 @@ fn interrupted_prepare_retains_the_same_build_and_profile_exclusion() {
             let error = second
                 .prepare(&|_| {})
                 .expect_err("the live child owns this shared base, not just one profile");
-            assert!(error.contains("already being prepared"), "{error}");
+            assert!(
+                error.to_string().contains("already being prepared"),
+                "{error}"
+            );
         }
         "scenario" => {
             fs::create_dir_all(&home).unwrap();
@@ -715,7 +718,9 @@ fn first_play_preparer_subcommands_keep_admission_and_never_trust_an_unrecorded_
             .begin_first(|| FirstBuild::installed(BUILD), |_| {})
             .unwrap();
         let result = if pass == "needs" {
-            attempt.prepare(&|_| panic!("a second preparer started"))
+            attempt
+                .prepare(&|_| panic!("a second preparer started"))
+                .map_err(String::from)
         } else {
             attempt
                 .commit(BUILD, &native_mods::Cancellation::default())

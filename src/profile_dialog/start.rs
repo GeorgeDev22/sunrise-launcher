@@ -442,7 +442,7 @@ impl Launcher {
                     Ok(from) => this.import_add(from),
                     Err(error) => {
                         if let Some(d) = this.instances.dialog.as_mut() {
-                            d.error = Some(error);
+                            d.error = Some(error.into());
                         }
                     }
                 }

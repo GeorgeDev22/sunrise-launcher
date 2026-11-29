@@ -16,6 +16,38 @@ use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 use sunrise_launcher_smod::install_lock::{lock_home, HomeLockGuard};
 
+/// Why a profile's first Play couldn't be bound, downloaded or prepared: the message as the
+/// player reads it. Converting from and into a `String` keeps `?` working and the text unchanged.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct FirstPlayError(String);
+
+impl std::fmt::Display for FirstPlayError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+impl std::error::Error for FirstPlayError {}
+
+impl From<String> for FirstPlayError {
+    fn from(detail: String) -> Self {
+        Self(detail)
+    }
+}
+
+impl From<FirstPlayError> for String {
+    fn from(error: FirstPlayError) -> Self {
+        error.0
+    }
+}
+
+impl From<FirstPlayError> for super::StartError {
+    /// The same `Other` a `String` becomes, so Play reports a first Play's failure as before.
+    fn from(error: FirstPlayError) -> Self {
+        Self::from(error.0)
+    }
+}
+
 #[derive(Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "kebab-case", deny_unknown_fields)]
 enum Selection {
@@ -237,7 +269,7 @@ impl Profile {
             None => return Err(changed().into()),
         };
         Self::open_using(game, cache, &instance.home, None, |actual| {
-            expected.check(instance, actual)
+            expected.check(instance, actual).map_err(String::from)
         })
     }
 
@@ -559,7 +591,7 @@ impl Profile {
         &mut self,
         choose: impl FnOnce() -> Result<FirstBuild, String>,
         progress: impl Fn(f32),
-    ) -> Result<FirstAttempt<'_>, String> {
+    ) -> Result<FirstAttempt<'_>, FirstPlayError> {
         self.begin_first_cancellable(choose, progress, None)
     }
 
@@ -569,7 +601,7 @@ impl Profile {
         choose: impl FnOnce() -> Result<FirstBuild, String>,
         progress: impl Fn(f32),
         stop: Option<&native_mods::Cancellation>,
-    ) -> Result<FirstAttempt<'_>, String> {
+    ) -> Result<FirstAttempt<'_>, FirstPlayError> {
         let home = self.home().to_path_buf();
         let mut admitted = None;
         let initial = {
@@ -601,7 +633,7 @@ impl Profile {
                 },
             )?;
             if initial.inputs != epoch {
-                return Err(unsettled!());
+                return Err(unsettled!().into());
             }
             initial
         };
@@ -625,7 +657,7 @@ impl Profile {
             let _manifest = game_lock(&home)?;
             let _references = ReferencePublication::begin(&home)?;
             if inputs(&home)? != bound.inputs {
-                return Err(unsettled!());
+                return Err(unsettled!().into());
             }
             bound.verify_image()?;
             self.0.resume_bootstrap()?
@@ -705,7 +737,7 @@ impl FirstAttempt<'_> {
         Ok(())
     }
 
-    pub fn prepare(&self, log: &dyn Fn(String)) -> Result<(), String> {
+    pub fn prepare(&self, log: &dyn Fn(String)) -> Result<(), FirstPlayError> {
         self.prepare_cancellable(log, None)
     }
 
@@ -714,8 +746,10 @@ impl FirstAttempt<'_> {
         &self,
         log: &dyn Fn(String),
         stop: Option<&native_mods::Cancellation>,
-    ) -> Result<(), String> {
-        Resources::for_play(self.base(), self.handoff(), log, stop).map(drop)
+    ) -> Result<(), FirstPlayError> {
+        Resources::for_play(self.base(), self.handoff(), log, stop)
+            .map(drop)
+            .map_err(FirstPlayError)
     }
 
     pub(super) fn prepare_with(

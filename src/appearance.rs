@@ -12,6 +12,8 @@ use crate::theme_files::{self, Entry};
 use crate::themes::{self, Accent, Resolved};
 use std::path::{Path, PathBuf};
 
+pub mod editor;
+
 /// The id of the theme being painted: the saved one, Dawn for none saved or a player's theme
 /// that is missing, Sunrise for an id this launcher doesn't know.
 pub fn effective_id(settings: &Settings) -> String {

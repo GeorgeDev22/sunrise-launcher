@@ -187,13 +187,16 @@ impl Launcher {
 
     pub(super) fn edit_servers(
         &mut self,
-        edit: impl FnOnce(&mut server_list::List) -> Result<(), String>,
+        edit: impl FnOnce(&mut server_list::List) -> Result<(), server_list::ServerListError>,
     ) {
         let Some(home) = self.multiplayer.home.clone() else {
             return;
         };
         let mut list = server_list::List::load(&home);
-        self.multiplayer.error = edit(&mut list).and_then(|()| list.save(&home)).err();
+        self.multiplayer.error = edit(&mut list)
+            .and_then(|()| list.save(&home))
+            .err()
+            .map(String::from);
         // The form shows its own error; a removal or a move has no form, so a failure to save
         // is said here instead of leaving the list as it was without a word.
         if let Some(error) = &self.multiplayer.error {

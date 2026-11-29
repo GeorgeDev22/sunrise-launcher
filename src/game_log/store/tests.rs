@@ -32,9 +32,9 @@ fn an_entry_goes_only_when_the_delete_succeeded() {
     let path = dir.path().join("shared-logs.json");
     record(&path, entry("a", 10)).unwrap();
     record(&path, entry("b", 20)).unwrap();
-    forget_if_deleted(&path, "a", &Err("offline".into())).unwrap();
+    forget_if_deleted(&path, "a", &Err::<(), String>("offline".into())).unwrap();
     assert_eq!(load(&path).len(), 2);
-    forget_if_deleted(&path, "a", &Ok(())).unwrap();
+    forget_if_deleted(&path, "a", &Ok::<(), String>(())).unwrap();
     assert_eq!(load(&path), vec![entry("b", 20)]);
 }
 

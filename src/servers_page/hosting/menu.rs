@@ -334,7 +334,7 @@ impl Launcher {
                             let (tx, dir) = (this.servers.tx.clone(), dir.clone());
                             let since = sunrise_launcher::desktop_seams::restore::clock();
                             std::thread::spawn(move || {
-                                let result = servers::delete(&dir);
+                                let result = servers::delete(&dir).map_err(String::from);
                                 let _ = tx.send(Event::Deleted { dir, result, since });
                             });
                             cx.notify();

@@ -2,6 +2,31 @@
 use super::*;
 use crate::i18n::trf;
 
+/// Why a world couldn't be added or renamed: the message as the player reads it. Converting
+/// from and into a `String` keeps `?` working and the text unchanged.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct WorldError(String);
+
+impl std::fmt::Display for WorldError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+impl std::error::Error for WorldError {}
+
+impl From<String> for WorldError {
+    fn from(detail: String) -> Self {
+        Self(detail)
+    }
+}
+
+impl From<WorldError> for String {
+    fn from(error: WorldError) -> Self {
+        error.0
+    }
+}
+
 /// The most folders a zip may hold a world's level.dat inside: at its root, or in one folder.
 const DEEPEST_LEVEL: usize = 2;
 
@@ -9,22 +34,22 @@ const DEEPEST_LEVEL: usize = 2;
 /// inside a single folder) into the profile's `saves/`, under its own name, or "<name> (2)",
 /// "<name> (3)"... when that folder is taken. The copy is staged beside the saves and moved in
 /// whole, so a failed import leaves nothing behind.
-pub fn import(instance: &crate::instances::Instance, source: &Path) -> Result<World, String> {
+pub fn import(instance: &crate::instances::Instance, source: &Path) -> Result<World, WorldError> {
     let profile = crate::managed_play::Profile::open_selected(instance)?;
     import_into(profile.home(), source)
 }
 
-pub(crate) fn import_into(home: &Path, source: &Path) -> Result<World, String> {
+pub(crate) fn import_into(home: &Path, source: &Path) -> Result<World, WorldError> {
     use crate::profile_txn::durable;
     let saves = home.join("saves");
     let failed = |e: &dyn std::fmt::Display| {
-        trf(
+        WorldError(trf(
             "Could not add the world {path}: {error}",
             &[
                 ("path", &source.display().to_string()),
                 ("error", &e.to_string()),
             ],
-        )
+        ))
     };
     fs::create_dir_all(&saves).map_err(|e| failed(&e))?;
     let stage = tempfile::Builder::new()
@@ -56,15 +81,15 @@ pub(crate) fn import_into(home: &Path, source: &Path) -> Result<World, String> {
 /// or inside a single folder) into `to`, which must not exist yet, and returns the name the world
 /// goes by: its folder's, or the zip's inner folder or file name. Nothing is left in `to` when it
 /// fails to hold a readable level.dat. A new server's world comes in through this too.
-pub fn extract_world(source: &Path, to: &Path) -> Result<String, String> {
+pub fn extract_world(source: &Path, to: &Path) -> Result<String, WorldError> {
     let failed = |e: &dyn std::fmt::Display| {
-        trf(
+        WorldError(trf(
             "Could not add the world {path}: {error}",
             &[
                 ("path", &source.display().to_string()),
                 ("error", &e.to_string()),
             ],
-        )
+        ))
     };
     let meta = fs::symlink_metadata(source).map_err(|e| failed(&e))?;
     if crate::native_cache::linked(&meta) {
@@ -92,11 +117,11 @@ pub fn extract_world(source: &Path, to: &Path) -> Result<String, String> {
     Ok(base)
 }
 
-fn not_a_world(source: &Path) -> String {
-    trf(
+fn not_a_world(source: &Path) -> WorldError {
+    WorldError(trf(
         "{path} is not a Minecraft world: it has no readable level.dat.",
         &[("path", &source.display().to_string())],
-    )
+    ))
 }
 
 /// The file name without its .zip when `zip`.

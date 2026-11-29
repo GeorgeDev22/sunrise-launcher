@@ -12,6 +12,31 @@ use std::path::{Path, PathBuf};
 pub const KEEP_DAYS: u64 = 90;
 const FILE: &str = "shared-logs.json";
 
+/// Why the shared-logs file couldn't be written: the message as the player reads it.
+/// Converting from and into a `String` keeps `?` working and the text unchanged.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LogError(String);
+
+impl std::fmt::Display for LogError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+impl std::error::Error for LogError {}
+
+impl From<String> for LogError {
+    fn from(detail: String) -> Self {
+        Self(detail)
+    }
+}
+
+impl From<LogError> for String {
+    fn from(error: LogError) -> Self {
+        error.0
+    }
+}
+
 /// One shared log: where it is, what deletes it, and where it came from.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Entry {
@@ -78,7 +103,7 @@ pub fn load(path: &Path) -> Vec<Entry> {
 }
 
 /// Writes `entries` through a temporary file, so a crash never leaves half a store.
-pub fn save(path: &Path, entries: &[Entry]) -> Result<(), String> {
+pub fn save(path: &Path, entries: &[Entry]) -> Result<(), LogError> {
     let text = serde_json::to_vec_pretty(&File {
         shared: entries.to_vec(),
     })
@@ -88,7 +113,7 @@ pub fn save(path: &Path, entries: &[Entry]) -> Result<(), String> {
     }
     let temp = path.with_extension("json.tmp");
     std::fs::write(&temp, text).map_err(|e| format!("{}: {e}", temp.display()))?;
-    std::fs::rename(&temp, path).map_err(|e| format!("{}: {e}", path.display()))
+    std::fs::rename(&temp, path).map_err(|e| LogError(format!("{}: {e}", path.display())))
 }
 
 /// Drops the entries older than [`KEEP_DAYS`] at `now`; says whether any went.
@@ -109,7 +134,7 @@ pub fn load_pruned(path: &Path, now: u64) -> Vec<Entry> {
 }
 
 /// Adds `entry` after the ones already there.
-pub fn record(path: &Path, entry: Entry) -> Result<(), String> {
+pub fn record(path: &Path, entry: Entry) -> Result<(), LogError> {
     let mut entries = load(path);
     entries.push(entry);
     save(path, &entries)
@@ -117,11 +142,11 @@ pub fn record(path: &Path, entry: Entry) -> Result<(), String> {
 
 /// Removes the entry `id` once its paste is gone: `deleted` is the paste service's answer, and
 /// an error leaves the entry (and its token) where it is.
-pub fn forget_if_deleted(
+pub fn forget_if_deleted<E>(
     path: &Path,
     id: &str,
-    deleted: &Result<(), String>,
-) -> Result<(), String> {
+    deleted: &Result<(), E>,
+) -> Result<(), LogError> {
     if deleted.is_err() {
         return Ok(());
     }

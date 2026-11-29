@@ -14,7 +14,7 @@ use sunrise_launcher::themes::share;
 impl Launcher {
     /// The colours the editor shows: what is painted.
     pub(super) fn editor_roles(&self) -> Roles {
-        library::current(&self.settings)
+        sunrise_launcher::appearance::editor::current(&self.settings)
     }
 
     /// Sets one colour of the theme being edited and paints it, however it reads on the others.
@@ -33,15 +33,21 @@ impl Launcher {
             return;
         };
         if state.dragging.is_some() {
-            match library::preview(&mut self.settings, &slug, roles) {
+            match sunrise_launcher::appearance::editor::preview(&mut self.settings, &slug, roles) {
                 Ok(()) => {
                     self.ui.settings.appearance.unsaved = true;
                     self.appearance_changed(window);
                 }
-                Err(error) => self.ui.settings.appearance.error = Some(error),
+                Err(error) => self.ui.settings.appearance.error = Some(error.into()),
             }
         } else {
-            self.appearance_change(|s| library::paint(s, &slug, roles), window);
+            self.appearance_change(
+                |s| {
+                    sunrise_launcher::appearance::editor::paint(s, &slug, roles)
+                        .map_err(String::from)
+                },
+                window,
+            );
         }
     }
 
@@ -126,7 +132,7 @@ impl Launcher {
         let state = &mut self.ui.settings.appearance;
         state.dragging = None;
         if std::mem::take(&mut state.unsaved) {
-            let roles = library::current(&self.settings);
+            let roles = sunrise_launcher::appearance::editor::current(&self.settings);
             self.edit_paint_written(&roles, window);
         }
     }
@@ -141,7 +147,13 @@ impl Launcher {
             .as_ref()
             .map(|edit| edit.slug.clone());
         if let Some(slug) = slug {
-            self.appearance_change(|s| library::paint(s, &slug, roles), window);
+            self.appearance_change(
+                |s| {
+                    sunrise_launcher::appearance::editor::paint(s, &slug, roles)
+                        .map_err(String::from)
+                },
+                window,
+            );
         }
     }
 
@@ -252,7 +264,7 @@ impl Launcher {
             Dialog::Edit => return self.edit_done(window),
             Dialog::Import => share::decode(state.code.text())
                 .map_err(|e| e.text())
-                .and_then(|themes| library::add_all(&root, &themes))
+                .and_then(|themes| library::add_all(&root, &themes).map_err(String::from))
                 .map(|n| {
                     trf(
                         "Added {count} to your themes.",
@@ -287,7 +299,8 @@ impl Launcher {
         let since = sunrise_launcher::desktop_seams::restore::clock();
         let done = slugs
             .iter()
-            .try_for_each(|slug| library::trash(&root, slug));
+            .try_for_each(|slug| library::trash(&root, slug))
+            .map_err(String::from);
         theme_files::reload();
         self.appearance_change(|_| done, window);
         let state = &mut self.ui.settings.appearance;
@@ -321,7 +334,9 @@ impl Launcher {
         match pick {
             0 => self.theme_edit(&slug, window),
             1 => {
-                let done = library::duplicate(&theme_files::dir(), &slug).map(|_| ());
+                let done = library::duplicate(&theme_files::dir(), &slug)
+                    .map(|_| ())
+                    .map_err(String::from);
                 theme_files::reload();
                 self.appearance_change(|_| done, window);
             }

@@ -744,7 +744,7 @@ impl Skins {
                 self.saved = saved;
                 self.library_error = None;
             }
-            Err(why) => self.library_error = Some(why),
+            Err(why) => self.library_error = Some(why.into()),
         }
     }
 

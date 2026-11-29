@@ -218,12 +218,14 @@ pub fn create(spec: &NewServer, tag: Option<&str>, log: &dyn Fn(String)) -> Resu
             // Extracted beside where it ends up, so a world that fails the checks leaves no
             // half-made folder for the server to find.
             let staged = dir.join(".world-import");
-            let result = worlds::extract_world(from, &staged).and_then(|base| {
-                let world = slug(&base);
-                fs::rename(&staged, dir.join(&world))
-                    .map(|()| world)
-                    .map_err(|e| e.to_string())
-            });
+            let result = worlds::extract_world(from, &staged)
+                .map_err(String::from)
+                .and_then(|base| {
+                    let world = slug(&base);
+                    fs::rename(&staged, dir.join(&world))
+                        .map(|()| world)
+                        .map_err(|e| e.to_string())
+                });
             result.map_err(|e| {
                 let _ = fs::remove_dir_all(&dir);
                 Problem::plain(e)

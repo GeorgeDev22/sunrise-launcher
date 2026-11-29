@@ -374,7 +374,7 @@ impl Launcher {
                     Err(e) => {
                         if let Some(d) = &mut this.instances.dialog {
                             d.busy = false;
-                            d.error = Some(e);
+                            d.error = Some(e.into());
                         }
                     }
                 }

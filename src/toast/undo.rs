@@ -60,15 +60,16 @@ impl Then {
     /// What has to be written again once the files are back, off the window's thread.
     fn finish(&self) -> Result<(), String> {
         match self {
-            Then::Skin { uuid, saved } => {
-                skin_library::folder(uuid).and_then(|dir| skin_library::put_back(&dir, saved))
-            }
+            Then::Skin { uuid, saved } => skin_library::folder(uuid)
+                .and_then(|dir| skin_library::put_back(&dir, saved))
+                .map_err(String::from),
             Then::Server { name, dir } => {
                 sunrise_launcher::servers::add(sunrise_launcher::servers::Entry {
                     name: name.clone(),
                     dir: dir.clone(),
                     host: None,
                 })
+                .map_err(String::from)
             }
             Then::Worlds | Then::Packs | Then::DataPacks | Then::Profiles | Then::Themes => Ok(()),
         }

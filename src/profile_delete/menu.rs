@@ -326,7 +326,7 @@ impl Launcher {
         if let Some(d) = self.instances.dialog.as_mut() {
             match preview {
                 Ok(copy) => d.copy = Some(copy),
-                Err(error) => d.error = Some(error),
+                Err(error) => d.error = Some(error.into()),
             }
         }
         cx.notify();

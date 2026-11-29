@@ -509,7 +509,7 @@ impl Launcher {
         };
         self.world_job(
             cx,
-            move || worlds::rename(&instance, &folder, &name),
+            move || worlds::rename(&instance, &folder, &name).map_err(String::from),
             // The new name is right there in the list.
             |_| None,
         );
@@ -710,7 +710,7 @@ impl Launcher {
         }
         self.world_job(
             cx,
-            move || worlds::import(&instance, &path),
+            move || worlds::import(&instance, &path).map_err(String::from),
             |added| Some(trf("Added {world}", &[("world", &added.name)])),
         );
     }

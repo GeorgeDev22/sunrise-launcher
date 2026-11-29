@@ -37,6 +37,13 @@ pub struct Cancellation {
     flag: Arc<AtomicBool>,
 }
 
+/// A stopped build attempt stops its jar downloads too, with the same reason.
+impl crate::jars::Stop for Cancellation {
+    fn stopped(&self) -> std::io::Result<()> {
+        self.check().map_err(std::io::Error::other)
+    }
+}
+
 /// Clears a tracked process PID when the watched child finishes or exits early.
 pub(crate) struct ProcessGuard {
     cancellation: Cancellation,

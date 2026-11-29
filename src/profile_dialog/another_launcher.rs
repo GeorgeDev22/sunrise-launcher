@@ -474,6 +474,7 @@ impl Launcher {
                     m.channel = Some(channel);
                 },
             )
+            .map_err(String::from)
         });
         self.watch_import(task, cx);
         cx.notify();
