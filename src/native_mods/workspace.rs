@@ -181,6 +181,30 @@ impl Library {
     }
 }
 
+/// One verified package-tree file (`Event::Built.packages`) to install unflattened
+/// under the published build folder (preserving `sunrise-mod.toml`, `assets/`, `data/`,
+/// `runtime/`, `icon.png`, etc.).
+pub(super) struct VerifiedPackageFile {
+    pub(super) relative: PathBuf,
+    pub(super) source: PathBuf,
+    pub(super) sha256: String,
+}
+
+impl VerifiedPackageFile {
+    pub(super) fn copy_into(&self, destination: &Path) -> io::Result<()> {
+        let output = destination.join(&self.relative);
+        if let Some(parent) = output.parent() {
+            fs::create_dir_all(parent)?;
+        }
+        fs::copy(&self.source, &output)?;
+        if sha256_file(&output).is_ok_and(|digest| digest == self.sha256) {
+            Ok(())
+        } else {
+            Err(invalid())
+        }
+    }
+}
+
 impl Workspace {
     pub(super) fn new(parent: &Path) -> io::Result<Self> {
         let parent = crate::backend::plain(parent.canonicalize()?);
@@ -566,6 +590,51 @@ impl Workspace {
             }
         }
         Ok(files.into_values().collect())
+    }
+
+    /// Verify every package-tree file reported by `Event::Built.packages` so `installation::install`
+    /// can copy it unflattened into the published build folder without path traversal or symlinks.
+    pub(super) fn verify_packages(
+        &self,
+        built: &tool::Built,
+        package: &Package,
+    ) -> io::Result<Vec<VerifiedPackageFile>> {
+        let work = self.work();
+        let runtime = crate::backend::plain(package.runtime.to_path_buf());
+        let mut seen = BTreeSet::new();
+        let mut verified = Vec::with_capacity(built.packages.len());
+        for entry in &built.packages {
+            let mut relative = PathBuf::new();
+            let mut key_parts = Vec::new();
+            for component in entry.relative.components() {
+                let Component::Normal(part) = component else {
+                    return Err(invalid());
+                };
+                let name = part
+                    .to_str()
+                    .and_then(crate::browser::safe_name)
+                    .ok_or_else(invalid)?;
+                relative.push(name);
+                key_parts.push(name.to_ascii_lowercase());
+            }
+            if key_parts.len() < 2
+                || key_parts[0] != sunrise_launcher_smod::mod_list::NATIVE_DIR
+                || !seen.insert(key_parts.join("/"))
+            {
+                return Err(invalid());
+            }
+            let source = crate::backend::plain(entry.source.clone());
+            if regular_under(&work, &source).is_err() && regular_under(&runtime, &source).is_err() {
+                return Err(invalid());
+            }
+            let sha256 = sha256_file(&source).map_err(io::Error::other)?;
+            verified.push(VerifiedPackageFile {
+                relative,
+                source,
+                sha256,
+            });
+        }
+        Ok(verified)
     }
 }
 
