@@ -79,7 +79,8 @@ pub fn resolve(build_dir: &Path, home: &Path) -> ResolvedBuiltins {
         return ResolvedBuiltins::default();
     }
     let list = ModList::load(home);
-    let third_party = enabled_third_party(home, &list.enabled);
+    let enabled = list.active_enabled();
+    let third_party = enabled_third_party(home, &enabled);
     let overrides = match Overrides::read(&home.join(mod_list::DIR)) {
         Ok(overrides) => overrides,
         Err(error) => {
@@ -93,7 +94,7 @@ pub fn resolve(build_dir: &Path, home: &Path) -> ResolvedBuiltins {
     resolve_from(
         &builtins,
         &third_party,
-        &list.enabled,
+        &enabled,
         &list.disabled,
         &overrides,
     )
@@ -428,5 +429,28 @@ mod tests {
             .map(|m| m.id)
             .collect();
         assert_eq!(untracked_native, vec!["third_party_native"]);
+    }
+
+    #[test]
+    fn builtin_disable_wins_regardless_of_line_order() {
+        let build = tempfile::tempdir().unwrap();
+        write_builtin(
+            build.path(),
+            "sunrise_controllers",
+            "id = 'sunrise_controllers'\nname = 'Controller Support'\nversion = '1.0.0'\n\
+             builtin = true\ndefault_enabled = true\n",
+        );
+
+        for content in [
+            "mod.sunrise_controllers:true\nmod.sunrise_controllers:false\n",
+            "mod.sunrise_controllers:false\nmod.sunrise_controllers:true\n",
+        ] {
+            let home = tempfile::tempdir().unwrap();
+            std::fs::write(home.path().join(mod_list::FILE), content).unwrap();
+            let resolved = resolve(build.path(), home.path());
+            assert!(resolved.error.is_none(), "{resolved:?}");
+            assert_eq!(resolved.extras.len(), 1);
+            assert!(!resolved.extras[0].enabled, "off must win for:\n{content}");
+        }
     }
 }
