@@ -169,6 +169,14 @@ impl Launcher {
             }
             SwitchStart::Switch => {}
         }
+        // A real switch prepares the build, which may download Minecraft for its owner: with no
+        // ready account (none, or its sign-in expired) the sign-in comes first, and nothing has
+        // started when it opens.
+        if !self.account_ready() {
+            self.close_sheet();
+            self.sign_in_to_play();
+            return;
+        }
         let release = self.release_to_install(&tag);
         let from = (instance.home.clone(), self.profile_target(&instance));
         let stop = self.stage_switch(tag.clone(), from, target, identity, choice, policy);

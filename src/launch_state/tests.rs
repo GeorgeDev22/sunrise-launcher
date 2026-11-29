@@ -201,15 +201,18 @@ fn a_chosen_build_that_isnt_the_one_played_turns_play_into_its_install_action() 
     .view();
     assert_eq!(on_disk.main, Main::SwitchBuild);
     assert_eq!(on_disk.main.label(), "Switch build");
-    // It needs no account, and it is not Play's own work: nothing is under way.
-    let signed_out = Facts {
-        signed_in: false,
-        switch_build: Some(true),
-        ..idle()
+    // Preparing the build may download Minecraft for its owner, so with no ready account (none,
+    // or its sign-in expired) the button signs in first, for an install and a switch alike.
+    for download in [true, false] {
+        let signed_out = Facts {
+            signed_in: false,
+            switch_build: Some(download),
+            ..idle()
+        }
+        .view();
+        assert_eq!(signed_out.main, Main::SignIn);
+        assert!(!signed_out.main.under_way());
     }
-    .view();
-    assert_eq!(signed_out.main, Main::InstallBuild);
-    assert!(!signed_out.main.under_way());
     // A running game, or work under way, still wins and disables it.
     let running = Facts {
         running: true,

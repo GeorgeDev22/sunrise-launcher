@@ -319,8 +319,12 @@ impl Facts {
             Main::ChangingMods
         } else if self.running {
             Main::Stop
+        } else if self.switch_build.is_some() && !self.signed_in {
+            // Installing or switching a build prepares it, and preparing may download Minecraft
+            // from Mojang for the account that owns it: a player with no ready account (none, or
+            // its sign-in expired) signs in first, never halfway through.
+            Main::SignIn
         } else if let Some(download) = self.switch_build {
-            // A switch needs no account, so it comes before signing in.
             if download {
                 Main::InstallBuild
             } else {
