@@ -153,13 +153,19 @@ impl Auto {
             self.hand = false;
             return most_recent(facts);
         }
+        // The launcher's own log is written in the background all along: new lines in it don't
+        // take the place of a source the player picked.
+        let fresh: Vec<Fact> = fresh
+            .into_iter()
+            .filter(|fact| !(self.hand && fact.source == Source::Launcher))
+            .collect();
         if let Some(source) = most_recent(&fresh) {
             self.hand = false;
             self.pinned = false;
             return Some(source);
         }
-        let holds = facts.iter().any(|f| f.source == current && f.populated);
-        if self.pinned || (self.hand && holds) {
+        // A source picked by hand stays, empty or not: it shows what it would hold.
+        if self.pinned || self.hand {
             return Some(current);
         }
         self.hand = false;
@@ -325,10 +331,10 @@ mod tests {
             Some(Source::Build)
         );
         auto.picked_by_hand();
-        // The hand pick on a source with nothing falls back to what there is.
+        // A source picked by hand stays, even with nothing in it.
         assert_eq!(
             auto.decide(home, Source::Build, &facts),
-            Some(Source::Latest)
+            Some(Source::Build)
         );
     }
 
