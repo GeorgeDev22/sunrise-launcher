@@ -523,10 +523,17 @@ pub fn cache_error(error: crate::storage::Error) -> String {
 /// off in `sunrise-mods.txt` like any mod.
 pub const INSTALLED: &str = sunrise_launcher_smod::mod_list::NATIVE_DIR;
 
-/// The native mods turned on in the game folder `home`, unpacked into a folder [`build`] takes.
-/// Each flat `.smod` passes the registry's shared package boundary; no code is run.
-pub fn installed_mods(home: &Path) -> Result<PathBuf, Failed> {
-    stage_allowed(home, &root().join("installed.incoming"))
+/// Stages the native mods turned on in `home` into a per-build temporary directory under
+/// [`root`], returning the directory guard alongside the staged `mods` folder. Callers must hold
+/// the build lease so concurrent builds never overwrite each other's inputs.
+fn stage_build_input(home: &Path) -> Result<(tempfile::TempDir, PathBuf), Failed> {
+    fs::create_dir_all(root()).map_err(|e| e.to_string())?;
+    let input = tempfile::Builder::new()
+        .prefix(".native-input-")
+        .tempdir_in(root())
+        .map_err(|e| e.to_string())?;
+    let folder = stage_allowed(home, &input.path().join("mods"))?;
+    Ok((input, folder))
 }
 
 /// A native package turned on in a game folder whose file neither came verified from the
@@ -576,9 +583,9 @@ fn no_mods_to_build() -> &'static str {
     tr("There are no mods to build. Add a mod to this profile's mods folder first.")
 }
 
-/// [`installed_mods`] into `out`, which it empties first. With `allowed`, a package whose
-/// file's SHA-256 isn't in it stops the staging with [`Failed::Unreviewed`], naming every such
-/// package; planning reads packages without it, since it runs none of their code.
+/// Unpacks the native mods turned on in `home` into `out`, which it empties first. With `allowed`,
+/// a package whose file's SHA-256 isn't in it stops the staging with [`Failed::Unreviewed`],
+/// naming every such package; planning reads packages without it, since it runs none of their code.
 pub(crate) fn stage_installed(
     home: &Path,
     out: PathBuf,
@@ -2627,6 +2634,17 @@ fn select_build_profile(
 /// The profile a build with none chosen uses ([`select_build_profile`]).
 const AUTOMATIC: Profile = Profile::Optimized;
 
+/// Inputs for [`run_profile_build`]: either an explicit mod source folder or the instance's own
+/// installed native mods (staged per build inside the build lease).
+struct ProfileBuild<'a> {
+    base: &'a str,
+    folder: Option<&'a Path>,
+    instance: &'a Instance,
+    profile: Option<Profile>,
+    leave_out: bool,
+    cancellation: &'a Cancellation,
+}
+
 /// Builds `folder`'s mods on the Sunrise revision they pin (else `base`'s, the installed version
 /// whose game files the build reuses: a native build's own revision when it is one, [`base_for`])
 /// and points `instance` at the build, the default one included. Returns the build's version; a
@@ -2645,6 +2663,59 @@ pub fn build(
     progress: impl Fn(Step),
     catalogue: impl FnOnce() -> Option<Vec<backend::Release>>,
 ) -> Result<ClientBuild, Failed> {
+    run_profile_build(
+        ProfileBuild {
+            base,
+            folder: Some(folder),
+            instance,
+            profile,
+            leave_out,
+            cancellation,
+        },
+        progress,
+        catalogue,
+    )
+}
+
+/// [`build`] for the native mods installed and turned on in `instance`. Staging happens inside the
+/// build lease into a per-build temporary directory so concurrent profile builds never overwrite
+/// each other's inputs and always evaluate reuse against their own enabled mod set.
+pub fn build_installed(
+    base: &str,
+    instance: &Instance,
+    profile: Option<Profile>,
+    leave_out: bool,
+    cancellation: &Cancellation,
+    progress: impl Fn(Step),
+    catalogue: impl FnOnce() -> Option<Vec<backend::Release>>,
+) -> Result<ClientBuild, Failed> {
+    run_profile_build(
+        ProfileBuild {
+            base,
+            folder: None,
+            instance,
+            profile,
+            leave_out,
+            cancellation,
+        },
+        progress,
+        catalogue,
+    )
+}
+
+fn run_profile_build(
+    request: ProfileBuild<'_>,
+    progress: impl Fn(Step),
+    catalogue: impl FnOnce() -> Option<Vec<backend::Release>>,
+) -> Result<ClientBuild, Failed> {
+    let ProfileBuild {
+        base,
+        folder,
+        instance,
+        profile,
+        leave_out,
+        cancellation,
+    } = request;
     cancellation.check()?;
     crate::browser::installed::recover_game_install(&instance.home)
         .map_err(|problem| Failed::Other(problem.details()))?;
@@ -2653,9 +2724,17 @@ pub fn build(
     }
     logged(cancellation, &|| progress(Step::Waiting), |cache| {
         let lease = cache.map_err(|error| Failed::Other(error.into()))?;
+        cancellation.check()?;
+        let staged;
+        let folder = match folder {
+            Some(folder) => folder,
+            None => {
+                staged = stage_build_input(&instance.home)?;
+                staged.1.as_path()
+            }
+        };
         // A set installed from these same inputs is used before the mods are checked to choose
         // the profile: that check runs the SDK tool on every mod (`reuse`).
-        cancellation.check()?;
         let early = BuildOptions {
             cancellation: cancellation.clone(),
             worlds: Some(&instance.home),
@@ -2722,12 +2801,7 @@ pub(crate) fn build_exact_client(
                 return Err(Failed::Other(error));
             }
             let cache = cache.map_err(|error| Failed::Other(error.into()))?;
-            fs::create_dir_all(root()).map_err(|e| e.to_string())?;
-            let input = tempfile::Builder::new()
-                .prefix(".native-input-")
-                .tempdir_in(root())
-                .map_err(|e| e.to_string())?;
-            let folder = stage_allowed(home, &input.path().join("mods"))?;
+            let (_input, folder) = stage_build_input(home)?;
             let built = pipeline(
                 cache,
                 base,
@@ -5521,6 +5595,9 @@ printf ']}}\n'
         );
     }
 }
+
+#[cfg(test)]
+mod staging_tests;
 
 #[cfg(all(test, unix))]
 #[path = "native_mods/tests/runtime_leases.rs"]
