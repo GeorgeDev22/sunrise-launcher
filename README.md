@@ -1,5 +1,10 @@
 # Sunrise launcher
 
+> **Try the redesign:** this branch is the launcher's redesign. To test it on Linux, download
+> [the redesign preview](https://github.com/sunrise-org/sunrise-launcher/releases/tag/redesign-preview-2026-11-29)
+> (`sunrise-launcher-redesign-linux-x86_64.AppImage`), make it executable and open it. It uses your normal
+> Sunrise data, and launchers are never offered it as an update.
+
 The launcher for [Sunrise](https://github.com/sunrise-org/sunrise): it installs, prepares and starts Sunrise builds, and
 manages instances, mods and worlds. It moved here from the game repository with its history ([CONTRIBUTING.md](CONTRIBUTING.md#history)).
 
