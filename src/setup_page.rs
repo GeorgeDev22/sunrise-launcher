@@ -457,8 +457,8 @@ impl Render for Setup {
         // The card's controls use the launcher's palette and glass look, as the launcher draws
         // them.
         paint::begin(&t);
-        crate::look::set_on(t.glass);
-        crate::look::set_look(t.look);
+        look::set_on(t.glass);
+        look::set_look(t.look);
         let size = (f32::from(viewport.width), f32::from(viewport.height));
         let scale = window.scale_factor();
         self.coast.update(cx, |coast, cx| {
