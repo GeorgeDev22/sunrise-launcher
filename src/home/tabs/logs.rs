@@ -79,6 +79,11 @@ impl Launcher {
         self.show_logs(Source::Build);
     }
 
+    /// Shows Home's Logs tab on the Game log, from any page.
+    pub(crate) fn show_game_logs(&mut self) {
+        self.show_logs(Source::Game);
+    }
+
     /// Shows Home's Logs tab with `source` selected, from any page: the "View logs" of an error
     /// or "Details" of a running job. A list source (crash reports, launcher diagnostics, build
     /// logs) opens on its newest file.

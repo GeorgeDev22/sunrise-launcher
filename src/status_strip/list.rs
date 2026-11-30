@@ -40,7 +40,9 @@ impl Launcher {
     ) -> Stateful<Div> {
         let show = job.show.map(|act| {
             let label = match act {
-                JobAct::ShowNativeBuild | JobAct::ShowModInstall => tr("Details"),
+                JobAct::ShowNativeBuild | JobAct::ShowModInstall | JobAct::ShowGameLogs => {
+                    tr("Details")
+                }
                 _ => tr("Open"),
             };
             secondary(format!("job-open-{n}"), label)

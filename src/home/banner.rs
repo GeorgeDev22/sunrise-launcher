@@ -65,12 +65,13 @@ impl Launcher {
         let state = (!needs || state_tone(&view).is_some_and(|tone| tone != Tone::Info))
             .then(|| profile_state(&view, crate::home::tabs::error_log(&facts), cx))
             .flatten();
+        let inset = if compact { 16. } else { INSET };
         div()
             .flex()
             .flex_col()
             .gap(px(12.))
             .child(banner)
-            .children(self.play_status_line())
+            .children(self.play_status_line(inset))
             .children(state)
             .children(fit_strip(fit, cx))
     }
@@ -79,7 +80,7 @@ impl Launcher {
     /// (Update game, a channel, a picked build), which carries its step's count, or else Play's,
     /// an install's or a preparation's counted step, or else the preparation's step by name. All
     /// in the player's language: the preparer's own output stays in the logs.
-    fn play_status_line(&self) -> Option<Div> {
+    fn play_status_line(&self, inset: f32) -> Option<Div> {
         let line = self.switch_line().or_else(|| {
             let view = self.launch_facts().view();
             view.play_detail.or_else(|| {
@@ -95,6 +96,7 @@ impl Launcher {
         })?;
         Some(
             div()
+                .px(px(inset))
                 .max_w_full()
                 .truncate()
                 .text_size(px(tokens::LABEL))

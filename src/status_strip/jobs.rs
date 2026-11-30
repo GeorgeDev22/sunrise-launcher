@@ -90,6 +90,7 @@ pub(crate) enum JobAct {
     CancelHorizonImport,
     ShowNativeBuild,
     ShowModInstall,
+    ShowGameLogs,
     ShowSwitch(bool),
     ShowLauncherUpdate,
     ShowHorizonImport,
@@ -161,7 +162,8 @@ impl Launcher {
         // A build switch prepares its build itself, and its own row says each step.
         let switching = jobs.iter().any(|job| job.key == "switch");
         if self.preparing && !switching {
-            let job = prepare_job(tr("Preparing the game"), ["prepare", "prepare-java"]);
+            let job = prepare_job(tr("Preparing the game"), ["prepare", "prepare-java"])
+                .show(JobAct::ShowGameLogs);
             jobs.push(match &self.prepare_stop {
                 Some(stop) => stoppable(job, JobAct::StopPrepare, stop),
                 None => job,
@@ -173,7 +175,7 @@ impl Launcher {
                 .as_ref()
                 .is_some_and(|run| run.for_play && run.running() && self.native_step.is_some())
         {
-            let job = self.start_job();
+            let job = self.start_job().show(JobAct::ShowGameLogs);
             // Only the admitted worker holds a stop; a pack's older start has none.
             jobs.push(
                 match (&self.native_cancellation, self.starting_client.is_some()) {
@@ -423,6 +425,7 @@ impl Launcher {
             JobAct::CancelSwitch(false) => self.cancel_provider_switch(),
             JobAct::CancelHorizonImport => self.cancel_horizon_import(),
             JobAct::ShowNativeBuild | JobAct::ShowModInstall => self.show_build_logs(),
+            JobAct::ShowGameLogs => self.show_game_logs(),
             JobAct::ShowSwitch(build) => self.show_switch(build),
             JobAct::ShowLauncherUpdate => self.open_sheet(crate::sheets::Sheet::LauncherUpdate),
             JobAct::ShowHorizonImport => self.open_horizon_import(),
