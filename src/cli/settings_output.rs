@@ -26,6 +26,11 @@ fn settings_json_with_paths(
         "server_dir": backend::server_dir(None),
         "prune_old_versions": s.auto_prune(),
         "keep_versions": s.keep_newest(),
+        // There is no opening animation any more; false says it never plays. Kept so a script
+        // written for the old launcher still finds the key.
+        "opening_animation": false,
+        // No glass panels to set an opacity on; null keeps the key for older scripts.
+        "panel_opacity": serde_json::Value::Null,
         "cat": s.show_cat(),
         "game_args": s.game_args,
         "proxy": s.proxy,

@@ -136,3 +136,14 @@ profile's build line, a source filter in Discover.
 
 and a look at the changed screens in a release build with scratch homes (see AGENTS.md,
 "Running the launcher").
+
+## Window chrome, which no test can see
+
+`src/titlebar.rs` draws the Windows client-side bar (minimize, maximize/restore, close, the drag
+area, the resize edges) and the setup window's bar; macOS and Linux desktops that ask for
+server-side decorations use the platform's own. Before merging, one run on each:
+
+- **Windows:** all three buttons, their hover and the close button's red; drag by the bar; snap by
+  dragging to a screen edge; double-click to maximize; every edge and corner resizes; the setup's
+  window can be moved and closed, and its install and uninstall still complete.
+- **macOS:** the traffic lights, full-screen, and the bar reading the system's light or dark look.

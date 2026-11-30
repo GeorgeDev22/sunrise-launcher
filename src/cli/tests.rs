@@ -470,3 +470,26 @@ fn export_mode_base_is_an_installed_release_not_a_native_build() {
     }
     assert_eq!(native_mods::base_for(None, &[], false), None);
 }
+
+/// #709: the glass look's two settings live on in scripts. `opening-animation` and
+/// `panel-opacity` are still accepted (the latter does nothing), and `--json` still lists both.
+#[test]
+fn the_removed_look_settings_are_still_accepted_and_reported() {
+    let mut settings = backend::Settings::parse("{}");
+    let set = |settings: &mut backend::Settings, key: &str, value: &str| {
+        let cli = Cli::try_parse_from(["sunrise-launcher", "settings", key, value]).unwrap();
+        let Some(Cmd::Settings {
+            key: Some(key),
+            value: Some(value),
+        }) = cli.command
+        else {
+            panic!("expected settings key and value");
+        };
+        set_setting(settings, &key, &value)
+    };
+    set(&mut settings, "opening-animation", "off").unwrap();
+    assert!(settings.skip_opening);
+    assert_eq!(settings_json(&settings)["opening_animation"], false);
+    set(&mut settings, "panel-opacity", "40").unwrap();
+    assert!(settings_json(&settings)["panel_opacity"].is_null());
+}

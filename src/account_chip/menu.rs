@@ -74,73 +74,126 @@ pub(crate) fn card() -> Div {
         })
 }
 
+impl Menu {
+    /// The pointer entered `uuid`'s row: its submenu opens. Whether the open one changed.
+    pub(super) fn hover_row(&mut self, uuid: &str) -> bool {
+        self.row_hovered = Some(uuid.to_owned());
+        self.open_submenu(uuid)
+    }
+
+    /// The pointer left `uuid`'s row. `Some(leaves)` when neither a row nor the submenu is hovered
+    /// any more, so the caller starts a close timer with that count (GPUI can deliver the new
+    /// row's enter before the old row's leave, and then nothing must close).
+    pub(super) fn unhover_row(&mut self, uuid: &str) -> Option<u64> {
+        if self.row_hovered.as_deref() == Some(uuid) {
+            self.row_hovered = None;
+        }
+        self.leave()
+    }
+
+    /// The pointer entered `uuid`'s submenu.
+    pub(super) fn hover_submenu(&mut self, uuid: &str) -> bool {
+        self.sub_hovered = Some(uuid.to_owned());
+        self.open_submenu(uuid)
+    }
+
+    /// The pointer left `uuid`'s submenu.
+    pub(super) fn unhover_submenu(&mut self, uuid: &str) -> Option<u64> {
+        if self.sub_hovered.as_deref() == Some(uuid) {
+            self.sub_hovered = None;
+        }
+        self.leave()
+    }
+
+    /// `uuid`'s submenu is open, and no close timer still running may shut it. Whether the open
+    /// one changed.
+    fn open_submenu(&mut self, uuid: &str) -> bool {
+        self.leaves += 1;
+        if self.sub.as_deref() != Some(uuid) {
+            self.sub = Some(uuid.to_owned());
+            true
+        } else {
+            false
+        }
+    }
+
+    /// Nothing is hovered: a close may be scheduled. `Some(leaves)` names that attempt.
+    fn leave(&mut self) -> Option<u64> {
+        if self.row_hovered.is_none() && self.sub_hovered.is_none() {
+            self.leaves += 1;
+            Some(self.leaves)
+        } else {
+            None
+        }
+    }
+
+    /// The timer `leaves` started: closes only if nothing has been hovered since. Whether the
+    /// open submenu went.
+    pub(super) fn close_if_still_left(&mut self, leaves: u64) -> bool {
+        if self.leaves == leaves
+            && self.row_hovered.is_none()
+            && self.sub_hovered.is_none()
+            && self.sub.take().is_some()
+        {
+            true
+        } else {
+            false
+        }
+    }
+
+    /// The pointer is on a row that has no submenu: the open one goes at once. Whether it went.
+    pub(super) fn close_now(&mut self) -> bool {
+        self.leaves += 1;
+        self.row_hovered = None;
+        self.sub_hovered = None;
+        self.sub.take().is_some()
+    }
+}
+
 impl Launcher {
     /// The pointer entered `uuid`'s row: open its submenu and cancel any pending close.
     fn row_enter(&mut self, uuid: &str, cx: &mut Context<Self>) {
-        self.account_menu.row_hovered = Some(uuid.to_owned());
-        self.sub_enter(uuid, cx);
+        if self.account_menu.hover_row(uuid) {
+            cx.notify();
+        }
     }
 
     /// The pointer left `uuid`'s row: only schedule a close if neither a row nor the submenu is
-    /// still hovered (GPUI can deliver the new row's enter before the old row's leave).
+    /// still hovered.
     fn row_leave(&mut self, uuid: &str, cx: &mut Context<Self>) {
-        if self.account_menu.row_hovered.as_deref() == Some(uuid) {
-            self.account_menu.row_hovered = None;
-        }
-        if self.account_menu.row_hovered.is_none() && self.account_menu.sub_hovered.is_none() {
-            self.sub_leave(cx);
+        if let Some(leaves) = self.account_menu.unhover_row(uuid) {
+            self.close_submenu_after(leaves, cx);
         }
     }
 
     /// The pointer entered `uuid`'s submenu.
     fn submenu_enter(&mut self, uuid: &str, cx: &mut Context<Self>) {
-        self.account_menu.sub_hovered = Some(uuid.to_owned());
-        self.sub_enter(uuid, cx);
+        if self.account_menu.hover_submenu(uuid) {
+            cx.notify();
+        }
     }
 
     /// The pointer left `uuid`'s submenu.
     fn submenu_leave(&mut self, uuid: &str, cx: &mut Context<Self>) {
-        if self.account_menu.sub_hovered.as_deref() == Some(uuid) {
-            self.account_menu.sub_hovered = None;
-        }
-        if self.account_menu.row_hovered.is_none() && self.account_menu.sub_hovered.is_none() {
-            self.sub_leave(cx);
-        }
-    }
-
-    /// The pointer is on `uuid`'s row or on its submenu: that submenu is open, and no close timer
-    /// still running may shut it.
-    fn sub_enter(&mut self, uuid: &str, cx: &mut Context<Self>) {
-        self.account_menu.leaves += 1;
-        if self.account_menu.sub.as_deref() != Some(uuid) {
-            self.account_menu.sub = Some(uuid.to_owned());
-            cx.notify();
+        if let Some(leaves) = self.account_menu.unhover_submenu(uuid) {
+            self.close_submenu_after(leaves, cx);
         }
     }
 
     /// The pointer is on a row that has no submenu: the open one goes at once.
     fn sub_close_now(&mut self, cx: &mut Context<Self>) {
-        self.account_menu.leaves += 1;
-        self.account_menu.row_hovered = None;
-        self.account_menu.sub_hovered = None;
-        if self.account_menu.sub.take().is_some() {
+        if self.account_menu.close_now() {
             cx.notify();
         }
     }
 
-    /// The pointer left both the row and the submenu: it closes after a short while, unless the
+    /// The pointer left both the row and the submenu: close after a short while, unless the
     /// pointer has come back to either by then.
-    fn sub_leave(&mut self, cx: &mut Context<Self>) {
-        self.account_menu.leaves += 1;
-        let mine = self.account_menu.leaves;
+    fn close_submenu_after(&mut self, leaves: u64, cx: &mut Context<Self>) {
         cx.spawn(async move |this, cx| {
             cx.background_executor().timer(LEAVE_DELAY).await;
             let _ = this.update(cx, |this, cx| {
-                if this.account_menu.leaves == mine
-                    && this.account_menu.row_hovered.is_none()
-                    && this.account_menu.sub_hovered.is_none()
-                    && this.account_menu.sub.take().is_some()
-                {
+                if this.account_menu.close_if_still_left(leaves) {
                     cx.notify();
                 }
             });

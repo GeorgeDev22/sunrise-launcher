@@ -116,7 +116,9 @@ The opening, then Play ([clip](docs/opening.webm)):
   searched on Modrinth too; Sunrise's own shader packs are in its registry. Modrinth is searched
   for those packs only: Java mods and Java modpacks are not offered. `sunrise-launcher modpack list`
   still shows installed Sunrise modpacks; installing, updating, playing and removing them is paused
-  while their files stay unchanged.
+  while their files stay unchanged. Installing a registry project asks GitHub for the registry's
+  install counter once, in the background, so it can count installs; the request carries nothing
+  about the player, and the same page shows the count.
 - **Servers**: host a world for friends with buttons. **Create a server** asks for a name, a world
   (a new one, with an optional seed, or a copy of one of your single-player worlds), the game mode,
   difficulty, most players, who can join (friends only, the default, or anyone with the address)

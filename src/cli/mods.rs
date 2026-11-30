@@ -11,15 +11,15 @@ pub(super) enum ModsCmd {
         #[arg(long)]
         instance: Option<String>,
     },
-    /// Search the registry's mods (the default) and modpacks, or the packs Sunrise loads
+    /// Search for packs Sunrise loads, or the registry's mods and modpacks
     Search {
         text: Vec<String>,
-        #[arg(long, value_enum, default_value_t = KindArg::Mod)]
+        #[arg(long, value_enum, default_value_t = KindArg::Resource)]
         kind: KindArg,
         /// Also what was made for other versions or runs only partly, each marked
         #[arg(long)]
         everything: bool,
-        /// Where to search (default: Sunrise's registry for mods and modpacks, Modrinth for packs)
+        /// Where to search (default: Sunrise's registry for --kind mod, Modrinth otherwise)
         #[arg(long, value_enum)]
         source: Option<SourceArg>,
         /// The profile (default: the selected one)
@@ -137,7 +137,7 @@ pub(super) enum KindArg {
     Mod,
     /// Resource packs (Modrinth)
     Resource,
-    /// Modpacks: the registry's collections of mods
+    /// Modpacks: Modrinth's, or the registry's collections with --source sunrise
     Modpack,
     /// Shader packs in the Iris format (Modrinth), which Sunrise mostly reads
     Shader,
@@ -332,10 +332,10 @@ fn search(
     as_json: bool,
 ) -> Result<(), Error> {
     let Scope { game, .. } = scope;
-    // Modrinth's mods are Java mods, which Sunrise doesn't offer: a mod is the registry's, and
-    // so is a modpack (one of its collections).
+    // Modrinth's mods are Java mods, which Sunrise doesn't offer: a mod is the registry's. A
+    // modpack is Modrinth's unless --source picks the registry's collections.
     let source = source.unwrap_or(match kind {
-        KindArg::Mod | KindArg::Modpack => SourceArg::Sunrise,
+        KindArg::Mod => SourceArg::Sunrise,
         _ => SourceArg::Modrinth,
     });
     let kind = match kind {

@@ -249,11 +249,11 @@ MCP: `account_select`.
 
 ## `sunrise-launcher settings`
 
-Show the launcher's settings, or set one (the Settings page): selected-version TAG, game-architecture auto|x64|arm64, minecraft-dir PATH, server-dir PATH ("default" resets a folder), prune-old-versions on|off (delete unused old automatic downloads after an install, keeping the newest few), keep-versions N (how many of the newest to keep; "default" is 2), cat on|off (the corner cat), proxy http://host:port|socks5://host:port ("default" removes it), while-playing stay|minimize|hide (what the window does while the game runs), language system|CODE (the window's language: en, fr, de, ja, pt-br... any language the launcher has; system follows the computer's; a wrong code lists them all), theme default|ID|local:SLUG (a built-in theme, or one of yours from the themes folder; "default" is Dawn; a wrong id lists them all), accent violet|blue|teal|green|amber|red|pink|#rrggbb|DEGREES (a named accent, any colour, or any hue; "theme" goes back to the theme's own), background PATH (your picture in the Home banner; "default" goes back to the theme's), scenery on|off (whether the Home banner shows its scene or picture), reduced-graphics on|off (a still scene and no decorative motion), header-align left|right|center-panel|center-window (where the Home header stands in its banner).
+Show the launcher's settings, or set one (the Settings page): selected-version TAG, game-architecture auto|x64|arm64, minecraft-dir PATH, server-dir PATH ("default" resets a folder), prune-old-versions on|off (delete unused old automatic downloads after an install, keeping the newest few), keep-versions N (how many of the newest to keep; "default" is 2), opening-animation on|off (accepted; the redesign has no opening animation), cat on|off (the corner cat), proxy http://host:port|socks5://host:port ("default" removes it), while-playing stay|minimize|hide (what the window does while the game runs), language system|CODE (the window's language: en, fr, de, ja, pt-br... any language the launcher has; system follows the computer's; a wrong code lists them all), theme default|ID|local:SLUG (a built-in theme, or one of yours from the themes folder; "default" is Dawn; a wrong id lists them all), accent violet|blue|teal|green|amber|red|pink|#rrggbb|DEGREES (a named accent, any colour, or any hue; "theme" goes back to the theme's own), background PATH (your picture in the Home banner; "default" goes back to the theme's), scenery on|off (whether the Home banner shows its scene or picture), reduced-graphics on|off (a still scene and no decorative motion), header-align left|right|center-panel|center-window (where the Home header stands in its banner), panel-opacity PERCENT|default (accepted; the redesign's panels are solid).
 
     sunrise-launcher settings [KEY] [VALUE]
 
-- `KEY` (selected-version, minecraft-dir, server-dir, prune-old-versions, keep-versions, cat, game-architecture, proxy, while-playing, worlds, language, theme, accent, background, scenery, reduced-graphics, header-align)
+- `KEY` (selected-version, minecraft-dir, server-dir, prune-old-versions, keep-versions, cat, game-architecture, proxy, while-playing, worlds, language, theme, accent, background, scenery, reduced-graphics, header-align, opening-animation, panel-opacity)
 - `VALUE`: The new value (with KEY)
 
 worlds rows|tiles: how Home lists the worlds under Continue playing.
@@ -910,14 +910,14 @@ MCP: `mods_list`.
 
 ## `sunrise-launcher mods search`
 
-Search the registry's mods (the default) and modpacks, or the packs Sunrise loads.
+Search for packs Sunrise loads, or the registry's mods and modpacks
 
     sunrise-launcher mods search [TEXT]...
 
 - `TEXT`
 - `--kind` (mod, resource, modpack, shader, datapack)
 - `--everything`: Also what was made for other versions or runs only partly, each marked
-- `--source` (modrinth, sunrise): Where to search (default: Sunrise's registry for mods and modpacks, Modrinth for packs)
+- `--source` (modrinth, sunrise): Where to search (default: Sunrise's registry for --kind mod, Modrinth otherwise)
 - `--instance`: The profile (default: the selected one)
 
 MCP: `mods_search`.
@@ -933,6 +933,8 @@ Install a pack or a Sunrise mod and what it needs into a profile, by its id or s
 - `--instance`: The profile (default: the selected one)
 - `--everything`: Allow a version made for another Minecraft version
 - `--source` (modrinth, sunrise): Where it comes from (default: Sunrise's registry when it lists the project, else Modrinth)
+
+Installing a registry project also fetches the registry's install counter once, in the background, so it can count installs; the request carries nothing about the player.
 
 MCP: `mods_install`.
 

@@ -125,3 +125,57 @@ fn the_menu_hangs_under_the_chip_and_stays_inside_the_window() {
         (tokens::FRAME_INSET + tokens::HEADER + GAP, EDGE)
     );
 }
+
+/// #709: GPUI can deliver the next row's enter before the old row's leave. The delayed leave of
+/// the old row must not close the new row's submenu.
+#[test]
+fn entering_the_next_row_before_the_old_row_leaves_keeps_its_submenu() {
+    let mut menu = Menu::default();
+    menu.hover_row("a1");
+    assert!(menu.hover_row("b2"));
+    assert_eq!(menu.unhover_row("a1"), None);
+    assert_eq!(menu.sub.as_deref(), Some("b2"));
+}
+
+/// A close timer is cancelled by hovering again, even within the delay.
+#[test]
+fn a_close_timer_does_not_close_a_submenu_hovered_again() {
+    let mut menu = Menu::default();
+    menu.hover_row("a1");
+    let leaves = menu.unhover_row("a1").expect("a close may be scheduled");
+    menu.hover_row("a1");
+    assert!(!menu.close_if_still_left(leaves));
+    assert_eq!(menu.sub.as_deref(), Some("a1"));
+}
+
+/// The timer closes the submenu when the pointer really stayed away.
+#[test]
+fn the_timer_closes_the_submenu_when_the_pointer_stayed_away() {
+    let mut menu = Menu::default();
+    menu.hover_row("a1");
+    let leaves = menu.unhover_row("a1").expect("a close may be scheduled");
+    assert!(menu.close_if_still_left(leaves));
+    assert_eq!(menu.sub, None);
+}
+
+/// Moving from the row onto its submenu keeps it open; leaving the submenu then schedules the
+/// close like leaving the row does.
+#[test]
+fn resting_on_the_submenu_keeps_it_open_when_the_row_loses_the_pointer() {
+    let mut menu = Menu::default();
+    menu.hover_row("a1");
+    menu.hover_submenu("a1");
+    assert_eq!(menu.unhover_row("a1"), None);
+    assert_eq!(menu.unhover_submenu("a1").is_some(), true);
+    assert_eq!(menu.sub.as_deref(), Some("a1"));
+}
+
+/// Hovering a row that has no submenu closes the open one at once, with no delay.
+#[test]
+fn a_row_with_no_submenu_closes_the_open_one_at_once() {
+    let mut menu = Menu::default();
+    menu.hover_row("a1");
+    assert!(menu.close_now());
+    assert_eq!(menu.sub, None);
+    assert!(!menu.close_now());
+}

@@ -203,7 +203,8 @@ enum Cmd {
     /// minecraft-dir PATH, server-dir PATH ("default" resets a folder),
     /// prune-old-versions on|off (delete unused old automatic downloads after an install, keeping
     /// the newest few), keep-versions N (how many of the
-    /// newest to keep; "default" is 2), cat on|off (the corner cat), proxy http://host:port|socks5://host:port
+    /// newest to keep; "default" is 2), opening-animation on|off (accepted; the redesign has no
+    /// opening animation), cat on|off (the corner cat), proxy http://host:port|socks5://host:port
     /// ("default" removes it), while-playing stay|minimize|hide (what the window does while the game runs), language
     /// system|CODE (the window's language: en, fr, de, ja, pt-br... any language the launcher has;
     /// system follows the computer's; a wrong code lists them all), theme default|ID|local:SLUG
@@ -213,7 +214,8 @@ enum Cmd {
     /// hue; "theme" goes back to the theme's own), background PATH (your picture in the Home banner;
     /// "default" goes back to the theme's), scenery on|off (whether the Home banner shows its
     /// scene or picture), reduced-graphics on|off (a still scene and no decorative motion),
-    /// header-align left|right|center-panel|center-window (where the Home header stands in its banner)
+    /// header-align left|right|center-panel|center-window (where the Home header stands in its
+    /// banner), panel-opacity PERCENT|default (accepted; the redesign's panels are solid)
     #[command(after_help = tr("worlds rows|tiles: how Home lists the worlds under Continue playing."))]
     Settings {
         #[arg(value_parser = SETTING_KEYS)]
