@@ -141,52 +141,57 @@ impl Profile {
             .map_err(|error| super::at(&data, error))?;
         let cwd = command
             .get_current_dir()
-            .expect("verified client working directory");
-        let image = Path::new(command.get_program());
-        // Ends with no result in the log if a step below fails; the error says which.
-        let locking = crate::launcher_log::step("Locking the game's folders");
-        let mut trees = holder::managed_lease_paths(image, &selection, &data, cwd)
-            .map_err(|error| super::at(image, error))?;
-        // The runtime copy runs from its own folder; also retain the original install.
-        let source = backend::version_dir(active.executable());
-        let source = source
-            .canonicalize()
-            .map_err(|error| super::at(&source, error))?;
-        for parent in source
-            .ancestors()
-            .take_while(|parent| parent.starts_with(&data) && *parent != data)
-        {
-            if !trees.iter().any(|(path, _)| path == parent) {
-                trees.push((parent.to_owned(), parent == source));
+            .expect("verified client working directory")
+            .to_owned();
+        let image = std::path::PathBuf::from(command.get_program());
+        // Every step of the acquisition ends the step in the log, including a failure.
+        let (leases, record) = logged("Locking the game's folders", || {
+            let mut trees = holder::managed_lease_paths(&image, &selection, &data, &cwd)
+                .map_err(|error| super::at(&image, error))?;
+            // The runtime copy runs from its own folder; also retain the original install.
+            let source = backend::version_dir(active.executable());
+            let source = source
+                .canonicalize()
+                .map_err(|error| super::at(&source, error))?;
+            for parent in source
+                .ancestors()
+                .take_while(|parent| parent.starts_with(&data) && *parent != data)
+            {
+                if !trees.iter().any(|(path, _)| path == parent) {
+                    trees.push((parent.to_owned(), parent == source));
+                }
             }
-        }
-        // A capable game still receives the recording/capture protocol of legacy Play.
-        let record = if holder::capable(image).map_err(|error| super::at(image, error))? {
-            let record = holder::RunRecord::new(data.clone(), trees.clone(), &selection.context)
-                .map_err(|error| super::at(&data, error))?;
-            let directory = record
-                .direct_entry(&mut command)
-                .map_err(|error| super::at(&data, error))?;
-            trees.push((directory.to_owned(), false));
-            Some(record)
-        } else {
-            None
-        };
-        let dirs = trees
-            .into_iter()
-            .map(|(path, _)| Dir::open_ambient_dir(path, ambient_authority()))
-            .collect::<io::Result<Vec<_>>>()
-            .map_err(|error| error.to_string())?;
-        let leases = ChildLeases::acquire(&data, &dirs).map_err(|error| error.to_string())?;
-        #[cfg(windows)]
-        let leases = {
-            let mut leases = leases;
-            leases
-                .retain(runtime.windows()?.files())
+            // A capable game still receives the recording/capture protocol of legacy Play.
+            let record = if holder::capable(&image).map_err(|error| super::at(&image, error))? {
+                let record =
+                    holder::RunRecord::new(data.clone(), trees.clone(), &selection.context)
+                        .map_err(|error| super::at(&data, error))?;
+                let directory = record
+                    .direct_entry(&mut command)
+                    .map_err(|error| super::at(&data, error))?;
+                trees.push((directory.to_owned(), false));
+                Some(record)
+            } else {
+                None
+            };
+            let dirs = trees
+                .into_iter()
+                .map(|(path, _)| Dir::open_ambient_dir(path, ambient_authority()))
+                .collect::<io::Result<Vec<_>>>()
                 .map_err(|error| error.to_string())?;
-            leases
-        };
-        locking.done("");
+            let leases = ChildLeases::acquire(&data, &dirs).map_err(|error| error.to_string())?;
+            #[cfg(windows)]
+            let leases = {
+                let mut leases = leases;
+                leases
+                    .retain(runtime.windows()?.files())
+                    .map_err(|error| error.to_string())?;
+                leases
+            };
+            #[cfg(not(windows))]
+            let _ = &runtime;
+            Ok::<_, String>((leases, record))
+        })?;
         #[cfg(unix)]
         if piped {
             use std::os::unix::process::CommandExt;
@@ -479,6 +484,46 @@ mod tests {
         assert!(
             !marker.exists(),
             "pre-launch hook must not run when JAR preparation is refused"
+        );
+    }
+
+    /// #708: a lock acquisition that fails ends its step with the safe error category, not
+    /// "ended after ... with no result" and not the failed path.
+    #[test]
+    fn a_failed_lock_acquisition_ends_its_step_with_the_safe_error_category() {
+        let root = tempfile::tempdir().unwrap();
+        let root = root.path().canonicalize().unwrap();
+        let mut command = Command::new(root.join("game"));
+        command.current_dir(&root).arg("--resources").arg(&root);
+        let selection = LaunchArguments::for_command(&command).unwrap();
+        let missing = root.join("missing").join(backend::CLIENT);
+        let (revision, _) = crate::launcher_log::since(0);
+        logged("Locking the game's folders", || {
+            holder::managed_lease_paths(&missing, &selection, &root, &root)
+                .map(|_| ())
+                .map_err(|error| format!("{}: {error}", missing.display()))
+        })
+        .expect_err("a missing image folder cannot be leased");
+        let (_, lines) = crate::launcher_log::since(revision);
+        let failed: Vec<_> = lines
+            .iter()
+            .filter(|line| line.contains("Locking the game's folders: failed after "))
+            .collect();
+        assert_eq!(failed.len(), 1, "{lines:#?}");
+        assert!(
+            failed[0].contains("entity not found"),
+            "the safe category is missing: {}",
+            failed[0]
+        );
+        assert!(
+            !lines
+                .iter()
+                .any(|line| line.contains("Locking the game's folders: ended after ")),
+            "the failed acquisition was logged without a result: {lines:#?}"
+        );
+        assert!(
+            !lines.iter().any(|line| line.contains("missing")),
+            "the log kept a failed path: {lines:#?}"
         );
     }
 }
