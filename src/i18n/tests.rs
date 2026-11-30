@@ -610,7 +610,12 @@ fn a_missing_string_shows_in_english() {
     assert_eq!(tr_in(Language::Spanish, "Settings"), "Ajustes");
     assert_eq!(tr_in(Language::Ukrainian, "Settings"), "Налаштування");
     assert_eq!(tr_in(Language::English, "Settings"), "Settings");
-    assert_eq!(tr_in(Language::French, "No such string"), "No such string");
+    // A catalog that translates every English key has nothing missing to fall back from, so
+    // the fallback is tested with a key no catalog carries.
+    assert_eq!(
+        tr_in(Language::French, "No such string (i18n fallback fixture)"),
+        "No such string (i18n fallback fixture)"
+    );
     assert_eq!(
         tr_in(Language::PortugueseBrazil, "Settings"),
         "Configurações"

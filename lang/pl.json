@@ -967,7 +967,6 @@
   "Your themes": "Twoje motywy",
   "[palette] must set at least one of background, card, chrome, text, muted and accent.": "[paleta] musi ustawić co najmniej jedną z opcji tła, karty, chromowania, tekstu, wyciszenia i akcentu. Tło",
   "background must be the name of one picture in the theme's own folder.": "musi być nazwą jednego obrazu w folderze motywu. Folder",
-  "folder": "",
   "picture": "obraz",
   "theme.toml": "motyw.toml",
   "theme.toml can't be read: {error}": "motyw.toml nie może zostać odczytany: {error}",

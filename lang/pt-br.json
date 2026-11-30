@@ -868,7 +868,6 @@
   "Updating to {tag}": "Atualizando para {tag}",
   "{label} · {n}": "{label} · {n}",
   "{title} · {count}": "{title} · {count}Anfitrião",
-  "Host": "",
   "A shader pack with the ID {id} is already installed ({file}). Remove it first to add this one.": "Um pacote de shaders com o ID {id} já está instalado ({file}). Remova-o primeiro para adicionar este.",
   "A data pack goes into a world. Make one in the game first.": "Um pacote de dados entra em um mundo. Faça um no jogo primeiro.",
   "Find mods": "Encontre mods",

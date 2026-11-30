@@ -1500,7 +1500,6 @@
   "The picked mods and what they need install together. Each one then updates and is removed on its own, from Installed.": "Els mods escollits i el que necessiten instal·lar junts. A continuació, cadascun s'actualitza i s'elimina per si mateix, de Instal·lat.",
   "No mod in it fits this build": "No hi ha cap modificació per a aquesta compilació",
   "{fitting} of {all} mods fit build": "{fitting} de les modificacions {all} s'adapten a les col·leccions",
-  "Collections": "",
   "{added} of {total} added": "{added} de {total} afegit",
   "Couldn't confirm your Minecraft account.": "No s'ha pogut confirmar el vostre compte Minecraft.",
   "This mod isn't published in the registry.": "Aquest mod no està publicat al registre.",
