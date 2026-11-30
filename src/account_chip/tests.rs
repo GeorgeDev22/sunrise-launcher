@@ -166,7 +166,7 @@ fn resting_on_the_submenu_keeps_it_open_when_the_row_loses_the_pointer() {
     menu.hover_row("a1");
     menu.hover_submenu("a1");
     assert_eq!(menu.unhover_row("a1"), None);
-    assert_eq!(menu.unhover_submenu("a1").is_some(), true);
+    assert!(menu.unhover_submenu("a1").is_some());
     assert_eq!(menu.sub.as_deref(), Some("a1"));
 }
 

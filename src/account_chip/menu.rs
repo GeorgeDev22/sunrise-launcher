@@ -130,15 +130,10 @@ impl Menu {
     /// The timer `leaves` started: closes only if nothing has been hovered since. Whether the
     /// open submenu went.
     pub(super) fn close_if_still_left(&mut self, leaves: u64) -> bool {
-        if self.leaves == leaves
+        self.leaves == leaves
             && self.row_hovered.is_none()
             && self.sub_hovered.is_none()
             && self.sub.take().is_some()
-        {
-            true
-        } else {
-            false
-        }
     }
 
     /// The pointer is on a row that has no submenu: the open one goes at once. Whether it went.
