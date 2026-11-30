@@ -885,10 +885,13 @@ fn a_pointer_written_by_the_released_launcher_is_read_and_kept() {
 }
 
 /// Only Play moved its hashing to the handoff. Every other caller of `verify_artifacts` still
-/// hashes the prepared files itself, once, before it changes anything.
+/// hashes the prepared files itself, once, before it changes anything, and a whole mod edit on
+/// the live build hashes them only that once (#701).
 #[test]
 fn edits_switch_and_copies_still_hash_the_prepared_files_and_refuse_damage() {
-    use crate::managed_play::FULL_VERIFICATIONS;
+    use crate::managed_play::{FAST_VERIFICATIONS, FULL_VERIFICATIONS};
+    use std::collections::BTreeSet;
+    use sunrise_launcher_smod::{manifest, mod_list};
     const CASE: &str = "managed_play::first::tests::edits_switch_and_copies_still_hash_the_prepared_files_and_refuse_damage";
     const FIXTURE: &str = "NON_PLAY_HASH_FIXTURE";
     let Some(fixture) = std::env::var_os(FIXTURE) else {
@@ -961,6 +964,47 @@ fn edits_switch_and_copies_still_hash_the_prepared_files_and_refuse_damage() {
         .unwrap()
         .commit(BUILD, &native_mods::Cancellation::default())
         .unwrap();
+    FULL_VERIFICATIONS.take();
+    FAST_VERIFICATIONS.take();
+    let edit = profile
+        .begin_edit(|| panic!("the build is already committed"), |_| {})
+        .unwrap();
+    let candidate = edit.candidate().unwrap();
+    let manifest = format!(
+        "id='moths'\nname='Moths'\nversion='1.0.0'\napi='{}'\ncapabilities=['registries']\n",
+        manifest::API
+    );
+    fs::create_dir_all(candidate.path().join(mod_list::DIR)).unwrap();
+    fs::write(
+        candidate.path().join(mod_list::DIR).join("moths.smod"),
+        manifest::Package::write_files(&manifest, &[]).unwrap(),
+    )
+    .unwrap();
+    let cancellation = native_mods::Cancellation::default();
+    let proof = edit
+        .prove(
+            candidate.path(),
+            native_mods::Profile::Optimized,
+            &cancellation,
+            |_| {},
+            None,
+        )
+        .unwrap();
+    let edited = edit
+        .publish_install(proof, &cancellation, &BTreeSet::new(), || Ok(()))
+        .unwrap();
+    assert_eq!(edited.generation(), active.generation() + 1);
+    assert_eq!(
+        FULL_VERIFICATIONS.take(),
+        0,
+        "a mod edit ran a full tree hash despite stamps"
+    );
+    assert_eq!(
+        FAST_VERIFICATIONS.take(),
+        1,
+        "a mod edit verified more than once"
+    );
+    let active = edited;
     fs::write(active.resource_path().join("fixture-blob.bin"), b"tampered").unwrap();
     let prefix =
         "Sunrise couldn't verify the profile's saved game build (managed_play/resources.rs:";
@@ -968,11 +1012,17 @@ fn edits_switch_and_copies_still_hash_the_prepared_files_and_refuse_damage() {
         assert!(error.starts_with(prefix), "{what}: {error}");
         assert_eq!(
             FULL_VERIFICATIONS.take(),
+            0,
+            "{what} ran a full tree hash despite stamps"
+        );
+        assert_eq!(
+            FAST_VERIFICATIONS.take(),
             1,
-            "{what} did not hash exactly once"
+            "{what} did not verify exactly once"
         );
     };
     FULL_VERIFICATIONS.take();
+    FAST_VERIFICATIONS.take();
     counted(
         "edit",
         profile
