@@ -19,7 +19,7 @@ pub(crate) use header::action;
 pub(crate) use logs::{error_log, Source as LogSource};
 pub(crate) use search::{matches as matches_query, no_matches_in};
 
-#[derive(Clone, Copy, Default, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub(super) enum Tab {
     Mods,
     #[default]
@@ -157,7 +157,7 @@ struct View {
 #[derive(Default)]
 pub(crate) struct Tabs {
     profile: Option<String>,
-    selected: Tab,
+    pub(super) selected: Tab,
     views: [View; 6],
     logs: logs::Logs,
     opener: Option<FocusHandle>,

@@ -74,9 +74,11 @@ impl Launcher {
         error_log(&self.launch_facts())
     }
 
-    /// Shows Home's Logs tab with `source` selected, from any page: the "View logs" of an error.
-    /// A list source (crash reports, launcher diagnostics) opens on its newest file.
+    /// Shows Home's Logs tab with `source` selected, from any page: the "View logs" of an error
+    /// or "Details" of a running job. A list source (crash reports, launcher diagnostics, build
+    /// logs) opens on its newest file.
     pub(crate) fn show_logs(&mut self, source: Source) {
+        self.close_sheet();
         self.navigate(crate::frame::Page::Home);
         let tabs = &mut self.ui.home.tabs;
         tabs.selected = super::Tab::Logs;
@@ -231,6 +233,17 @@ impl Launcher {
             && self.client_home.as_deref().is_none_or(|run| run == home)
     }
 
+    /// Whether a native mod build or mod install is currently running.
+    fn build_is_active(&self) -> bool {
+        self.native_step.is_some()
+            || self.registry_stage().is_some()
+            || self
+                .mods_state
+                .build
+                .as_ref()
+                .is_some_and(crate::mods::build_run::Run::running)
+    }
+
     /// Decides which source the tab shows from what each has, and keeps what each has read.
     /// `false` while the first read of it is still running.
     fn choose_source(&mut self, home: &std::path::Path, cx: &mut Context<Self>) -> bool {
@@ -243,6 +256,7 @@ impl Launcher {
         logs.run_revision = Some(revision);
         self.scan_sources(home, cx);
         let live = self.has_run_lines(home);
+        let building = self.build_is_active();
         let logs = &mut self.ui.home.tabs.logs;
         let Some((_, facts)) = logs.scan.as_ref().filter(|(of, _)| of == home) else {
             return false;
@@ -252,6 +266,12 @@ impl Launcher {
             if live {
                 game.populated = true;
                 game.at = logs.run_at.or(game.at);
+            }
+        }
+        if let Some(build) = facts.iter_mut().find(|f| f.source == Source::Build) {
+            if building {
+                build.populated = true;
+                build.at = Some(std::time::SystemTime::now());
             }
         }
         let current = logs.source;
@@ -298,6 +318,12 @@ impl Launcher {
 
     /// Reads the end of `latest` off the UI thread, and again only when it changed.
     fn read_file(&mut self, latest: std::path::PathBuf, cx: &mut Context<Self>) {
+        let fast = self.ui.home.tabs.logs.source == Source::Build && self.build_is_active();
+        let interval = if fast {
+            std::time::Duration::from_millis(500)
+        } else {
+            std::time::Duration::from_secs(2)
+        };
         let logs = &mut self.ui.home.tabs.logs;
         if logs.file.as_ref().is_none_or(|f| f.path != latest) {
             logs.file = Some(FileLog {
@@ -307,9 +333,7 @@ impl Launcher {
             });
             logs.checked = None;
         }
-        let due = logs
-            .checked
-            .is_none_or(|at| at.elapsed() > std::time::Duration::from_secs(2));
+        let due = logs.checked.is_none_or(|at| at.elapsed() > interval);
         if !due || logs.reading {
             return;
         }

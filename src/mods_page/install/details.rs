@@ -27,7 +27,9 @@ impl Details {
 
     pub(super) fn progress(&mut self, step: InstallProgress) {
         if crate::eta::install_stage_key(step) != crate::eta::install_stage_key(self.last_step) {
-            self.history.push(stage_label(self.last_step));
+            let line = stage_label(self.last_step);
+            let _ = sunrise_launcher::native_mods::append_log(&line);
+            self.history.push(line);
         }
         self.last_step = step;
     }
@@ -38,14 +40,18 @@ impl Details {
                 name,
                 version,
                 size,
-            } => self.history.push(trf(
-                "Downloading {mod} {version} ({size})",
-                &[
-                    ("mod", &name),
-                    ("version", &version),
-                    ("size", &sunrise_launcher::storage::format_bytes(size)),
-                ],
-            )),
+            } => {
+                let line = trf(
+                    "Downloading {mod} {version} ({size})",
+                    &[
+                        ("mod", &name),
+                        ("version", &version),
+                        ("size", &sunrise_launcher::storage::format_bytes(size)),
+                    ],
+                );
+                let _ = sunrise_launcher::native_mods::append_log(&line);
+                self.history.push(line);
+            }
             V2Detail::BuildLog(output) => {
                 self.output = Some(output);
                 self.output_complete = true;
@@ -55,8 +61,8 @@ impl Details {
     }
 
     pub(super) fn finish(mut self, result: &Result<InstalledBatch, InstallError>) -> Self {
-        self.history.push(stage_label(self.last_step));
-        self.history.push(match result {
+        let last = stage_label(self.last_step);
+        let outcome = match result {
             Ok(batch) => batch.failure.as_ref().map_or_else(
                 || tr("Finished").into(),
                 |failure| sunrise_launcher::launcher_log::scrub(&failure.detail),
@@ -65,7 +71,11 @@ impl Details {
                 tr("Cancelled").into()
             }
             Err(error) => sunrise_launcher::launcher_log::scrub(&error.to_string()),
-        });
+        };
+        let _ = sunrise_launcher::native_mods::append_log(&last);
+        let _ = sunrise_launcher::native_mods::append_log(&outcome);
+        self.history.push(last);
+        self.history.push(outcome);
         self.finished = true;
         self
     }

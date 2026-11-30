@@ -231,24 +231,17 @@ fn a_running_build_can_copy_output_and_keep_building_off_home() {
     cx.simulate_mouse_move(details.center(), None, gpui::Modifiers::none());
     cx.simulate_click(details.center(), gpui::Modifiers::none());
     cx.run_until_parked();
+    assert_eq!(launcher.read_with(cx, |l, _| l.ui.sheet), None);
     assert_eq!(
-        launcher.read_with(cx, |l, _| l.ui.sheet),
-        Some(Sheet::ModBuild)
+        launcher.read_with(cx, |l, _| l.ui.page),
+        crate::frame::Page::Home
     );
-    cx.executor()
-        .advance_clock(std::time::Duration::from_millis(250));
-    cx.run_until_parked();
-    let copy = cx
-        .debug_bounds("copy-live-build-output-copy-button")
-        .unwrap();
-    cx.simulate_click(copy.center(), gpui::Modifiers::none());
     assert_eq!(
-        cx.read_from_clipboard().unwrap().text().as_deref(),
-        Some(OUTPUT)
+        launcher.read_with(cx, |l, _| l.ui.home.tabs.selected),
+        crate::home::tabs::Tab::Logs
     );
 
     launcher.update(cx, |launcher, cx| {
-        launcher.close_sheet();
         launcher.navigate(crate::frame::Page::Settings);
         cx.notify();
         assert_eq!(launcher.ui.page, crate::frame::Page::Settings);

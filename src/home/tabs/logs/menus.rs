@@ -348,7 +348,7 @@ impl Launcher {
     /// What a row of the "…" menu does.
     fn run_more(&mut self, action: &More, cx: &mut Context<Self>) {
         match action {
-            More::ModActivity => self.open_sheet(crate::sheets::Sheet::ModInstallDetails),
+            More::ModActivity => self.show_logs(Source::Build),
             More::Share => self.ui.home.tabs.logs.confirm = true,
             More::OpenFile(path) => crate::toast::open(cx, path),
             More::OpenFolder(folder) => open_logs(cx, folder),

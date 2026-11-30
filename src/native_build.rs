@@ -10,7 +10,11 @@ impl Launcher {
                 self.finish_nightly_receipt_retry(&warning, result);
             }
             Msg::NativeProgress(step) => {
-                self.native_step = Some(step.shown());
+                let shown = step.shown();
+                if self.native_step.as_deref() != Some(shown.as_str()) {
+                    let _ = native_mods::append_log(&shown);
+                }
+                self.native_step = Some(shown);
                 self.native_progress = Some(step.progress());
                 if let Some(run) = &mut self.mods_state.build {
                     run.step(&step);
