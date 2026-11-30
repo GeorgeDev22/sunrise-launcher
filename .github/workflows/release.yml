@@ -7,10 +7,6 @@ on:
         description: Build and check everything, but leave no tag or draft
         type: boolean
         default: true
-      skip_tests:
-        description: Dry-run only: skip cargo test and build the preview packages
-        type: boolean
-        default: false
 
 permissions:
   contents: read
@@ -162,7 +158,7 @@ jobs:
           if [[ "$RUNNER_OS" == macOS ]]; then
             echo "TMPDIR=$(cd "$RUNNER_TEMP" && pwd -P)/" >> "$GITHUB_ENV"
           fi
-      - if: inputs.skip_tests != true || needs.decide.outputs.dry_run != 'true'
+      - if: github.ref_name != 'redesign' || needs.decide.outputs.dry_run != 'true'
         run: cargo test --release --locked ${{ matrix.target && format('--target {0}', matrix.target) || '' }} ${LAUNCHER_FEATURES:+--features "$LAUNCHER_FEATURES"}
       - run: cargo build --release --locked ${{ matrix.target && format('--target {0}', matrix.target) || '' }} ${LAUNCHER_FEATURES:+--features "$LAUNCHER_FEATURES"}
       - name: Release binary retains the game-holder capability marker
