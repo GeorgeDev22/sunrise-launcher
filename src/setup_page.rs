@@ -2,20 +2,35 @@
 //! uninstall` removes. The launcher's own sky and plates (docs/design-system.md, "Night"); the
 //! work is `sunrise_launcher::installer`, on a thread, reported over a channel.
 use crate::glass_ui;
-use crate::shell::{c, text};
+use crate::paint;
+use crate::shell::c;
 use crate::theme::{self, night, Theme};
 use crate::titlebar;
 use crate::widgets::button::{button, primary, secondary, Look, Size, Style};
 use crate::widgets::field::field_box;
 use gpui::{
-    div, prelude::*, px, size, App, Bounds, ClickEvent, Context, Div, PathPromptOptions, Render,
-    Task, Window, WindowBounds, WindowOptions,
+    div, prelude::*, px, rgb, size, App, Bounds, ClickEvent, Context, Div, FontWeight, Hsla,
+    PathPromptOptions, Render, Task, Window, WindowBounds, WindowOptions,
 };
 use std::sync::mpsc::{channel, Receiver};
 use std::time::{Duration, Instant};
 use sunrise_launcher::backend::Settings;
 use sunrise_launcher::i18n::{self, tr};
 use sunrise_launcher::installer::{self, Mode, Options, Step};
+
+/// Text in one of the night's type steps (`night::TYPE`), at its own weight.
+fn text(step: theme::Step, color: Hsla) -> Div {
+    div()
+        .font_family(if step.px >= night::DISPLAY.px {
+            theme::DISPLAY_FONT
+        } else {
+            theme::FONT
+        })
+        .font_weight(FontWeight(step.weight as f32))
+        .text_size(px(step.px))
+        .line_height(px(step.line_px()))
+        .text_color(color)
+}
 
 enum Stage {
     Welcome,
@@ -397,7 +412,15 @@ impl Setup {
                     );
             }
         }
-        glass_ui::dialog_plate(sunrise_launcher_theme::glass::radius::MODAL)
+        let p = paint::palette();
+        div()
+            .bg(rgb(p.raised))
+            .border_1()
+            .border_color(p.rule())
+            .rounded(crate::tokens::r(
+                sunrise_launcher_theme::glass::radius::MODAL,
+            ))
+            .shadow(crate::sheets::plate_shadow())
             .w(px(560.))
             .p(px(32.))
             .flex()
@@ -431,10 +454,10 @@ impl Render for Setup {
         self.wake(Duration::from_millis(500), cx);
         let t = self.theme;
         let viewport = window.viewport_size();
-        // The card's controls use the launcher's glass look and the player's accent, as the
-        // launcher draws them.
+        // The card's controls use the launcher's palette and glass look, as the launcher draws
+        // them.
+        paint::begin(&t);
         glass_ui::set_on(t.glass);
-        glass_ui::set_light(!t.dark);
         glass_ui::set_look(t.look);
         let size = (f32::from(viewport.width), f32::from(viewport.height));
         let scale = window.scale_factor();

@@ -272,7 +272,7 @@ fn label() -> Div {
 #[cfg(target_os = "windows")]
 pub fn render(theme: &Theme, window: &mut Window, cx: &mut App) -> Option<Div> {
     use crate::{mark, paint::palette};
-    use gpui::{div, prelude::*, px};
+    use gpui::{div, prelude::*, px, rgb};
 
     let controls = controls(theme, window, cx)?;
     let bar = div()
@@ -283,7 +283,7 @@ pub fn render(theme: &Theme, window: &mut Window, cx: &mut App) -> Option<Div> {
         .h(px(SETUP_HEIGHT))
         .font_family(sunrise_launcher_theme::glass::FONT)
         .when_some(inset(window), |bar, inset| bar.pt(px(inset)).px(px(inset)))
-        .bg(palette().chrome_plate())
+        .bg(rgb(palette().chrome))
         .text_color(theme.muted)
         .border_b_1()
         .border_color(palette().rule())
@@ -448,7 +448,7 @@ pub fn apply_appearance(_: &Window, _: Appearance) {}
 mod windows {
     use super::*;
     use crate::blocks;
-    use crate::glass_ui::{color, hover_edge, white};
+    use crate::glass_ui::{color, white};
     use gpui::{div, prelude::*, px, Hsla, SharedString, Stateful, WindowControlArea};
 
     /// How far the bar sits in from the window's edges, where the native resize edges are.
@@ -551,7 +551,11 @@ mod windows {
                 },
             )
         } else {
-            hover_edge(&id, RADIUS, 0.10, false)
+            crate::hover_fade(
+                &id,
+                || div().absolute().inset_0().rounded(crate::tokens::r(RADIUS)),
+                |d, t| d.bg(white(0.10 * t)),
+            )
         };
         let el = div()
             .id(id.clone())

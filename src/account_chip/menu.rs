@@ -75,6 +75,39 @@ pub(crate) fn card() -> Div {
 }
 
 impl Launcher {
+    /// The pointer entered `uuid`'s row: open its submenu and cancel any pending close.
+    fn row_enter(&mut self, uuid: &str, cx: &mut Context<Self>) {
+        self.account_menu.row_hovered = Some(uuid.to_owned());
+        self.sub_enter(uuid, cx);
+    }
+
+    /// The pointer left `uuid`'s row: only schedule a close if neither a row nor the submenu is
+    /// still hovered (GPUI can deliver the new row's enter before the old row's leave).
+    fn row_leave(&mut self, uuid: &str, cx: &mut Context<Self>) {
+        if self.account_menu.row_hovered.as_deref() == Some(uuid) {
+            self.account_menu.row_hovered = None;
+        }
+        if self.account_menu.row_hovered.is_none() && self.account_menu.sub_hovered.is_none() {
+            self.sub_leave(cx);
+        }
+    }
+
+    /// The pointer entered `uuid`'s submenu.
+    fn submenu_enter(&mut self, uuid: &str, cx: &mut Context<Self>) {
+        self.account_menu.sub_hovered = Some(uuid.to_owned());
+        self.sub_enter(uuid, cx);
+    }
+
+    /// The pointer left `uuid`'s submenu.
+    fn submenu_leave(&mut self, uuid: &str, cx: &mut Context<Self>) {
+        if self.account_menu.sub_hovered.as_deref() == Some(uuid) {
+            self.account_menu.sub_hovered = None;
+        }
+        if self.account_menu.row_hovered.is_none() && self.account_menu.sub_hovered.is_none() {
+            self.sub_leave(cx);
+        }
+    }
+
     /// The pointer is on `uuid`'s row or on its submenu: that submenu is open, and no close timer
     /// still running may shut it.
     fn sub_enter(&mut self, uuid: &str, cx: &mut Context<Self>) {
@@ -88,20 +121,26 @@ impl Launcher {
     /// The pointer is on a row that has no submenu: the open one goes at once.
     fn sub_close_now(&mut self, cx: &mut Context<Self>) {
         self.account_menu.leaves += 1;
+        self.account_menu.row_hovered = None;
+        self.account_menu.sub_hovered = None;
         if self.account_menu.sub.take().is_some() {
             cx.notify();
         }
     }
 
-    /// The pointer left the row or the submenu: it closes after a short while, unless the pointer
-    /// has come back to either by then.
+    /// The pointer left both the row and the submenu: it closes after a short while, unless the
+    /// pointer has come back to either by then.
     fn sub_leave(&mut self, cx: &mut Context<Self>) {
         self.account_menu.leaves += 1;
         let mine = self.account_menu.leaves;
         cx.spawn(async move |this, cx| {
             cx.background_executor().timer(LEAVE_DELAY).await;
             let _ = this.update(cx, |this, cx| {
-                if this.account_menu.leaves == mine && this.account_menu.sub.take().is_some() {
+                if this.account_menu.leaves == mine
+                    && this.account_menu.row_hovered.is_none()
+                    && this.account_menu.sub_hovered.is_none()
+                    && this.account_menu.sub.take().is_some()
+                {
                     cx.notify();
                 }
             });
@@ -192,9 +231,9 @@ impl Launcher {
             .child(main)
             .on_hover(cx.listener(move |this, hovered: &bool, _, cx| {
                 if *hovered {
-                    this.sub_enter(&enter, cx);
+                    this.row_enter(&enter, cx);
                 } else {
-                    this.sub_leave(cx);
+                    this.row_leave(&enter, cx);
                 }
             }))
     }
@@ -242,9 +281,9 @@ impl Launcher {
                 let uuid = uuid.clone();
                 move |this, hovered: &bool, _, cx| {
                     if *hovered {
-                        this.sub_enter(&uuid, cx);
+                        this.submenu_enter(&uuid, cx);
                     } else {
-                        this.sub_leave(cx);
+                        this.submenu_leave(&uuid, cx);
                     }
                 }
             }))
@@ -262,6 +301,8 @@ impl Launcher {
     pub(crate) fn account_menu(&mut self, cx: &mut Context<Self>) -> Option<Stateful<Div>> {
         if !shows(self.ui.sheet, self.sign_in_screen.open) {
             self.account_menu.sub = None;
+            self.account_menu.row_hovered = None;
+            self.account_menu.sub_hovered = None;
             return None;
         }
         let (top, right) = place(self.account_menu.chip.get(), self.window_width);

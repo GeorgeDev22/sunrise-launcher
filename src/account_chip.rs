@@ -44,6 +44,10 @@ pub(crate) struct Menu {
     rows: Rc<RefCell<HashMap<String, Bounds<Pixels>>>>,
     /// The account whose submenu is open.
     pub(crate) sub: Option<String>,
+    /// The account row currently under the pointer, if any.
+    row_hovered: Option<String>,
+    /// The account submenu currently under the pointer, if any.
+    sub_hovered: Option<String>,
     /// Counts the pointer's comings and goings, so a close timer started by a leave does nothing
     /// when the pointer has come back since.
     leaves: u64,

@@ -504,13 +504,13 @@ impl Launcher {
     }
 
     pub(crate) fn switch_profile(&mut self, instance: &Instance, cx: &mut Context<Self>) {
-        if self.profile_lock().is_some() {
-            return;
-        }
-        if !self
+        let same = self
             .selected_instance()
-            .is_some_and(|i| i.id == instance.id)
-        {
+            .is_some_and(|i| i.id == instance.id);
+        if !same {
+            if self.profile_lock().is_some() {
+                return;
+            }
             self.select_instance(instance);
             self.clear_profile_notices();
         }
@@ -917,11 +917,17 @@ impl Launcher {
     ) -> Stateful<Div> {
         let on = current && look.on_home;
         let labelled = look.open > 0.;
+        // The already-selected profile stays enabled while profiles are locked so clicking it
+        // still returns to Home from Settings, Discover or Skins without switching profiles.
+        let row_look = Look {
+            lock: if current { None } else { look.lock },
+            ..look
+        };
         let mut button = profile_button(
             ElementId::named_usize("sidebar-profile", n),
             i.name.clone(),
             on,
-            look,
+            row_look,
         )
         .child(
             icon_slot(self.profile_mark_from(i, mark_size(look.open), MARK_OPEN))
@@ -945,7 +951,7 @@ impl Launcher {
         if (i.kind == Kind::Own || more) && !self.location_unavailable {
             button = menu_target(button, i, self.ui.profile_rows.clone(), cx);
         }
-        if look.lock.is_none() {
+        if row_look.lock.is_none() {
             let pick = i.clone();
             button = button.on_click(cx.listener(move |this, _, _, cx| {
                 this.switch_profile(&pick, cx);
