@@ -354,7 +354,7 @@ impl Client<'_> {
                     // Verify both the old resources and the preparer before replacing them.
                     old.verify_binaries()?;
                     old.resources
-                        .verify(old.base())
+                        .verify_full(old.base())
                         .map_err(StartError::Snapshot)?;
                     progress(Progress::Prepare);
                     Some(super::Resources::for_play_with(

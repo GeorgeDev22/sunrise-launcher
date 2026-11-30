@@ -830,7 +830,7 @@ impl FirstAttempt<'_> {
         if !prepared.proven_by_seal {
             prepared
                 .resources
-                .verify(self.base())
+                .verify_full(self.base())
                 .map_err(super::StartError::Snapshot)?;
         }
         let _references = ReferencePublication::begin(&self.home)?;

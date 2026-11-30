@@ -489,6 +489,10 @@ impl Edit<'_> {
             Basis::First(first) => Some(Resources::capture(first.base(), &first.stage)?),
             Basis::Active(..) | Basis::Pending(_) | Basis::Switch { .. } => None,
         };
+        // An edit on the live build keeps its resources snapshot, which `begin_edit` hashed
+        // under this profile's reservation, and Play hashes it again at the handoff. Hashing
+        // it twice more here cost a Windows player over a minute per mod change (#701).
+        let keeps_resources = matches!(self.basis, Basis::Active(..));
         let _manifest = game_lock(&self.home)?;
         crate::managed_play::recover_game_install(&self.home)?;
         let _references = ReferencePublication::begin(&self.home)?;
@@ -498,7 +502,7 @@ impl Edit<'_> {
         let (mut active, stage) = match self.basis {
             Basis::Pending(_) => return Err(unsettled!()),
             Basis::Active(old, stage) => {
-                old.verify_artifacts()?;
+                old.verify_binaries()?;
                 let active = Active::capture(
                     old.base(),
                     &proof.tag,
@@ -591,7 +595,11 @@ impl Edit<'_> {
         let result = stage.seal(pointer, &files)?.publish_observed(
             || {
                 authorization = Some(authorize()?);
-                active.verify_artifacts()?;
+                if keeps_resources {
+                    active.verify_binaries()?;
+                } else {
+                    active.verify_artifacts()?;
+                }
                 if inputs(&self.home)? != self.before || inputs(&proof.candidate)? != proof.inputs {
                     return Err(unsettled!());
                 }

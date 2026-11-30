@@ -909,7 +909,7 @@ impl Active {
 }
 
 #[cfg(test)]
-pub(crate) use resources::FULL_VERIFICATIONS;
+pub(crate) use resources::{FAST_VERIFICATIONS, FULL_VERIFICATIONS};
 
 fn capture_mod_locks(home: &Path) -> Result<Vec<ModLock>, String> {
     let path = home.join(sunrise_launcher_smod::index::browser_state::MANIFEST);
