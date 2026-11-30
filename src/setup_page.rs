@@ -19,12 +19,12 @@ use sunrise_launcher::i18n::{self, tr};
 use sunrise_launcher::installer::{self, Mode, Options, Step};
 
 /// Text in one of the night's type steps (`night::TYPE`), at its own weight.
-fn text(step: theme::Step, color: Hsla) -> Div {
+fn text(step: sunrise_launcher_theme::Step, color: Hsla) -> Div {
     div()
         .font_family(if step.px >= night::DISPLAY.px {
-            theme::DISPLAY_FONT
+            night::DISPLAY_FONT
         } else {
-            theme::FONT
+            night::FONT
         })
         .font_weight(FontWeight(step.weight as f32))
         .text_size(px(step.px))
