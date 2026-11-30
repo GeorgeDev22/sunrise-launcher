@@ -598,7 +598,7 @@ pub fn remove_mods(
     let edit = profile
         .begin_edit_cancellable(
             choose,
-            |f| (hooks.progress)(InstallProgress::Downloading(f)),
+            |phase| (hooks.progress)(phase.into()),
             hooks.cancellation,
         )
         .map_err(|error| super::stopped_or(hooks.cancellation, error))?;

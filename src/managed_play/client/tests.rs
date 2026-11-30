@@ -1385,29 +1385,26 @@ fi
     fs::write(&program, client_bytes).unwrap();
     assert_eq!(intact(&mut profile), advanced);
 
-    // Saved image evidence covers both the preparer and the archive receipt.
+    // An unchanged profile checks its saved image evidence at handoff. A changed receipt or
+    // preparer refuses the child before hashing the prepared files.
     let archive = build.join(super::super::Artifact::ARCHIVE_RECEIPT);
     let receipt = fs::read(&archive).unwrap();
     let mut wrong_receipt: serde_json::Value = serde_json::from_slice(&receipt).unwrap();
     wrong_receipt["archive"] = json!("b".repeat(64));
     fs::write(&archive, serde_json::to_vec(&wrong_receipt).unwrap()).unwrap();
-    let error = ready(&mut profile).unwrap_err();
-    assert!(
-        matches!(&error, StartError::Native(native_mods::Failed::Other(detail), None)
-            if detail.contains("managed_play/artifact.rs:")),
-        "{error:?}"
-    );
-    assert_eq!(FULL_VERIFICATIONS.take(), 0);
+    let (active, before_handoff, proof) = ready(&mut profile).unwrap();
+    assert_eq!(before_handoff, 0);
+    let (result, at_handoff) = handoff(&profile, &active, proof);
+    assert!(result.unwrap_err().contains("managed_play/artifact.rs:"));
+    assert_eq!((spawned.get(), at_handoff), (false, 0));
     fs::write(&archive, receipt).unwrap();
     let preparer = build.join(crate::preparer::BINARY);
     fs::write(&preparer, b"not the saved preparer").unwrap();
-    let error = ready(&mut profile).unwrap_err();
-    assert!(
-        matches!(&error, StartError::Native(native_mods::Failed::Other(detail), None)
-            if detail.contains("managed_play/artifact.rs:")),
-        "{error:?}"
-    );
-    assert_eq!(FULL_VERIFICATIONS.take(), 0);
+    let (active, before_handoff, proof) = ready(&mut profile).unwrap();
+    assert_eq!(before_handoff, 0);
+    let (result, at_handoff) = handoff(&profile, &active, proof);
+    assert!(result.unwrap_err().contains("managed_play/artifact.rs:"));
+    assert_eq!((spawned.get(), at_handoff), (false, 0));
     fs::remove_file(&preparer).unwrap();
     assert_eq!(profile.active().unwrap(), Some(advanced.clone()));
 

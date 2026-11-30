@@ -93,7 +93,7 @@ pub(crate) fn switch_provider_v2_with(
     let edit = profile
         .begin_edit_cancellable(
             choose,
-            |f| (hooks.install.install.progress)(InstallProgress::Downloading(f)),
+            |phase| (hooks.install.install.progress)(phase.into()),
             Some(cancelled),
         )
         .map_err(|error| stopped_or(Some(cancelled), error))?;

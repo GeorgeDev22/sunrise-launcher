@@ -1,12 +1,12 @@
 //! The profile page's banner: the profile's mark, name and build line, Play, Profile settings and
-//! the cat's lane beside them. Under it: a build under way, and what the profile's state asks of
-//! the player (a problem, a held update, an update).
+//! the cat's lane beside them. Under it: what the profile's state asks of the player (a problem,
+//! a held update, an update).
 use super::*;
 use crate::home_fit::Fit;
 use crate::launch_state::{Act, Main, View};
 use crate::sheets::Sheet;
 use crate::widgets::button::{button, icon_button_opening, Look, Size, Style};
-use crate::widgets::feedback::{banner_button, progress, Banner, Tone};
+use crate::widgets::feedback::{banner_button, Banner, Tone};
 use gpui::rgb;
 use sunrise_launcher::backend::HeaderAlign;
 
@@ -33,7 +33,7 @@ const GROUND_TOP_RIGHT: f32 = 187.2;
 /// art, and a wide banner crops its bottom part away (at 1190 px wide, 12 px of the art's 208
 /// are gone from the bottom, leaving a strip of 5 to 11 px), so its depth is worked out for the
 /// banner's width rather than fixed. It follows the strip's slope at `x`. A banner taller than
-/// 208 (a build under way, a notice) scales the art further and is not accounted for.
+/// 208 (for example, with a notice) scales the art further and is not accounted for.
 fn ground_height(banner_width: f32, x: f32) -> f32 {
     let scale = (banner_width / ART_WIDTH).max(1.);
     let art_x = ((x + (ART_WIDTH * scale - banner_width) / 2.) / scale).clamp(0., ART_WIDTH);
@@ -106,7 +106,7 @@ impl Launcher {
     /// The banner (Figma "Profile · …"): the scenery across it, washed with the panel where the
     /// header stands; the mark and name, the play time, then Play and Profile settings with the
     /// build under them, placed as the player's header alignment says, and the cat's lane beside
-    /// them. Under the banner: a build under way and what the profile says.
+    /// them. Under the banner: what the profile says.
     fn profile_banner(
         &mut self,
         instance: &instances::Instance,
@@ -189,6 +189,7 @@ impl Launcher {
         let art = self.ui.home.art.take();
         let panel = palette().background;
         div()
+            .debug_selector(|| "home-profile-banner".into())
             .relative()
             .w_full()
             .overflow_hidden()
@@ -217,7 +218,6 @@ impl Launcher {
                     .min_h(px(BANNER_HEIGHT))
                     .child(place(identity))
                     .child(place(actions))
-                    .children(self.build_progress(view, cx))
                     .children(self.says(instance, view, false, cx)),
             )
             .child(ground)
@@ -450,7 +450,9 @@ impl Launcher {
             view.main,
             Main::Play | Main::BuildAndPlay | Main::SignIn | Main::Install
         );
-        let look = Look::new(Style::Primary, Size::Medium).disabled(!view.enabled);
+        let queued = matches!(view.main, Main::RegistryInstall(..)) && self.registry_play_queued();
+        let enabled = view.enabled && !queued;
+        let look = Look::new(Style::Primary, Size::Medium).disabled(!enabled);
         // Figma: the play glyph before the label, while Play (or Sign in & play) is what it does.
         // Signed out, the button says Sign in, with the account's glyph.
         let signing_in = view.main == Main::SignIn;
@@ -468,6 +470,11 @@ impl Launcher {
         } else {
             view.main.label()
         };
+        let label = match view.main {
+            Main::RegistryInstall(..) if queued => tr("Play queued").into(),
+            Main::RegistryInstall(_, true) => tr("Play after install").into(),
+            _ => label,
+        };
         let play = button("alt-play", label, look)
             .h(px(tokens::PLAY))
             .min_w(px(if compact { 132. } else { PLAY_WIDTH }))
@@ -481,7 +488,7 @@ impl Launcher {
                     .or_else(|| view.blocked.map(SharedString::from)),
                 |d, text| d.tooltip(crate::glass_ui::tip(text)),
             );
-        if view.enabled {
+        if enabled {
             play.on_click(cx.listener(move |this, _, _, cx| {
                 this.cat_off_play();
                 // Signed out, Play opens the sign-in and nothing more: the sign-in stands alone,
@@ -530,36 +537,6 @@ impl Launcher {
             }
             cx.notify();
         }))
-    }
-
-    /// While native mods build: the build's line and bar (a press opens the build window) and
-    /// its Stop.
-    fn build_progress(&mut self, view: &View, cx: &mut Context<Self>) -> Option<Div> {
-        if view.act != Some(Act::StopBuild) {
-            return None;
-        }
-        let run = self.build_here().filter(|run| run.running())?;
-        let fraction = run.fraction();
-        let value = format!("{:.0}%", 100. * fraction);
-        let bar = div()
-            .id("alt-build-open")
-            .flex_1()
-            .min_w_0()
-            .cursor_pointer()
-            .tooltip(crate::glass_ui::tip(tr("Show the build")))
-            .child(progress(run.line(), Some(value.into()), Some(fraction)))
-            .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
-                this.build_all();
-                cx.notify();
-            }));
-        Some(
-            div()
-                .flex()
-                .items_center()
-                .gap(px(12.))
-                .child(bar)
-                .children(view.act.clone().map(|act| act_button(act, cx))),
-        )
     }
 
     /// What the profile says under the banner when no state banner says it: a build's outcome,
@@ -865,7 +842,6 @@ fn profile_state(
 /// accent; the rest are secondary.
 fn act_button(act: Act, cx: &mut Context<Launcher>) -> Stateful<Div> {
     let (id, style) = match act {
-        Act::StopBuild => ("alt-build-stop", Style::Secondary),
         Act::Update => ("alt-update", Style::Primary),
         Act::SignIn => ("alt-sign-in", Style::Primary),
         _ => ("alt-fix", Style::Secondary),

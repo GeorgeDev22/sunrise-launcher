@@ -50,7 +50,7 @@ impl Profile {
     pub(crate) fn begin_edit_cancellable(
         &mut self,
         choose: impl FnOnce() -> Result<FirstBuild, String>,
-        download: impl Fn(f32),
+        download: impl Fn(backend::InstallPhase),
         stop: Option<&native_mods::Cancellation>,
     ) -> Result<Edit<'_>, String> {
         if let Some(stop) = stop {
@@ -72,7 +72,7 @@ impl Profile {
                 let first = if self.0.has_bootstrap()? {
                     // An interrupted Play already accepted this build; honor it.
                     drop(manifest);
-                    self.begin_first_cancellable(choose, download, stop)?
+                    self.begin_first_with_phases(choose, download, stop)?
                 } else {
                     let choice = choose()?;
                     self.first_for_install(&home, manifest, before, choice, download, stop)?
@@ -100,7 +100,7 @@ impl Profile {
         manifest: HomeLockGuard,
         before: [u8; 32],
         choice: FirstBuild,
-        download: impl Fn(f32),
+        download: impl Fn(backend::InstallPhase),
         stop: Option<&native_mods::Cancellation>,
     ) -> Result<FirstAttempt<'_>, FirstPlayError> {
         let proof = match &choice.selection {

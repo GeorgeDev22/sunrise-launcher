@@ -154,8 +154,8 @@ pub use registry_install::{
     PastedSource, PlannedV2Release, PreparedSource, ProviderCandidate, ProviderChoiceNeeded,
     ProviderConflict, ProviderSwitchPreview, PublisherChangeQuestion, SourceDependency,
     SourceError, SourceHooks, SourceProof, SourceRequest, SwitchDecision, SwitchHooks,
-    SwitchPolicy, SwitchQuestion, Switched, Target, UpdateRequest, V2AffectedDependent, V2Hooks,
-    V2InstallOptions, V2Ownership, V2Plan, V2ProviderSwitchHooks, V2SwitchHooks,
+    SwitchPolicy, SwitchQuestion, Switched, Target, UpdateRequest, V2AffectedDependent, V2Detail,
+    V2Hooks, V2InstallOptions, V2Ownership, V2Plan, V2ProviderSwitchHooks, V2SwitchHooks,
 };
 #[cfg(test)]
 mod tests;

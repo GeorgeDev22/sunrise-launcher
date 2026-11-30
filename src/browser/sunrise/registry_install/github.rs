@@ -201,7 +201,7 @@ pub(super) fn edit_github(
     let edit = profile
         .begin_edit_cancellable(
             choose,
-            |f| (hooks.progress)(InstallProgress::Downloading(f)),
+            |phase| (hooks.progress)(phase.into()),
             Some(cancellation),
         )
         .map_err(|error| stopped_or(Some(cancellation), error))?;

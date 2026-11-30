@@ -845,7 +845,6 @@ impl Launcher {
                     lines,
                     true,
                 ));
-                self.open_sheet(crate::sheets::Sheet::ModBuild);
             }
             Msg::ManagedBuildLog(output) => {
                 if let Some(run) = self.mods_state.build.as_mut().filter(|run| run.for_play) {
@@ -875,6 +874,13 @@ impl Launcher {
                                 run, error, cancelled,
                             );
                     }
+                }
+                if captured_build_error
+                    && !close_build_sheet
+                    && self.ui.sheet.is_none()
+                    && self.ui.page == crate::frame::Page::Home
+                {
+                    self.open_sheet(crate::sheets::Sheet::ModBuild);
                 }
                 if close_build_sheet && self.ui.sheet == Some(crate::sheets::Sheet::ModBuild) {
                     self.close_sheet();

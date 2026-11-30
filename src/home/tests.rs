@@ -174,3 +174,92 @@ fn profile_options_leaves_when_the_profile_menu_opens() {
         Sheet::ProfileMenu,
     );
 }
+
+#[cfg(debug_assertions)]
+#[test]
+fn a_running_build_can_copy_output_and_keep_building_off_home() {
+    if scratch_child("a_running_build_can_copy_output_and_keep_building_off_home").is_none() {
+        return;
+    }
+    const OUTPUT: &str = "Compiling villagefolk v1.0.4\nFinished building villagefolk";
+    let mut app = gpui::TestAppContext::single();
+    let (shell, cx) = app.add_window_view(crate::window_root::Shell::new_for_test);
+    let launcher = shell.read_with(cx, |shell, _| shell.launcher());
+    launcher.update(cx, |launcher, cx| {
+        launcher.settings.reduce_motion = Some(true);
+        cx.notify();
+    });
+    cx.simulate_resize(gpui::size(px(1280.), px(800.)));
+    cx.run_until_parked();
+    let banner = cx.debug_bounds("home-profile-banner").unwrap();
+    launcher.update(cx, |launcher, cx| {
+        let mut run = crate::mods::build_run::Run::start(
+            "main".into(),
+            "Sunrise".into(),
+            "Nightly".into(),
+            Vec::new(),
+            true,
+        );
+        run.output_open = true;
+        run.output = Some(OUTPUT.into());
+        launcher.mods_state.build = Some(run);
+        launcher.native_step = Some("Building".into());
+        launcher.starting_client = Some("nightly-2026-11-20-9425651".into());
+        launcher.native_cancellation = Some(Default::default());
+        cx.notify();
+    });
+    cx.run_until_parked();
+    cx.executor()
+        .advance_clock(std::time::Duration::from_millis(250));
+    cx.run_until_parked();
+    assert_eq!(
+        cx.debug_bounds("home-profile-banner").unwrap().size.height,
+        banner.size.height,
+        "the banner doesn't add its own progress row"
+    );
+    let details = cx.debug_bounds("job-open-0-Details").unwrap();
+    let stop = cx.debug_bounds("job-stop-0").unwrap();
+    assert_eq!(details.center().y, stop.center().y);
+    assert!(details.center().x < stop.center().x);
+
+    cx.simulate_resize(gpui::size(px(800.), px(600.)));
+    cx.run_until_parked();
+    let details = cx.debug_bounds("job-open-0-Details").unwrap();
+    let stop = cx.debug_bounds("job-stop-0").unwrap();
+    assert_eq!(details.center().y, stop.center().y);
+    assert!(details.center().x < stop.center().x);
+    cx.simulate_mouse_move(details.center(), None, gpui::Modifiers::none());
+    cx.simulate_click(details.center(), gpui::Modifiers::none());
+    cx.run_until_parked();
+    assert_eq!(
+        launcher.read_with(cx, |l, _| l.ui.sheet),
+        Some(Sheet::ModBuild)
+    );
+    cx.executor()
+        .advance_clock(std::time::Duration::from_millis(250));
+    cx.run_until_parked();
+    let copy = cx
+        .debug_bounds("copy-live-build-output-copy-button")
+        .unwrap();
+    cx.simulate_click(copy.center(), gpui::Modifiers::none());
+    assert_eq!(
+        cx.read_from_clipboard().unwrap().text().as_deref(),
+        Some(OUTPUT)
+    );
+
+    launcher.update(cx, |launcher, cx| {
+        launcher.close_sheet();
+        launcher.navigate(crate::frame::Page::Settings);
+        cx.notify();
+        assert_eq!(launcher.ui.page, crate::frame::Page::Settings);
+        assert!(launcher.mods_state.build.as_ref().unwrap().running());
+    });
+    cx.run_until_parked();
+    let stop = cx.debug_bounds("job-stop-0").unwrap();
+    cx.simulate_mouse_move(stop.center(), None, gpui::Modifiers::none());
+    cx.simulate_click(stop.center(), gpui::Modifiers::none());
+    launcher.read_with(cx, |launcher, _| {
+        assert!(launcher.native_cancellation.as_ref().unwrap().is_stopped());
+        assert!(launcher.mods_state.build.as_ref().unwrap().stop_requested);
+    });
+}

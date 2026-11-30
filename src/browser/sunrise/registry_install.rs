@@ -37,8 +37,8 @@ pub use v2::{
     mods_fit_by_build_v2, plan_v2_install, plan_v2_update, switch_build_v2, switch_fit_blockers_v2,
     switch_profile_build_v2, switch_provider_v2, turn_off_revoked_v2, update_registry_v2, Blocker,
     FitIssue, InstalledV2Mod, PlannedV2Release, ProviderCandidate, ProviderChoiceNeeded,
-    ProviderConflict, ProviderSwitchPreview, PublisherChangeQuestion, V2AffectedDependent, V2Hooks,
-    V2InstallOptions, V2Ownership, V2Plan, V2ProviderSwitchHooks, V2SwitchHooks,
+    ProviderConflict, ProviderSwitchPreview, PublisherChangeQuestion, V2AffectedDependent,
+    V2Detail, V2Hooks, V2InstallOptions, V2Ownership, V2Plan, V2ProviderSwitchHooks, V2SwitchHooks,
 };
 
 // Advisory only. Never use these in place of a fresh, admitted worker proof. Key by the

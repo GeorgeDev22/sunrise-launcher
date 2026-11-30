@@ -77,7 +77,8 @@ impl Launcher {
 }
 
 /// The build `instance`'s saved choice names when it differs from `base`, the one it plays.
-/// A pin names its build. Following a channel the played build isn't on names that channel's
+/// A game pin names its build. Legacy native pins select a derived executable and cannot
+/// request a game build switch once there is a committed base. Following a channel the played build isn't on names that channel's
 /// newest build (`newest`); following the channel it is on is the update offer's business,
 /// not a pending choice, and a played build of no known channel never counts as different.
 fn pending_choice(
@@ -89,7 +90,7 @@ fn pending_choice(
         return None;
     }
     match &instance.version {
-        Some(pin) => (pin != base).then(|| pin.clone()),
+        Some(pin) => (pin != base && !native_mods::is_native(pin)).then(|| pin.clone()),
         None => {
             let on = Channel::of_build(base)?;
             if on == instance.channel {
@@ -511,6 +512,14 @@ mod tests {
             None
         );
         assert_eq!(pending(&home_profile("b", Channel::Dev, None)), None);
+        assert_eq!(
+            pending(&home_profile(
+                "native",
+                Channel::Stable,
+                Some("native-aaaaaaa-123456789abc")
+            )),
+            None
+        );
         // Another pin, or another channel (its newest build): that is pending.
         let other = "dev-2026-11-20-ccccccc";
         assert_eq!(

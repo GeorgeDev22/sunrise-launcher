@@ -294,18 +294,14 @@ impl GameDownload {
         tag: &str,
         proof: &GameProof,
         stop: Option<&crate::native_mods::Cancellation>,
-        progress: impl Fn(f32),
+        progress: impl Fn(InstallPhase),
     ) -> Result<(), String> {
         let outcome = self.publish_cancellable(
             tag,
             proof,
             InstallIntent::Exact,
             stop,
-            |phase| {
-                if let InstallPhase::Downloading(fraction) = phase {
-                    progress(fraction);
-                }
-            },
+            progress,
             crate::signed::asset_url,
         )?;
         if let Some(warning) = outcome.receipt_warning() {

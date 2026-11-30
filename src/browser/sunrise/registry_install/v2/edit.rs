@@ -146,7 +146,7 @@ fn v2_edit_with(
     let edit = profile
         .begin_edit_cancellable(
             choose,
-            |f| (hooks.install.progress)(InstallProgress::Downloading(f)),
+            |phase| (hooks.install.progress)(phase.into()),
             Some(cancelled),
         )
         .map_err(|error| stopped_or(Some(cancelled), error))?;
@@ -190,13 +190,18 @@ fn v2_edit_with(
     let mut replacements: Vec<(String, String)> = Vec::new();
     let mut retired_holds: BTreeSet<String> = BTreeSet::new();
 
+    (hooks.install.progress)(InstallProgress::Downloading(0.));
     for (slot_idx, step) in plan.steps.iter().enumerate() {
         // Stop between releases: nothing staged so far is published, and the candidate is
         // dropped with the edit.
         cancelled.check().map_err(|_| InstallError::Cancelled)?;
-        (hooks.install.progress)(InstallProgress::Downloading(
-            slot_idx as f32 / plan.steps.len().max(1) as f32,
-        ));
+        if let Some(detail) = hooks.detail {
+            detail(V2Detail::Download {
+                name: step.name.clone(),
+                version: step.version.clone(),
+                size: step.size,
+            });
+        }
         let (mut entry, pin) = stage_and_verify_v2_release(
             &index,
             next.path(),
@@ -243,6 +248,9 @@ fn v2_edit_with(
         }
         entries.insert(step.mod_id.clone(), entry);
         pending_pins.push(pin);
+        (hooks.install.progress)(InstallProgress::Downloading(
+            (slot_idx + 1) as f32 / plan.steps.len() as f32,
+        ));
     }
     doc.write(next.path())?;
     // The releases are in: what follows checks them and fetches their original jars, so it says
@@ -282,35 +290,20 @@ fn v2_edit_with(
         .map_err(|error| stopped_or(Some(cancelled), InstallError::Download(error.to_string())))?;
     cancelled.check().map_err(|_| InstallError::Cancelled)?;
 
-    (hooks.install.progress)(InstallProgress::Preparing);
-    edit.prepare_first_cancellable(
-        &super::preparation_line(hooks.install.progress),
-        Some(cancelled),
-    )
-    .map_err(|error| stopped_or(Some(cancelled), InstallError::Unproved(error)))?;
-    let proof = match prove_edit(&edit, next.path(), target, cancelled, &hooks.install) {
-        Ok(proof) => proof,
-        Err(native_mods::Failed::Mods {
-            left,
-            error,
-            compiling: false,
-            ..
-        }) => {
-            for failed in &left {
-                if matches!(failed.why, native_mods::Why::Unfit(_)) {
-                    if let Some(step) = plan.steps.iter().find(|step| {
-                        step.kind == V2Kind::NativeMod
-                            && step.mod_id == failed.id
-                            && step.version == failed.version
-                    }) {
-                        remember_unfit_sha256(&base_build, &step.sha256);
-                    }
-                }
-            }
-            return Err(InstallError::Unproved(error));
-        }
-        Err(_) if cancelled.is_stopped() => return Err(InstallError::Cancelled),
-        Err(error) => return Err(InstallError::Unproved(error.to_string())),
+    let pending = options.defer_additions
+        && matches!(&action, V2Action::Install(_))
+        && replacements.is_empty();
+    let proof = if pending {
+        None
+    } else {
+        Some(prove_v2_edit(
+            &edit,
+            next.path(),
+            target,
+            cancelled,
+            &hooks,
+            &plan,
+        )?)
     };
 
     // World impact review for updates (or guard against unexpected replacements on Install).
@@ -368,7 +361,12 @@ fn v2_edit_with(
     // install cleanly instead of failing after the mods are already live.
     commit_pending_pins(&pin_dir, &pending_pins).map_err(InstallError::Unproved)?;
     let authorize = || mutations::bind_worlds(target.home(), &suspect, &reviewed_worlds);
-    edit.publish_install(proof, cancelled, &retired_holds, authorize)?;
+    if let Some(proof) = proof {
+        edit.publish_install(proof, cancelled, &retired_holds, authorize)?;
+    } else {
+        let checked_inputs = managed_play::inputs(next.path())?;
+        edit.publish_pending(next.path(), checked_inputs, cancelled, authorize)?;
+    }
 
     let mut result = InstalledBatch::default();
     for (id, entry) in entries {
@@ -381,4 +379,53 @@ fn v2_edit_with(
         }
     }
     Ok(result)
+}
+
+fn prove_v2_edit(
+    edit: &managed_play::Edit<'_>,
+    candidate: &Path,
+    target: &Target,
+    cancelled: &native_mods::Cancellation,
+    hooks: &V2Hooks<'_>,
+    plan: &V2Plan,
+) -> Result<managed_play::CandidateImage, InstallError> {
+    let progress = hooks.install.progress;
+    let log = |output| {
+        if let Some(detail) = hooks.detail {
+            detail(V2Detail::BuildLog(output));
+        }
+    };
+    progress(InstallProgress::Preparing);
+    edit.prepare_first_cancellable(&super::preparation_line(progress), Some(cancelled))
+        .map_err(|error| stopped_or(Some(cancelled), InstallError::Unproved(error)))?;
+    match edit.prove(
+        candidate,
+        target.native_profile(),
+        cancelled,
+        |step| super::super::build_progress(step, progress),
+        hooks.detail.map(|_| &log as &dyn Fn(Arc<str>)),
+    ) {
+        Ok(proof) => Ok(proof),
+        Err(native_mods::Failed::Mods {
+            left,
+            error,
+            compiling: false,
+            ..
+        }) => {
+            for failed in &left {
+                if matches!(failed.why, native_mods::Why::Unfit(_)) {
+                    if let Some(step) = plan.steps.iter().find(|step| {
+                        step.kind == V2Kind::NativeMod
+                            && step.mod_id == failed.id
+                            && step.version == failed.version
+                    }) {
+                        remember_unfit_sha256(edit.base(), &step.sha256);
+                    }
+                }
+            }
+            Err(InstallError::Unproved(error))
+        }
+        Err(_) if cancelled.is_stopped() => Err(InstallError::Cancelled),
+        Err(error) => Err(InstallError::Unproved(error.to_string())),
+    }
 }

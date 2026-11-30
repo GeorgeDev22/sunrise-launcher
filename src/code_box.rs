@@ -88,8 +88,11 @@ pub(crate) fn copy_button(id: SharedString, whole: String) -> impl IntoElement {
     } else {
         Hsla::from(rgb(palette().divider)).opacity(0.0)
     };
+    let button_id = SharedString::from(format!("{id}-copy-button"));
+    let debug_id = button_id.clone();
     div()
-        .id(SharedString::from(format!("{id}-copy-button")))
+        .id(button_id)
+        .debug_selector(move || debug_id.to_string())
         .occlude()
         .absolute()
         .top(px(6.))

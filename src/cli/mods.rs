@@ -830,6 +830,7 @@ fn install_registry(
         sunrise::V2InstallOptions::default(),
         || sunrise_launcher::managed_play::headless_first(instance),
         sunrise::V2Hooks {
+            detail: None,
             install: sunrise::InstallHooks {
                 progress: &|step| {
                     if let sunrise::InstallProgress::Downloading(f) = step {
@@ -932,6 +933,7 @@ fn update_registry(
             sunrise::V2InstallOptions::default(),
             || sunrise_launcher::managed_play::headless_first(instance),
             sunrise::V2Hooks {
+                detail: None,
                 install: mutation_hooks(),
                 choose_provider: None,
                 confirm_publisher_change: None,

@@ -1,6 +1,6 @@
 //! What a registry card shows: its control, label, note, outcome, stage and ETA.
 use super::*;
-use crate::eta::{stage_fraction, stage_label};
+use crate::eta::stage_label;
 use crate::widgets::button::secondary;
 
 impl Launcher {
@@ -14,18 +14,8 @@ impl Launcher {
         button: impl FnOnce(String) -> AnyElement,
     ) -> Option<AnyElement> {
         match self.registry_card(id)? {
-            Card::Progress(stage) => Some(
-                div()
-                    .flex()
-                    .flex_col()
-                    .gap(px(4.))
-                    .child(button(stage_label(stage)))
-                    .children(
-                        stage_fraction(stage)
-                            .map(|fraction| crate::widgets::feedback::progress_bar(Some(fraction))),
-                    )
-                    .into_any_element(),
-            ),
+            // Keep the status on the card; the job strip draws the progress bar.
+            Card::Progress(stage) => Some(button(stage_label(stage))),
             Card::Waiting => Some(button(tr("Waiting to install…").into())),
             Card::Done(_) => None,
         }

@@ -89,6 +89,7 @@ pub(crate) enum JobAct {
     CancelSwitch(bool),
     CancelHorizonImport,
     ShowNativeBuild,
+    ShowModInstall,
     ShowSwitch(bool),
     ShowLauncherUpdate,
     ShowHorizonImport,
@@ -165,7 +166,13 @@ impl Launcher {
                 Some(stop) => stoppable(job, JobAct::StopPrepare, stop),
                 None => job,
             });
-        } else if self.starting_client.is_some() || self.play_admission.is_some() {
+        } else if (self.starting_client.is_some() || self.play_admission.is_some())
+            && !self
+                .mods_state
+                .build
+                .as_ref()
+                .is_some_and(|run| run.for_play && run.running() && self.native_step.is_some())
+        {
             let job = self.start_job();
             // Only the admitted worker holds a stop; a pack's older start has none.
             jobs.push(
@@ -203,14 +210,13 @@ impl Launcher {
         if let Some(activity) = self.source_activity() {
             let step = activity.progress;
             let publishing = step == InstallProgress::Publishing;
-            let job = Job::new(
-                "source",
-                trf(
-                    "Building {mods}",
-                    &[("mods", &crate::mods::names(activity.names))],
-                ),
-            )
-            .step(if activity.stopping {
+            let mods = crate::mods::names(activity.names);
+            let title = if activity.update {
+                trf("Updating {mods}", &[("mods", &mods)])
+            } else {
+                trf("Installing {mods}", &[("mods", &mods)])
+            };
+            let job = Job::new("source", title).step(if activity.stopping {
                 tr("Stopping…").into()
             } else {
                 step_name(step)
@@ -220,7 +226,7 @@ impl Launcher {
                 eta: (!publishing && !activity.stopping)
                     .then(|| self.registry_eta())
                     .flatten(),
-                ..job
+                ..job.show(JobAct::ShowModInstall)
             };
             jobs.push(if publishing {
                 job
@@ -238,6 +244,7 @@ impl Launcher {
                     step_name(stage)
                 })
             };
+            let job = job.show(JobAct::ShowModInstall);
             jobs.push(match stage {
                 InstallProgress::Publishing => job,
                 _ => job.stop(JobAct::StopRegistryInstall, stopping),
@@ -246,17 +253,18 @@ impl Launcher {
         if let Some(run) = (self.mods_state.build.as_ref())
             .filter(|run| run.running() && self.native_step.is_some())
         {
-            let job = Job::new("native", tr("Building your mods"))
-                .measured(run.fraction())
-                .stop(JobAct::StopNativeBuild, false)
-                .show(JobAct::ShowNativeBuild);
-            jobs.push(match run.at() {
-                Some((at, total)) => job.step(trf(
-                    "{done} of {total}",
-                    &[("done", &at.to_string()), ("total", &total.to_string())],
-                )),
-                None => job,
-            });
+            let step = if run.stop_requested {
+                tr("Stopping…").to_owned()
+            } else {
+                run.step.clone()
+            };
+            jobs.push(
+                Job::new("native", tr("Building your mods"))
+                    .step(step)
+                    .measured(run.fraction())
+                    .stop(JobAct::StopNativeBuild, run.stop_requested)
+                    .show(JobAct::ShowNativeBuild),
+            );
         }
         if let Some((line, fraction)) = self.mods_change() {
             let job = Job::new("mods", line);
@@ -414,7 +422,8 @@ impl Launcher {
             JobAct::CancelSwitch(true) => self.cancel_switch(),
             JobAct::CancelSwitch(false) => self.cancel_provider_switch(),
             JobAct::CancelHorizonImport => self.cancel_horizon_import(),
-            JobAct::ShowNativeBuild => self.build_all(),
+            JobAct::ShowNativeBuild => self.open_sheet(crate::sheets::Sheet::ModBuild),
+            JobAct::ShowModInstall => self.open_sheet(crate::sheets::Sheet::ModInstallDetails),
             JobAct::ShowSwitch(build) => self.show_switch(build),
             JobAct::ShowLauncherUpdate => self.open_sheet(crate::sheets::Sheet::LauncherUpdate),
             JobAct::ShowHorizonImport => self.open_horizon_import(),

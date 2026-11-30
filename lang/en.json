@@ -3274,5 +3274,14 @@
   "Sign in to install": "Sign in to install",
   "All resource packs": "All resource packs",
   "All shader packs": "All shader packs",
-  "All data packs": "All data packs"
+  "All data packs": "All data packs",
+  "Mods in {profile}": "Mods in {profile}",
+  "Downloading {mod} {version} ({size})": "Downloading {mod} {version} ({size})",
+  "Finished": "Finished",
+  "Cancelled": "Cancelled",
+  "Mod activity": "Mod activity",
+  "Installing {mods}": "Installing {mods}",
+  "Updating {mods}": "Updating {mods}",
+  "Play queued": "Play queued",
+  "Play after install": "Play after install"
 }

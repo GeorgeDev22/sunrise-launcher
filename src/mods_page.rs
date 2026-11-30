@@ -135,9 +135,6 @@ impl Launcher {
             self.mods_loaded(l);
         }
         if done {
-            if self.ui.sheet == Some(crate::sheets::Sheet::RegistryPlay) {
-                self.ui.sheet = None;
-            }
             if let Some((home, intent)) = self.mods.installs.take_play() {
                 if self
                     .selected_instance()

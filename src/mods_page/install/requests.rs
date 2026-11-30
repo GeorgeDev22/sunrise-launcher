@@ -37,14 +37,24 @@ impl Launcher {
             .is_some_and(|instance| self.mods.installs.accepts_play(instance))
     }
 
+    pub(crate) fn registry_play_queued(&self) -> bool {
+        self.selected_instance().is_some_and(|instance| {
+            self.mods
+                .installs
+                .play
+                .as_ref()
+                .is_some_and(|(home, intent)| {
+                    *home == instance.home && intent.matches_profile(instance)
+                })
+        })
+    }
+
     pub(crate) fn defer_registry_play(
         &mut self,
         instance: &instances::Instance,
         intent: launcher_play::PlayIntent,
     ) {
-        if self.mods.installs.defer_play(instance, intent) {
-            self.open_sheet(crate::sheets::Sheet::RegistryPlay);
-        }
+        self.mods.installs.defer_play(instance, intent);
     }
 
     pub(crate) fn github_target(&self) -> Result<GithubTarget, String> {
@@ -284,6 +294,7 @@ impl Launcher {
             target: request.target.clone(),
             requests: vec![request.view.clone()],
             stage: InstallProgress::Checking,
+            details: details::Details::new(&request.profile.name),
             eta: crate::eta::StageEta::default(),
             cancellation: cancellation.clone(),
             source,
@@ -357,7 +368,11 @@ impl Launcher {
                     .ok()
                     .and_then(|()| answer.recv().ok().flatten())
             };
+            let detail = |detail| {
+                let _ = post(Worker::Detail(detail));
+            };
             let v2_hooks = V2Hooks {
+                detail: Some(&detail),
                 install: hooks,
                 choose_provider: Some(&choose_provider),
                 confirm_publisher_change: Some(&confirm_publisher_change),
@@ -367,7 +382,10 @@ impl Launcher {
                     &request.profile_target,
                     request.identity,
                     ids.clone(),
-                    V2InstallOptions::default(),
+                    V2InstallOptions {
+                        defer_additions: true,
+                        ..V2InstallOptions::default()
+                    },
                     choose,
                     v2_hooks,
                 ),

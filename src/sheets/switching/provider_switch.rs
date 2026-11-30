@@ -64,6 +64,7 @@ impl Launcher {
                 choose,
                 V2ProviderSwitchHooks {
                     install: V2Hooks {
+                        detail: None,
                         install: InstallHooks {
                             progress: &|stage| {
                                 let _ = tx.send(Msg::ProviderSwitchProgress(stage));

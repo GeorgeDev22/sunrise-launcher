@@ -30,7 +30,7 @@ impl Launcher {
     }
 
     /// One job: what it does and its step, how far it is and the time left, over its bar; then
-    /// Open and Stop when it has them.
+    /// Details or Open, and Stop when it can be cancelled.
     fn job_row(
         &self,
         n: usize,
@@ -39,19 +39,24 @@ impl Launcher {
         cx: &mut Context<Self>,
     ) -> Stateful<Div> {
         let show = job.show.map(|act| {
-            secondary(format!("job-open-{}", n), tr("Open")).on_click(cx.listener(
-                move |this, _, _, cx| {
+            let label = match act {
+                JobAct::ShowNativeBuild | JobAct::ShowModInstall => tr("Details"),
+                _ => tr("Open"),
+            };
+            secondary(format!("job-open-{n}"), label)
+                .debug_selector(move || format!("job-open-{n}-{label}"))
+                .on_click(cx.listener(move |this, _, _, cx| {
                     this.job_act(act);
                     cx.notify();
-                },
-            ))
+                }))
         });
         let stop = job.stop.map(|act| {
             let label = match act {
                 JobAct::CancelSwitch(_) | JobAct::CancelHorizonImport => tr("Cancel"),
                 _ => tr("Stop"),
             };
-            let stop = secondary(format!("job-stop-{}", n), label);
+            let stop = secondary(format!("job-stop-{n}"), label)
+                .debug_selector(move || format!("job-stop-{n}"));
             if job.stopping {
                 crate::widgets::disabled(stop)
             } else {

@@ -57,8 +57,8 @@ pub(crate) enum Sheet {
     Search,
     /// The build window (`mods::build_modal`): closing it leaves the build running.
     ModBuild,
-    /// Play was accepted while the registry worker is proving the new generation.
-    RegistryPlay,
+    /// Progress and output for the current mod operation.
+    ModInstallDetails,
     GithubAdd,
     NightlySourceLog,
     /// Why an Add or Update was refused (`mods::refused`).
@@ -554,36 +554,7 @@ impl Launcher {
             Some(Sheet::ProfileMenu) => Some(self.profile_menu(cx)),
             Some(Sheet::LaunchOptions) => self.launch_sheet(cx),
             Some(Sheet::Search) => Some(self.command_search(cx)),
-            Some(Sheet::RegistryPlay) => match self.registry_stage() {
-                Some(stage) => {
-                    use crate::eta::{stage_fraction, stage_label};
-                    let body = div()
-                        .flex()
-                        .flex_col()
-                        .child(title(tr("Getting ready to play").into()))
-                        .child(muted(crate::eta::with_eta(
-                            stage_label(stage),
-                            self.registry_eta(),
-                        )))
-                        .children(
-                            stage_fraction(stage)
-                                .map(|f| crate::widgets::feedback::progress_bar(Some(f))),
-                        )
-                        .child(div().flex().justify_end().child(
-                            secondary("hide-registry-play", tr("Keep browsing")).on_click(
-                                cx.listener(|this, _, _, cx| {
-                                    this.close_sheet();
-                                    cx.notify();
-                                }),
-                            ),
-                        ));
-                    Some(frame("registry-play", 550., body, cx))
-                }
-                None => {
-                    self.ui.sheet = None;
-                    None
-                }
-            },
+            Some(Sheet::ModInstallDetails) => self.mod_install_details(cx),
             Some(Sheet::ModBuild) => {
                 let sheet = self.build_modal(cx);
                 if sheet.is_none() {

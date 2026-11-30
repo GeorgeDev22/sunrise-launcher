@@ -48,6 +48,7 @@ impl Choice {
 /// What a row of the "…" menu does.
 #[derive(Clone)]
 enum More {
+    ModActivity,
     Share,
     OpenFile(PathBuf),
     OpenFolder(PathBuf),
@@ -305,6 +306,9 @@ impl Launcher {
             return wrap;
         }
         let mut rows = vec![(tr("Share log…"), !logs.sharing, More::Share)];
+        if self.has_mod_install_details() {
+            rows.push((tr("Mod activity"), true, More::ModActivity));
+        }
         if let Some(file) = logs.target(home).filter(|path| path.is_file()) {
             rows.push((tr("Open file"), true, More::OpenFile(file)));
         }
@@ -344,6 +348,7 @@ impl Launcher {
     /// What a row of the "…" menu does.
     fn run_more(&mut self, action: &More, cx: &mut Context<Self>) {
         match action {
+            More::ModActivity => self.open_sheet(crate::sheets::Sheet::ModInstallDetails),
             More::Share => self.ui.home.tabs.logs.confirm = true,
             More::OpenFile(path) => crate::toast::open(cx, path),
             More::OpenFolder(folder) => open_logs(cx, folder),

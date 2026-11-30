@@ -444,16 +444,17 @@ impl Profile {
             let Some(old) = self.active()? else {
                 return Ok(None);
             };
-            // The prepared files are hashed once: before native compilation when refresh
-            // would compile, otherwise at `verified_handoff`. A damaged snapshot is never
-            // copied forward into a new digest.
-            old.verify_binaries()?;
             let epoch = inputs(&home)?;
             super::inputs::check_browser_rows(&home, &scan_packages(&home)?)?;
             if old.inputs == epoch && replacement.is_none() {
+                // No new generation will be recorded. Verify its binaries once at
+                // handoff, after any pre-launch hook has finished.
                 super::verify_included(old.base(), old.executable(), &home)?;
                 return Ok(Some((old, false)));
             }
+            // A refresh must verify the old binaries before recording a new digest.
+            // Hash the prepared files here if the refresh will compile, or at handoff.
+            old.verify_binaries()?;
             let verified_resources = if replacement.is_none()
                 && needs_native_build(old.base(), old.executable(), &home)
             {
@@ -600,6 +601,23 @@ impl Profile {
         &mut self,
         choose: impl FnOnce() -> Result<FirstBuild, String>,
         progress: impl Fn(f32),
+        stop: Option<&native_mods::Cancellation>,
+    ) -> Result<FirstAttempt<'_>, FirstPlayError> {
+        self.begin_first_with_phases(
+            choose,
+            |phase| {
+                if let backend::InstallPhase::Downloading(fraction) = phase {
+                    progress(fraction);
+                }
+            },
+            stop,
+        )
+    }
+
+    fn begin_first_with_phases(
+        &mut self,
+        choose: impl FnOnce() -> Result<FirstBuild, String>,
+        progress: impl Fn(backend::InstallPhase),
         stop: Option<&native_mods::Cancellation>,
     ) -> Result<FirstAttempt<'_>, FirstPlayError> {
         let home = self.home().to_path_buf();
