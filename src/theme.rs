@@ -25,6 +25,13 @@ pub struct Theme {
     /// The glass look's colours for the accent (the dark appearance draws it).
     pub look: tokens::glass::Glass,
     /// The page behind everything the sky doesn't cover.
+    #[cfg_attr(
+        not(target_os = "linux"),
+        expect(
+            dead_code,
+            reason = "only read by Linux window controls in titlebar.rs"
+        )
+    )]
     pub page: Hsla,
     /// Hover plates, fields and the console: the raised panel colour.
     pub plate_soft: Hsla,
@@ -34,8 +41,22 @@ pub struct Theme {
     pub ink: Hsla,
     pub ink_soft: Hsla,
     pub muted: Hsla,
+    #[cfg_attr(
+        not(target_os = "linux"),
+        expect(
+            dead_code,
+            reason = "only read by Linux window controls in titlebar.rs"
+        )
+    )]
     pub danger: Hsla,
     /// The blocky parts (`sunrise_launcher_theme::Blocks`).
+    #[cfg_attr(
+        not(target_os = "linux"),
+        expect(
+            dead_code,
+            reason = "only read by Linux window controls in titlebar.rs"
+        )
+    )]
     pub raised: Hsla,
     pub well: Hsla,
     /// The night look's own tokens (the sky, plates with their opacity), for rebuilt screens.
