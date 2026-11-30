@@ -972,7 +972,7 @@ fn edits_switch_and_copies_still_hash_the_prepared_files_and_refuse_damage() {
     FULL_VERIFICATIONS.take();
     FAST_VERIFICATIONS.take();
     let edit = profile
-        .begin_edit(|| panic!("the build is already committed"), |_| {})
+        .begin_edit_cancellable(|| panic!("the build is already committed"), |_| {}, None)
         .unwrap();
     let candidate = edit.candidate().unwrap();
     let manifest = format!(
