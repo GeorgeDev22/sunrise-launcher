@@ -28,7 +28,9 @@ pub(super) enum ModsCmd {
     },
     /// Install a pack or a Sunrise mod and what it needs into a profile, by its id or slug
     /// (checksums checked); a data pack goes into the world `--world` names. Installing and
-    /// updating Sunrise modpacks is temporarily unavailable
+    /// updating Sunrise modpacks is temporarily unavailable. Installing a registry project
+    /// also fetches the registry's install counter once, in the background; the request carries
+    /// nothing about the player
     Install {
         project: String,
         /// Install the project's data pack into this world of the profile (its name or folder)

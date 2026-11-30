@@ -253,7 +253,7 @@ Show the launcher's settings, or set one (the Settings page): selected-version T
 
     sunrise-launcher settings [KEY] [VALUE]
 
-- `KEY` (selected-version, minecraft-dir, server-dir, prune-old-versions, keep-versions, cat, game-architecture, proxy, while-playing, worlds, language, theme, accent, background, scenery, reduced-graphics, header-align, opening-animation, panel-opacity)
+- `KEY` (selected-version, minecraft-dir, server-dir, prune-old-versions, keep-versions, opening-animation, cat, game-architecture, proxy, while-playing, worlds, language, theme, accent, background, scenery, reduced-graphics, header-align, panel-opacity)
 - `VALUE`: The new value (with KEY)
 
 worlds rows|tiles: how Home lists the worlds under Continue playing.
@@ -910,7 +910,7 @@ MCP: `mods_list`.
 
 ## `sunrise-launcher mods search`
 
-Search for packs Sunrise loads, or the registry's mods and modpacks
+Search for packs Sunrise loads, or the registry's mods and modpacks.
 
     sunrise-launcher mods search [TEXT]...
 
@@ -924,7 +924,7 @@ MCP: `mods_search`.
 
 ## `sunrise-launcher mods install`
 
-Install a pack or a Sunrise mod and what it needs into a profile, by its id or slug (checksums checked); a data pack goes into the world `--world` names. Installing and updating Sunrise modpacks is temporarily unavailable.
+Install a pack or a Sunrise mod and what it needs into a profile, by its id or slug (checksums checked); a data pack goes into the world `--world` names. Installing and updating Sunrise modpacks is temporarily unavailable. Installing a registry project also fetches the registry's install counter once, in the background; the request carries nothing about the player.
 
     sunrise-launcher mods install <PROJECT>
 
@@ -933,8 +933,6 @@ Install a pack or a Sunrise mod and what it needs into a profile, by its id or s
 - `--instance`: The profile (default: the selected one)
 - `--everything`: Allow a version made for another Minecraft version
 - `--source` (modrinth, sunrise): Where it comes from (default: Sunrise's registry when it lists the project, else Modrinth)
-
-Installing a registry project also fetches the registry's install counter once, in the background, so it can count installs; the request carries nothing about the player.
 
 MCP: `mods_install`.
 
