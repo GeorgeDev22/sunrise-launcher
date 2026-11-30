@@ -364,7 +364,7 @@ impl Launcher {
             .when(!live, |d| {
                 d.cursor_default().opacity(crate::theme::DISABLED)
             })
-            .child(crate::glass_ui::icon(
+            .child(crate::widgets::icons::line(
                 "package-01",
                 16.,
                 rgb(p.muted).into(),
@@ -385,7 +385,7 @@ impl Launcher {
                 // None while its menu is open: one already up would stay over the menu.
                 |d, tip| {
                     d.when(!(build_open && live), |d| {
-                        d.tooltip(crate::glass_ui::tip_unless(false, tip))
+                        d.tooltip(crate::widgets::tooltip::tip_unless(false, tip))
                     })
                 },
             )
@@ -488,7 +488,7 @@ impl Launcher {
                 view.main
                     .tooltip()
                     .or_else(|| view.blocked.map(SharedString::from)),
-                |d, text| d.tooltip(crate::glass_ui::tip(text)),
+                |d, text| d.tooltip(crate::widgets::tooltip::tip(text)),
             );
         if enabled {
             play.on_click(cx.listener(move |this, _, _, cx| {

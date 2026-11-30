@@ -123,7 +123,7 @@ impl Launcher {
                     .reach()
                     .cursor_pointer()
                     .hover(|s| s.bg(rgb(p.hover)))
-                    .child(crate::glass_ui::icon(icon, 16., c(ink)))
+                    .child(crate::widgets::icons::line(icon, 16., c(ink)))
                     .child(tr(label))
                     .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
                         cx.stop_propagation();

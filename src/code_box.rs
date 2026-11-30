@@ -75,7 +75,7 @@ pub(crate) fn copy_button(id: SharedString, whole: String) -> impl IntoElement {
     let accent: Hsla = rgb(palette().accent).into();
     let glyph = match shown {
         Some(n) => tick(&id, n, 14., accent),
-        None => crate::glass_ui::icon("copy-01", 14., muted)
+        None => crate::widgets::icons::line("copy-01", 14., muted)
             .with_animation(
                 ElementId::Name(format!("{id}-copy").into()),
                 played(Duration::from_millis(200)),
@@ -108,11 +108,9 @@ pub(crate) fn copy_button(id: SharedString, whole: String) -> impl IntoElement {
         })
         .cursor_pointer()
         .hover(|d| d.bg(Hsla::from(rgb(palette().divider)).opacity(0.6)))
-        .tooltip(crate::glass_ui::tip(crate::i18n::tr(if shown.is_some() {
-            "Copied"
-        } else {
-            "Copy"
-        })))
+        .tooltip(crate::widgets::tooltip::tip(crate::i18n::tr(
+            if shown.is_some() { "Copied" } else { "Copy" },
+        )))
         .child(glyph)
         .on_click(move |_: &ClickEvent, window: &mut Window, cx| {
             crate::selectable::clipboard::copy_to_clipboard(
@@ -125,7 +123,7 @@ pub(crate) fn copy_button(id: SharedString, whole: String) -> impl IntoElement {
 
 /// The tick that pops in after copy `n` of `id`: from small, past its size, back to it.
 pub(crate) fn tick(id: &SharedString, n: usize, size: f32, color: Hsla) -> gpui::AnyElement {
-    crate::glass_ui::icon("tick-02", size, color)
+    crate::widgets::icons::line("tick-02", size, color)
         .with_animation(
             ElementId::named_usize(SharedString::from(format!("{id}-tick")), n),
             played(Duration::from_millis(280)),

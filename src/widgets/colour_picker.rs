@@ -471,7 +471,7 @@ fn preview(id: &'static str, before: u32, now: u32) -> Div {
             .flex_1()
             .h_full()
             .bg(rgb(colour))
-            .tooltip(crate::glass_ui::tip(tr(label)))
+            .tooltip(crate::widgets::tooltip::tip(tr(label)))
     };
     div()
         .flex()

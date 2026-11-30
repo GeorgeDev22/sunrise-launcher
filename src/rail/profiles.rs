@@ -106,7 +106,10 @@ fn folded_dots(
                     .cursor_pointer()
                     .rounded(crate::tokens::r(crate::tokens::R_CONTROL))
                     .hover(move |d| d.bg(hover))
-                    .tooltip(crate::glass_ui::tip_unless(busy, tr("Profile actions")))
+                    .tooltip(crate::widgets::tooltip::tip_unless(
+                        busy,
+                        tr("Profile actions"),
+                    ))
                     .child(
                         div()
                             .flex()
@@ -185,7 +188,7 @@ fn profile_button(id: ElementId, name: String, on: bool, look: Look) -> Stateful
         .when(look.lock.is_some(), |d| d.opacity(0.45).tab_stop(false))
         .when(!labelled || look.lock.is_some(), |d| {
             // Above and right, so the dots that grow under a folded profile stay in view.
-            d.tooltip(crate::glass_ui::tip_above(
+            d.tooltip(crate::widgets::tooltip::tip_above(
                 look.lock.map_or(name.clone(), str::to_owned),
             ))
         })
@@ -274,7 +277,10 @@ fn profile_actions(
         .justify_center()
         .cursor_pointer()
         .rounded(crate::tokens::r(crate::tokens::R_CONTROL))
-        .tooltip(crate::glass_ui::tip_unless(busy, tr("Profile actions")))
+        .tooltip(crate::widgets::tooltip::tip_unless(
+            busy,
+            tr("Profile actions"),
+        ))
         .child(dots_mark(ink))
         .child(
             gpui::canvas(move |bounds, _, _| button.set(bounds), |_, _, _, _| {})
@@ -656,7 +662,7 @@ impl Launcher {
                 .icon("plus-sign")
                 .disabled(true),
             )
-            .tooltip(crate::glass_ui::tip(reason)),
+            .tooltip(crate::widgets::tooltip::tip(reason)),
         };
         let muted = rgb(p.chrome_muted);
         let label = div()

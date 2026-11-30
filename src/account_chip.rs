@@ -278,7 +278,7 @@ impl Launcher {
                 .cursor_pointer()
                 .hover(move |s| s.bg(rgb(p.hover)))
                 .reach()
-                .tooltip(crate::glass_ui::tip(label))
+                .tooltip(crate::widgets::tooltip::tip(label))
                 .child(crate::microsoft::logo(16.))
                 .when(!icon_only, |chip| chip.child(tr("Sign in")))
                 .on_click(cx.listener(|this, _, _, cx| {
@@ -337,7 +337,7 @@ impl Launcher {
             )
             .child(face)
             .when(compact || signed_out, |chip| {
-                chip.tooltip(crate::glass_ui::tip_unless(open, tip_text))
+                chip.tooltip(crate::widgets::tooltip::tip_unless(open, tip_text))
             })
             .when(!compact, |chip| {
                 chip.child(

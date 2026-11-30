@@ -207,7 +207,7 @@ fn search_line(id: &SharedString, hint: &'static str) -> Div {
         .mb(px(3.))
         .border_b_1()
         .border_color(c(p.divider))
-        .child(crate::glass_ui::icon("search-01", 16., c(p.muted)))
+        .child(crate::widgets::icons::line("search-01", 16., c(p.muted)))
         .children(field)
 }
 
@@ -357,7 +357,7 @@ pub(crate) fn trigger(
         .when(!enabled, |d| d.opacity(0.6).tab_stop(false))
         .children(
             face.glyph
-                .map(|g| crate::glass_ui::icon(g, 16., c(p.muted))),
+                .map(|g| crate::widgets::icons::line(g, 16., c(p.muted))),
         )
         .child(label)
         .children(face.aside.map(|a| {
@@ -438,7 +438,7 @@ pub(crate) fn row_when(
                         .child(sub)
                 })),
         )
-        .children(current.then(|| crate::glass_ui::icon("tick-02", 16., c(p.accent))))
+        .children(current.then(|| crate::widgets::icons::line("tick-02", 16., c(p.accent))))
 }
 
 /// A thin rule between groups of rows.

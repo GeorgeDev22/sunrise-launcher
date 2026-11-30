@@ -28,14 +28,14 @@ thread_local! {
 pub(super) fn close_menu() -> bool {
     let was = OPEN.replace(false);
     if was {
-        crate::glass_ui::menus_changed();
+        crate::widgets::tooltip::menus_changed();
     }
     was
 }
 
 fn toggle_menu() {
     OPEN.set(!OPEN.get());
-    crate::glass_ui::menus_changed();
+    crate::widgets::tooltip::menus_changed();
 }
 
 /// Which part of the split button a half is: the corners it rounds and the edge it leaves off.
@@ -55,7 +55,7 @@ pub(super) fn split(uri: &str, has_private: bool, cx: &mut Context<Launcher>) ->
         .min_w_0()
         .gap(px(8.))
         .px(px(14.))
-        .child(crate::glass_ui::icon(
+        .child(crate::widgets::icons::line(
             if has_private {
                 "view-off-slash"
             } else {
@@ -85,7 +85,10 @@ pub(super) fn split(uri: &str, has_private: bool, cx: &mut Context<Launcher>) ->
         .child(crate::widgets::motion_bits::chevron(
             CARET_ID, open, 16., ink,
         ))
-        .tooltip(crate::glass_ui::tip_unless(open, tr("More ways to open")))
+        .tooltip(crate::widgets::tooltip::tip_unless(
+            open,
+            tr("More ways to open"),
+        ))
         .on_click(cx.listener(|_, _: &ClickEvent, _, cx| {
             toggle_menu();
             cx.notify();

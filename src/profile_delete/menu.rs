@@ -101,7 +101,7 @@ impl Row {
             .rounded(tokens::r(tokens::R_SMALL))
             .text_size(px(tokens::LABEL))
             .text_color(rgb(self.ink))
-            .child(crate::glass_ui::icon(
+            .child(crate::widgets::icons::line(
                 self.icon,
                 16.,
                 crate::widgets::focus::c(self.ink),
@@ -116,7 +116,7 @@ impl Row {
             })
             .when_some(self.hover, |d, hover| d.on_hover(hover))
             .when(self.opens, |d| {
-                d.child(div().flex_1()).child(crate::glass_ui::icon(
+                d.child(div().flex_1()).child(crate::widgets::icons::line(
                     "arrow-right-01",
                     14.,
                     crate::widgets::focus::c(self.ink),
@@ -126,7 +126,9 @@ impl Row {
             Some(why) => row
                 .opacity(0.45)
                 .cursor_default()
-                .when(!why.is_empty(), |d| d.tooltip(crate::glass_ui::tip(why)))
+                .when(!why.is_empty(), |d| {
+                    d.tooltip(crate::widgets::tooltip::tip(why))
+                })
                 .into_any_element(),
             None => row
                 .reach()

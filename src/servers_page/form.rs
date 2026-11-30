@@ -54,7 +54,7 @@ impl Launcher {
                     |d| {
                         d.h(px(36.))
                             .px(px(12.))
-                            .rounded(px(crate::glass_ui::rad(radius::CONTROL)))
+                            .rounded(px(crate::look::rad(radius::CONTROL)))
                     },
                 )
                 // The server creation dialog's are the large `FIELD_LG`: 48 px, 15 px text, white
@@ -62,13 +62,13 @@ impl Launcher {
                 .when(!invalid && matches!(f, Field::Name | Field::Seed), |d| {
                     d.h(px(48.))
                         .text_size(px(15.))
-                        .bg(crate::glass_ui::white(if focused { 0.1 } else { 0.06 }))
+                        .bg(crate::look::white(if focused { 0.1 } else { 0.06 }))
                 })
                 // The accent's hex: `h-9 w-[96px] rounded-[10px] px-3 text-[13px] font-medium`.
                 .when(f == Field::AccentHex, |d| {
                     d.h(px(36.))
                         .px(px(12.))
-                        .rounded(px(crate::glass_ui::rad(radius::CONTROL)))
+                        .rounded(px(crate::look::rad(radius::CONTROL)))
                         .text_size(px(13.))
                         .font_weight(FontWeight::MEDIUM)
                 })
@@ -279,7 +279,7 @@ impl Launcher {
             .flex_col()
             .size(px(size))
             .rounded(px(if self.theme.glass {
-                crate::glass_ui::rad(size / 4.).min(size / 2.)
+                crate::look::rad(size / 4.).min(size / 2.)
             } else {
                 3.
             }))

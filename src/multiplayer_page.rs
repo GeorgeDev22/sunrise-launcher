@@ -266,7 +266,7 @@ impl Launcher {
     /// True when it closed or cleared something.
     pub(crate) fn join_escape(&mut self) -> bool {
         if self.multiplayer.menu.take().is_some() {
-            crate::glass_ui::menus_changed();
+            crate::widgets::tooltip::menus_changed();
             return true;
         }
         if self.multiplayer.dialog.is_some() {

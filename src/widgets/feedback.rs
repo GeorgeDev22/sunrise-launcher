@@ -3,10 +3,10 @@ use super::*;
 
 use super::button::{button, Look, Size, Style};
 use super::focus::{c, mix};
-use crate::glass_ui::icon;
 use crate::motion;
 use crate::paint::{palette, Palette};
 use crate::tokens::{r, BODY, HEADING, LABEL, R_CARD, R_CONTROL, R_SMALL};
+use crate::widgets::icons::line as icon;
 use gpui::{Animation, AnimationExt, FontWeight, Hsla, IntoElement};
 use std::time::Duration;
 
@@ -28,7 +28,7 @@ impl Tone {
         }
     }
 
-    /// The tone's icon (a file under `crates/theme/icons/glass/`).
+    /// The tone's icon (a file under `crates/theme/icons/line/`).
     fn icon(self) -> &'static str {
         match self {
             Tone::Warning | Tone::Danger => "alert-02",
@@ -315,7 +315,7 @@ pub(crate) fn empty_state(
     empty_state_icon(None, title, body, action)
 }
 
-/// [`empty_state`] with an icon (a file under `crates/theme/icons/glass/`) over its title: the
+/// [`empty_state`] with an icon (a file under `crates/theme/icons/line/`) over its title: the
 /// layout every page's empty state shares.
 pub(crate) fn empty_state_icon(
     glyph: Option<&'static str>,

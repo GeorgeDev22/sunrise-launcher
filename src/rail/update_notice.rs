@@ -37,7 +37,7 @@ impl Launcher {
             .cursor_pointer()
             .bg(accent.opacity(0.14))
             .hover(move |d| d.bg(accent.opacity(0.22)))
-            .tooltip(crate::glass_ui::tip_unless(
+            .tooltip(crate::widgets::tooltip::tip_unless(
                 notice.sheet_open,
                 notice.tip.clone(),
             ));
@@ -48,7 +48,7 @@ impl Launcher {
         } else {
             card.flex_1().min_w_0().justify_center()
         };
-        card = card.child(crate::glass_ui::icon(
+        card = card.child(crate::widgets::icons::line(
             notice.icon,
             ICON,
             if notice.dot {
@@ -147,8 +147,11 @@ impl Launcher {
             .rounded(crate::tokens::r(crate::tokens::R_CONTROL))
             .cursor_pointer()
             .hover(move |d| d.bg(hover))
-            .tooltip(crate::glass_ui::tip_unless(sheet_open, tr("What's new")))
-            .child(crate::glass_ui::icon(
+            .tooltip(crate::widgets::tooltip::tip_unless(
+                sheet_open,
+                tr("What's new"),
+            ))
+            .child(crate::widgets::icons::line(
                 "information-circle",
                 16.,
                 rgb(p.chrome_muted).into(),

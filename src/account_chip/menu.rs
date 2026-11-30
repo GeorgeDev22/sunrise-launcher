@@ -40,7 +40,7 @@ fn item(id: impl Into<ElementId>, icon: &'static str, label: &str, ink: u32) -> 
         .text_size(px(tokens::LABEL))
         .text_color(rgb(ink))
         .hover(|s| s.bg(rgb(palette().hover)))
-        .child(crate::glass_ui::icon(icon, 16., rgb(ink).into()))
+        .child(crate::widgets::icons::line(icon, 16., rgb(ink).into()))
         .child(label.to_string())
 }
 
@@ -227,7 +227,7 @@ impl Launcher {
             ))
             .children(
                 row.plays
-                    .then(|| crate::glass_ui::icon("tick-02", 16., rgb(p.accent_ink).into())),
+                    .then(|| crate::widgets::icons::line("tick-02", 16., rgb(p.accent_ink).into())),
             )
             .on_click(cx.listener(move |this, _, _, cx| {
                 this.account_action(Action::PlayAs(play.clone()));
@@ -243,7 +243,7 @@ impl Launcher {
             .items_center()
             .justify_center()
             .cursor_pointer()
-            .child(crate::glass_ui::icon(
+            .child(crate::widgets::icons::line(
                 "arrow-left-01",
                 14.,
                 rgb(if open { p.text } else { p.muted }).into(),

@@ -84,13 +84,15 @@ pub(crate) fn row(
         .rounded(tokens::r(tokens::R_SMALL))
         .text_size(px(tokens::LABEL))
         .text_color(rgb(ink))
-        .child(crate::glass_ui::icon(entry.icon, 16., c(ink)))
+        .child(crate::widgets::icons::line(entry.icon, 16., c(ink)))
         .child(entry.label);
     let line = match entry.off {
         Some(why) => line
             .opacity(0.45)
             .cursor_default()
-            .when(!why.is_empty(), |d| d.tooltip(crate::glass_ui::tip(why)))
+            .when(!why.is_empty(), |d| {
+                d.tooltip(crate::widgets::tooltip::tip(why))
+            })
             .into_any_element(),
         None => line
             .reach()

@@ -172,7 +172,7 @@ impl Launcher {
                 .id(SharedString::from(format!("rating-star-{n}")))
                 .p(px(2.))
                 .rounded(crate::tokens::r(crate::tokens::R_SMALL))
-                .child(crate::glass_ui::icon(
+                .child(crate::widgets::icons::line(
                     if lit { "star-filled" } else { "star" },
                     22.,
                     c(if lit { p.accent } else { p.muted }),

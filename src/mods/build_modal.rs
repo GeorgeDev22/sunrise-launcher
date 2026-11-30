@@ -37,12 +37,16 @@ impl Launcher {
             .justify_center()
             .cursor_pointer()
             .hover(|s| s.bg(c(palette().hover)))
-            .tooltip(crate::glass_ui::tip(if running {
+            .tooltip(crate::widgets::tooltip::tip(if running {
                 tr("Close. The build keeps going in the background.")
             } else {
                 tr("Close")
             }))
-            .child(blocks::icon("close", 14., c(palette().muted)))
+            .child(crate::widgets::icons::named(
+                "close",
+                14.,
+                c(palette().muted),
+            ))
             .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
                 this.close_sheet();
                 cx.notify();
@@ -132,7 +136,7 @@ impl Launcher {
                     .bg(palette().card())
                     .text_size(px(tokens::LABEL))
                     .when(!live, |d| d.opacity(0.6))
-                    .child(crate::glass_ui::icon(icon, 14., c(tone)))
+                    .child(crate::widgets::icons::line(icon, 14., c(tone)))
                     .child(label)
             };
             let count = |n: usize| n.to_string();
@@ -530,7 +534,7 @@ impl Launcher {
             State::NeedsUpdate { details: lines, .. } if details => lines.clone(),
             _ => Vec::new(),
         };
-        let glyph = crate::glass_ui::icon(icon, 14., c(color));
+        let glyph = crate::widgets::icons::line(icon, 14., c(color));
         let building = line.state == State::Building;
         let mark = if building && !crate::motion::still() {
             glyph

@@ -1,4 +1,4 @@
-//! The design layers' SVGs, served to `svg()` by `blocks::Assets`.
+//! The design layers' SVGs, served to `svg()` by `assets::Assets`.
 
 /// Pairs each banner art path with its file's bytes, read from `assets/media/` at build time. The path is
 /// written once, so the name a layer asks for and the file it gets can't drift apart.

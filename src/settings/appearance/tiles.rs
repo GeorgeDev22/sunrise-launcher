@@ -269,7 +269,11 @@ impl Launcher {
             .border_2()
             .border_dashed()
             .border_color(rgb(p.line))
-            .child(blocks::icon("plus", 20., rgb(p.muted).into()));
+            .child(crate::widgets::icons::named(
+                "plus",
+                20.,
+                rgb(p.muted).into(),
+            ));
         let label = div()
             .flex()
             .items_center()
@@ -361,7 +365,7 @@ impl Launcher {
                     .border_2()
                     .border_color(c(p.background))
                     .bg(c(p.text))
-                    .child(blocks::icon("check", 12., c(p.background))),
+                    .child(crate::widgets::icons::named("check", 12., c(p.background))),
             )
         });
         let look = if roles.light { "Light" } else { "Dark" };

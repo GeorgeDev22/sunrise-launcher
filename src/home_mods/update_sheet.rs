@@ -27,7 +27,7 @@ impl Launcher {
         let mine = check.is_for(scope);
         if mine && check.is_checking() {
             let ink = Hsla::from(gpui::rgb(crate::paint::palette().text));
-            let icon = crate::glass_ui::icon("refresh", 18., ink);
+            let icon = crate::widgets::icons::line("refresh", 18., ink);
             let spinning = if crate::motion::still() {
                 icon.into_any_element()
             } else {
@@ -46,17 +46,17 @@ impl Launcher {
             };
             return icon_only(id, look.disabled(true))
                 .child(spinning)
-                .tooltip(crate::glass_ui::tip(tr("Checking…")));
+                .tooltip(crate::widgets::tooltip::tip(tr("Checking…")));
         }
         if check.is_checking() {
             // Another tab's check is under way: one at a time.
             return icon_only(id, look.icon("refresh").disabled(true)).tooltip(
-                crate::glass_ui::tip(tr("Another tab is checking for updates")),
+                crate::widgets::tooltip::tip(tr("Another tab is checking for updates")),
             );
         }
         if check.has_results(scope) {
             return icon_only(id, look.icon("refresh"))
-                .tooltip(crate::glass_ui::tip(tr("Show the update results")))
+                .tooltip(crate::widgets::tooltip::tip(tr("Show the update results")))
                 .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
                     this.open_sheet(crate::sheets::Sheet::ModUpdates);
                     cx.notify();
@@ -64,7 +64,7 @@ impl Launcher {
         }
         if let Some(why) = self.mods_locked() {
             return icon_only(id, look.icon("refresh").disabled(true))
-                .tooltip(crate::glass_ui::tip(why));
+                .tooltip(crate::widgets::tooltip::tip(why));
         }
         let up_to_date = mine && check.up_to_date(Instant::now());
         let failure = check.failure.clone().filter(|_| mine);
@@ -80,7 +80,7 @@ impl Launcher {
             )
         };
         icon_only(id, look.icon(icon))
-            .tooltip(crate::glass_ui::tip(label))
+            .tooltip(crate::widgets::tooltip::tip(label))
             .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
                 this.check_for_updates(collection, cx);
                 cx.notify();
@@ -175,7 +175,7 @@ impl Launcher {
             }))
             .child(
                 link(("home-update-skip", n), tr("Skip this version"))
-                    .tooltip(crate::glass_ui::tip(tr(
+                    .tooltip(crate::widgets::tooltip::tip(tr(
                         "Skipped for every profile, until you offer skipped updates again.",
                     )))
                     .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
@@ -317,7 +317,7 @@ impl Launcher {
                 Look::new(Style::Primary, Size::Medium).disabled(true),
             );
             match locked {
-                Some(why) => disabled.tooltip(crate::glass_ui::tip(why)),
+                Some(why) => disabled.tooltip(crate::widgets::tooltip::tip(why)),
                 None => disabled,
             }
         } else {

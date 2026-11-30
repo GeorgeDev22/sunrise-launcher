@@ -287,7 +287,11 @@ impl Launcher {
         });
         match picture {
             Some(image) => tile.child(gpui::img(image).size(px(side))),
-            None => tile.child(blocks::icon("map", side * 0.4, rgb(palette().muted).into())),
+            None => tile.child(crate::widgets::icons::named(
+                "map",
+                side * 0.4,
+                rgb(palette().muted).into(),
+            )),
         }
     }
 
@@ -365,12 +369,12 @@ impl Launcher {
                         .cursor_pointer()
                         .bg(rgb(palette().accent))
                         .shadow_md()
-                        .child(crate::glass_ui::icon(
+                        .child(crate::widgets::icons::line(
                             "play",
                             20.,
                             rgb(palette().accent_on).into(),
                         ))
-                        .tooltip(crate::glass_ui::tip(trf(
+                        .tooltip(crate::widgets::tooltip::tip(trf(
                             "Play {world}",
                             &[("world", &world.name)],
                         )))

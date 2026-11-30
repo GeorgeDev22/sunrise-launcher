@@ -275,7 +275,7 @@ impl Launcher {
             "home-logs-follow",
             Look::new(style, Size::Medium).icon("arrow-down-01"),
         )
-        .tooltip(crate::glass_ui::tip(tr("Follow new lines")))
+        .tooltip(crate::widgets::tooltip::tip(tr("Follow new lines")))
         .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
             let logs = &mut this.ui.home.tabs.logs;
             logs.follow = !logs.follow;

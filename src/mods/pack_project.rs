@@ -264,7 +264,7 @@ impl Launcher {
                     .flex()
                     .items_start()
                     .gap(px(6.))
-                    .child(div().pt(px(2.)).child(crate::glass_ui::icon(
+                    .child(div().pt(px(2.)).child(crate::widgets::icons::line(
                         "information-circle",
                         14.,
                         c(palette().muted),

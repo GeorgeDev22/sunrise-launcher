@@ -651,7 +651,7 @@ fn content_at(
             d.child(
                 // The accent, as selected text has everywhere else: plainly visible on any field.
                 text(selected)
-                    .rounded(px(if crate::glass_ui::on() { 2. } else { 0. }))
+                    .rounded(px(if crate::look::on() { 2. } else { 0. }))
                     .bg(gpui::Hsla::from(rgb(palette().accent)).opacity(0.35)),
             )
         })

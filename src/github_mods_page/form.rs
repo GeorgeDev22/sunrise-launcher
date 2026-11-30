@@ -61,7 +61,7 @@ fn source_option_card(
                         .border_1()
                         .border_color(c(p.line))
                         .bg(c(p.field))
-                        .child(crate::glass_ui::icon(icon, 18., c(p.text))),
+                        .child(crate::widgets::icons::line(icon, 18., c(p.text))),
                 )
                 .child(radio((id, 0usize), selected).tab_stop(false)),
         )

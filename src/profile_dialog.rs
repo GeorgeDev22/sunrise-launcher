@@ -405,8 +405,9 @@ impl Launcher {
                     .child(
                         primary("new-group-create", tr("Create group"))
                             .when(!ready, |d| {
-                                d.opacity(0.5)
-                                    .tooltip(crate::glass_ui::tip(tr("Give the group a name")))
+                                d.opacity(0.5).tooltip(crate::widgets::tooltip::tip(tr(
+                                    "Give the group a name",
+                                )))
                             })
                             .on_click(cx.listener(|this, _, _, cx| {
                                 this.commit_new_group();
@@ -533,7 +534,7 @@ impl Launcher {
             )
             .when(!ready, |d| d.opacity(0.45).tab_stop(false))
             .when_some(why_not.filter(|_| !ready), |d, why| {
-                d.tooltip(crate::glass_ui::tip(why))
+                d.tooltip(crate::widgets::tooltip::tip(why))
             })
             .when(ready, |d| {
                 d.on_click(cx.listener(|this, _, _, cx| {

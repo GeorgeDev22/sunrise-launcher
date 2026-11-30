@@ -204,7 +204,7 @@ impl Theme {
             ink: white(ink::FULL),
             ink_soft: white(ink::SOFT),
             muted: white(ink::QUIET),
-            // Light: `glass_ui::danger`, `live` and `warn`'s darker shades.
+            // Light: `danger`, `live` and `warn`'s darker shades.
             danger: c(if dark { DANGER } else { 0xdc2626 }),
             raised: white(fill::ROW_HOVER),
             well: white(fill::FIELD),

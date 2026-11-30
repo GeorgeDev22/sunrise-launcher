@@ -28,7 +28,7 @@ fn nav_item(
     if labelled {
         row.when(indent, |d| d.pl(px(ICON_PAD + 14.)))
     } else {
-        row.tooltip(crate::glass_ui::tip(label.to_owned()))
+        row.tooltip(crate::widgets::tooltip::tip(label.to_owned()))
     }
 }
 

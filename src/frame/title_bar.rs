@@ -105,7 +105,7 @@ impl Launcher {
             "sidebar-toggle",
             Look::new(Style::Ghost, Size::Medium).icon("sidebar-left"),
         )
-        .tooltip(crate::glass_ui::tip_with(move |cx| {
+        .tooltip(crate::widgets::tooltip::tip_with(move |cx| {
             let open = me
                 .upgrade()
                 .is_some_and(|me| me.read(cx).settings.sidebar_expanded);

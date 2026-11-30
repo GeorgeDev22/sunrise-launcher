@@ -98,7 +98,7 @@ impl Launcher {
                 .border_1()
                 .border_color(p.input_edge())
                 .when(icon.is_none(), |d| d.border_2().border_color(rgb(p.text)))
-                .tooltip(crate::glass_ui::tip(tr("Sunrise")))
+                .tooltip(crate::widgets::tooltip::tip(tr("Sunrise")))
                 .child(crate::mark(22.))
                 .on_click(cx.listener(|this, _, _, cx| {
                     if let Some(d) = this.instances.dialog.as_mut().filter(|d| !d.busy) {
@@ -125,7 +125,7 @@ impl Launcher {
                     .border_color(p.input_edge())
                     .hover(|s| s.border_color(rgb(p.text)))
                     .when(selected, |d| d.border_2().border_color(rgb(p.text)))
-                    .tooltip(crate::glass_ui::tip(a.name()))
+                    .tooltip(crate::widgets::tooltip::tip(a.name()))
                     .on_click(cx.listener(move |this, _, _, cx| {
                         if let Some(d) = this.instances.dialog.as_mut().filter(|d| !d.busy) {
                             d.icon = Some(choice.clone());
@@ -346,7 +346,7 @@ fn custom_tile(own: Option<u32>, open: bool, cx: &mut Context<Launcher>) -> Stat
         .when(own.is_some() || open, |d| {
             d.border_2().border_color(rgb(p.text))
         })
-        .tooltip(crate::glass_ui::tip(tr("Custom colour")))
+        .tooltip(crate::widgets::tooltip::tip(tr("Custom colour")))
         .child(match own {
             Some(colour) => div().size_full().bg(rgb(colour)),
             None => div()
@@ -354,7 +354,11 @@ fn custom_tile(own: Option<u32>, open: bool, cx: &mut Context<Launcher>) -> Stat
                 .flex()
                 .items_center()
                 .justify_center()
-                .child(crate::glass_ui::icon("plus-sign", 20., rgb(p.muted).into())),
+                .child(crate::widgets::icons::line(
+                    "plus-sign",
+                    20.,
+                    rgb(p.muted).into(),
+                )),
         })
         .on_click(cx.listener(|this, _, window, cx| {
             let start = match this.instances.dialog.as_ref().map(|d| &d.icon) {

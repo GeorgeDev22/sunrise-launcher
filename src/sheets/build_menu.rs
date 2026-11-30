@@ -659,8 +659,9 @@ impl Launcher {
                             .child(tr("always")),
                     )
                     .children(
-                        follows_this
-                            .then(|| crate::glass_ui::icon("tick-02", 16., rgb(p.accent).into())),
+                        follows_this.then(|| {
+                            crate::widgets::icons::line("tick-02", 16., rgb(p.accent).into())
+                        }),
                     )
                     .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
                         this.build_picked(chooses, Pick::Follow(channel));
@@ -678,44 +679,45 @@ impl Launcher {
         for (n, tag) in tags.iter().enumerate() {
             let on = pinned.as_deref() == Some(tag.as_str());
             let pick = tag.clone();
-            list = list.child(
-                div()
-                    .id(gpui::ElementId::named_usize("alt-build-pin", n))
-                    .reach()
-                    .flex_none()
-                    .flex()
-                    .items_center()
-                    .gap(px(8.))
-                    .h(px(ROW_HEIGHT))
-                    .px(px(8.))
-                    .rounded(crate::tokens::r(crate::tokens::R_SMALL))
-                    .cursor_pointer()
-                    .text_size(px(tokens::LABEL))
-                    .text_color(rgb(p.text))
-                    .when(on, |d| d.bg(rgb(p.selected)))
-                    .hover(move |d| d.bg(rgb(p.hover)))
-                    .child(
-                        div()
-                            .flex_1()
-                            .min_w_0()
-                            .truncate()
-                            .child(self.build_name_with_commit(tag)),
-                    )
-                    .children(self.build_age(tag).map(|age| {
-                        div()
-                            .flex_none()
-                            .text_size(px(tokens::SMALL))
-                            .text_color(rgb(p.muted))
-                            .child(age)
-                    }))
-                    .children(
-                        on.then(|| crate::glass_ui::icon("tick-02", 16., rgb(p.accent).into())),
-                    )
-                    .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
-                        this.build_picked(chooses, Pick::Keep(pick.clone()));
-                        cx.notify();
-                    })),
-            );
+            list =
+                list.child(
+                    div()
+                        .id(gpui::ElementId::named_usize("alt-build-pin", n))
+                        .reach()
+                        .flex_none()
+                        .flex()
+                        .items_center()
+                        .gap(px(8.))
+                        .h(px(ROW_HEIGHT))
+                        .px(px(8.))
+                        .rounded(crate::tokens::r(crate::tokens::R_SMALL))
+                        .cursor_pointer()
+                        .text_size(px(tokens::LABEL))
+                        .text_color(rgb(p.text))
+                        .when(on, |d| d.bg(rgb(p.selected)))
+                        .hover(move |d| d.bg(rgb(p.hover)))
+                        .child(
+                            div()
+                                .flex_1()
+                                .min_w_0()
+                                .truncate()
+                                .child(self.build_name_with_commit(tag)),
+                        )
+                        .children(self.build_age(tag).map(|age| {
+                            div()
+                                .flex_none()
+                                .text_size(px(tokens::SMALL))
+                                .text_color(rgb(p.muted))
+                                .child(age)
+                        }))
+                        .children(on.then(|| {
+                            crate::widgets::icons::line("tick-02", 16., rgb(p.accent).into())
+                        }))
+                        .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+                            this.build_picked(chooses, Pick::Keep(pick.clone()));
+                            cx.notify();
+                        })),
+                );
         }
         Some(
             menu_card()
@@ -771,7 +773,7 @@ impl Launcher {
         let glyph = |name: &'static str| {
             div()
                 .flex_none()
-                .child(crate::glass_ui::icon(name, 15., rgb(p.muted).into()))
+                .child(crate::widgets::icons::line(name, 15., rgb(p.muted).into()))
         };
         let extras = self.extras_section(&instance, &home, cx);
         let folder = row(
@@ -1085,7 +1087,9 @@ fn row_marks(pinned: bool, has_choices: bool, open: bool) -> Vec<AnyElement> {
     }
     if has_choices {
         let ink = rgb(if open { p.text } else { p.muted });
-        marks.push(crate::glass_ui::icon("arrow-right-01", 14., ink.into()).into_any_element());
+        marks.push(
+            crate::widgets::icons::line("arrow-right-01", 14., ink.into()).into_any_element(),
+        );
     }
     marks
 }

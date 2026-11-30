@@ -1,7 +1,7 @@
 //! The Windows setup window: `sunrise-launcher-setup.exe` installs, `sunrise-launcher.exe
 //! uninstall` removes. The launcher's own sky and plates (docs/design-system.md, "Night"); the
 //! work is `sunrise_launcher::installer`, on a thread, reported over a channel.
-use crate::glass_ui;
+use crate::look;
 use crate::paint;
 use crate::shell::c;
 use crate::theme::{self, night, Theme};
@@ -457,8 +457,8 @@ impl Render for Setup {
         // The card's controls use the launcher's palette and glass look, as the launcher draws
         // them.
         paint::begin(&t);
-        glass_ui::set_on(t.glass);
-        glass_ui::set_look(t.look);
+        crate::look::set_on(t.glass);
+        crate::look::set_look(t.look);
         let size = (f32::from(viewport.width), f32::from(viewport.height));
         let scale = window.scale_factor();
         self.coast.update(cx, |coast, cx| {

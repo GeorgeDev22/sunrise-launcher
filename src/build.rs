@@ -30,7 +30,7 @@ impl Launcher {
                 .gap(px(6.))
                 .max_w(px(420.))
                 .cursor_pointer()
-                .tooltip(crate::glass_ui::tip(tr("Show the build")))
+                .tooltip(crate::widgets::tooltip::tip(tr("Show the build")))
                 .child(div().truncate().child(run.line()))
                 .child(crate::widgets::feedback::progress_bar(Some(fraction)))
                 .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {

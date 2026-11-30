@@ -550,7 +550,9 @@ impl Launcher {
                         .border_color(p.rule())
                         .bg(p.card())
                         .overflow_hidden()
-                        .when(!viewing, |d| d.tooltip(crate::glass_ui::tip(tip_text)))
+                        .when(!viewing, |d| {
+                            d.tooltip(crate::widgets::tooltip::tip(tip_text))
+                        })
                         .children(photo.map(|path| {
                             gpui::img(path)
                                 .size_full()

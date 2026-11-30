@@ -59,7 +59,7 @@ fn menu_row(
         .rounded(tokens::r(tokens::R_SMALL))
         .text_size(px(tokens::LABEL))
         .text_color(rgb(ink))
-        .child(crate::glass_ui::icon(
+        .child(crate::widgets::icons::line(
             icon,
             16.,
             crate::widgets::focus::c(ink),
@@ -69,7 +69,9 @@ fn menu_row(
         Some(why) => row
             .opacity(0.45)
             .cursor_default()
-            .when(!why.is_empty(), |d| d.tooltip(crate::glass_ui::tip(why)))
+            .when(!why.is_empty(), |d| {
+                d.tooltip(crate::widgets::tooltip::tip(why))
+            })
             .into_any_element(),
         None => row
             .reach()

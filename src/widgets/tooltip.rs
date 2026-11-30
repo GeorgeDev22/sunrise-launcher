@@ -1,73 +1,12 @@
-//! The glass look's controls ("Glass" in `docs/design-system.md`): the parts of the mockup's
-//! `components/launcher/launcher-ui.tsx` and its shell (`launcher-app.tsx`), at its sizes. White
-//! text and fills at a few opacities over [`glass`](crate::glass) plates; Geist throughout.
-use gpui::{div, prelude::*, px, rgb, svg, App, Hsla, SharedString, Svg, Window};
-use std::cell::Cell;
-use std::cell::RefCell;
+//! Tooltips for controls shown by their icon alone, and the page/layer tracking that keeps one
+//! from showing over the menu or dialog its control opened.
+use gpui::{div, prelude::*, px, rgb, App, SharedString, Window};
 
+use crate::look::rad;
 use crate::paint::palette;
-use sunrise_launcher_theme::glass::{radius, Glass};
+use sunrise_launcher_theme::glass::{radius, FONT};
 
-thread_local! {
-    /// Whether this frame's pages draw the glass look (the dark appearance).
-    static ON: Cell<bool> = const { Cell::new(false) };
-    /// Its corners' radius ([`set_corners`]).
-    static CORNERS: Cell<f32> = const { Cell::new(0.) };
-    /// The look's colours for the player's accent.
-    static LOOK: Cell<Glass> = Cell::new(Glass::default_look());
-    /// Whether the rows being built go in a Settings card ([`flat_rows`]).
-    static FLAT: Cell<bool> = const { Cell::new(false) };
-}
-
-/// Whether the pages being built draw the glass look: helpers with no theme at hand ask.
-pub fn on() -> bool {
-    ON.get()
-}
-
-/// Set as each frame's pages start being built.
-#[cfg_attr(not(windows), allow(dead_code))] // the Windows setup window
-pub fn set_on(on: bool) {
-    ON.set(on);
-    crate::glass::set_outline(on);
-}
-
-/// A corner of the glass parts: square, as the Outline look draws them (`docs/design-system.md`).
-pub fn rad(r: f32) -> f32 {
-    let r = if on() { CORNERS.get() } else { r };
-    r * crate::tokens::roundness()
-}
-
-/// Set as each frame's pages start being built: the colours for the player's accent.
-#[cfg_attr(not(windows), allow(dead_code))] // the Windows setup window
-pub fn set_look(look: Glass) {
-    LOOK.set(look);
-}
-
-/// The theme's text colour at `a`: the glass look's ink and fills, whatever the theme.
-pub fn white(a: f32) -> Hsla {
-    color(palette().text).opacity(a)
-}
-
-/// A colour of the look (`0xrrggbb`).
-pub fn color(c: u32) -> Hsla {
-    rgb(c).into()
-}
-
-/// One of the mockup's Hugeicons, stroked in `color`.
-pub fn icon(name: &'static str, size: f32, color: Hsla) -> Svg {
-    svg()
-        .path(format!("icons/glass/{name}.svg"))
-        .flex_none()
-        .size(px(size))
-        .text_color(color)
-}
-
-thread_local! {
-    /// The slider being dragged, if one is.
-    static SLIDING: RefCell<Option<SharedString>> = const { RefCell::new(None) };
-}
-
-/// A tooltip's view: one line on a solid float, for controls shown by their icon alone.
+/// A tooltip's view: one line on a solid float.
 /// A tooltip's label, and whether it sits above and right of the pointer rather than below.
 pub struct Tip(SharedString, bool);
 
@@ -93,7 +32,7 @@ impl Render for Tip {
                     .bg(rgb(palette().raised))
                     .border_1()
                     .border_color(rgb(palette().line))
-                    .font_family(sunrise_launcher_theme::glass::FONT)
+                    .font_family(FONT)
                     .text_size(px(13.))
                     .text_color(rgb(palette().text))
                     .child(self.0.clone()),
@@ -103,9 +42,9 @@ impl Render for Tip {
 
 thread_local! {
     /// Whether a menu, sheet or dialog lies over the page in the frame drawn last.
-    static PAGE_COVERED: Cell<bool> = const { Cell::new(false) };
+    static PAGE_COVERED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
     /// Whether the frame is drawing the page (rail, header, page) rather than what lies over it.
-    static DRAWING_PAGE: Cell<bool> = const { Cell::new(false) };
+    static DRAWING_PAGE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
 /// Before the page is drawn: whether a layer will lie over it (`Launcher::layer_open`).
@@ -135,7 +74,7 @@ impl Render for NoTip {
     }
 }
 
-/// `.tooltip(ui::tip(label))`: the label of an icon-only control, on hover.
+/// `.tooltip(tooltip::tip(label))`: the label of an icon-only control, on hover.
 pub fn tip(label: impl Into<SharedString>) -> impl Fn(&mut Window, &mut App) -> gpui::AnyView {
     let label: SharedString = label.into();
     tip_with(move |_| label.clone())
@@ -143,7 +82,7 @@ pub fn tip(label: impl Into<SharedString>) -> impl Fn(&mut Window, &mut App) -> 
 
 thread_local! {
     /// Counts menus opened and closed: a tooltip built before one changed is stale.
-    static MENUS: Cell<u64> = const { Cell::new(0) };
+    static MENUS: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
 }
 
 /// A menu opened or closed (every one goes through `close_menus` first).

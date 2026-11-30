@@ -349,11 +349,13 @@ impl Launcher {
                 .justify_center()
         };
         let glyph = |name: &'static str| {
-            tile().bg(rgb(palette().field)).child(blocks::icon(
-                name,
-                16.,
-                rgb(palette().muted).into(),
-            ))
+            tile()
+                .bg(rgb(palette().field))
+                .child(crate::widgets::icons::named(
+                    name,
+                    16.,
+                    rgb(palette().muted).into(),
+                ))
         };
         match art {
             Art::Glyph(name) => glyph(name),

@@ -118,7 +118,7 @@ impl Launcher {
                 cx.notify();
             }))
         } else {
-            save.tooltip(crate::glass_ui::tip(tr("Nothing changed")))
+            save.tooltip(crate::widgets::tooltip::tip(tr("Nothing changed")))
         };
         div()
             .flex()

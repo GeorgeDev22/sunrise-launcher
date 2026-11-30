@@ -140,7 +140,7 @@ pub(crate) fn radio(id: impl Into<ElementId>, on: bool) -> Stateful<Div> {
 
 /// The tick a checkbox shows when it is fully ticked: the `tick-02` icon, white on the accent.
 fn tick_icon() -> AnyElement {
-    crate::glass_ui::icon("tick-02", 14., c(palette().accent_on)).into_any_element()
+    crate::widgets::icons::line("tick-02", 14., c(palette().accent_on)).into_any_element()
 }
 
 /// The layer a checkbox or radio fades in under the pointer: the `hover` fill when off, a light

@@ -276,7 +276,7 @@ impl Launcher {
                                     )
                                 }))
                                 .children(on.then(|| {
-                                    crate::glass_ui::icon(
+                                    crate::widgets::icons::line(
                                         "tick-02",
                                         16.,
                                         rgb(palette().accent).into(),

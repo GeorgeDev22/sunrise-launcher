@@ -237,7 +237,7 @@ impl Launcher {
     /// action that opens a menu calls this first, so a new menu replaces the old one and two are
     /// never up together.
     pub(crate) fn close_menus(&mut self) {
-        crate::glass_ui::menus_changed();
+        crate::widgets::tooltip::menus_changed();
         if matches!(
             self.ui.sheet,
             Some(Sheet::Build | Sheet::ProfileMenu | Sheet::AccountMenu | Sheet::LauncherUpdate)

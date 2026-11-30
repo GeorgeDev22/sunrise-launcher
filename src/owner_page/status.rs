@@ -42,11 +42,11 @@ pub(super) fn notice(text: &str) -> Div {
         .bg(c(p.danger).opacity(0.1))
         .text_size(px(crate::tokens::LABEL))
         .text_color(rgb(p.text))
-        .child(
-            div()
-                .pt(px(1.))
-                .child(crate::glass_ui::icon("alert-circle", 16., c(p.danger))),
-        )
+        .child(div().pt(px(1.)).child(crate::widgets::icons::line(
+            "alert-circle",
+            16.,
+            c(p.danger),
+        )))
         .child(div().flex_1().min_w_0().child(text.to_string()))
 }
 

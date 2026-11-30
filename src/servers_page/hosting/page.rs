@@ -10,7 +10,7 @@ impl Launcher {
     /// was being confirmed.
     pub(crate) fn hosting_escape(&mut self) -> bool {
         if self.servers.menu.take().is_some() {
-            crate::glass_ui::menus_changed();
+            crate::widgets::tooltip::menus_changed();
             return true;
         }
         if self.servers.dialog.take().is_some() {
@@ -176,7 +176,7 @@ impl Launcher {
                     this.start_server()
                 });
             match why {
-                Some(why) => start.tooltip(crate::glass_ui::tip(tr(why))),
+                Some(why) => start.tooltip(crate::widgets::tooltip::tip(tr(why))),
                 None => start,
             }
         };

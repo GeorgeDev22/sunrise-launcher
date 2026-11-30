@@ -168,8 +168,8 @@ impl Launcher {
         let delete = bar::action("home-worlds-delete", tr("Delete…"), usable, true);
         let (copy, delete) = match locked {
             Some(why) => (
-                copy.tooltip(crate::glass_ui::tip(why.clone())),
-                delete.tooltip(crate::glass_ui::tip(why)),
+                copy.tooltip(crate::widgets::tooltip::tip(why.clone())),
+                delete.tooltip(crate::widgets::tooltip::tip(why)),
             ),
             None => (
                 copy.on_click(cx.listener(|this, _: &ClickEvent, _, cx| {

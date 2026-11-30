@@ -78,7 +78,7 @@ pub(super) fn swatches(id: SharedString, roles: &Roles) -> Div {
                 .border_1()
                 .border_color(rgb(palette().line))
                 .bg(rgb(colour))
-                .tooltip(crate::glass_ui::tip(format!(
+                .tooltip(crate::widgets::tooltip::tip(format!(
                     "{} #{colour:06x}",
                     tr(slot.label)
                 ))),

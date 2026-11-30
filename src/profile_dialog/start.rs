@@ -286,7 +286,7 @@ impl Launcher {
             .border_dashed()
             .bg(gpui::transparent_black())
             .child(tile(
-                crate::glass_ui::icon("folder-01", 20., rgb(p.text).into()),
+                crate::widgets::icons::line("folder-01", 20., rgb(p.text).into()),
                 p.hover,
             ))
             .child(card_name(tr("Another folder…")))
@@ -301,7 +301,7 @@ impl Launcher {
         let p = palette();
         card("new-import-more", 0)
             .child(tile(
-                crate::glass_ui::icon("more-horizontal", 20., rgb(p.text).into()),
+                crate::widgets::icons::line("more-horizontal", 20., rgb(p.text).into()),
                 p.hover,
             ))
             .child(card_name(&trf(
@@ -515,7 +515,7 @@ fn start_card(id: &'static str, icon: &'static str, title: &str, line: &str) -> 
                 .justify_center()
                 .rounded(tokens::r(tokens::R_SMALL))
                 .bg(rgb(p.hover))
-                .child(crate::glass_ui::icon(icon, 20., rgb(p.text).into())),
+                .child(crate::widgets::icons::line(icon, 20., rgb(p.text).into())),
         )
         .child(
             div()

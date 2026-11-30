@@ -461,7 +461,7 @@ impl Launcher {
             .flex()
             .items_center()
             .justify_center()
-            .child(crate::glass_ui::icon("plus-sign", 22., c(p.muted)));
+            .child(crate::widgets::icons::line("plus-sign", 22., c(p.muted)));
         self.tile(
             "skin-add".into(),
             plus.into_any_element(),
@@ -724,8 +724,8 @@ impl Launcher {
             .shadow_sm()
             .cursor_pointer()
             .hover(|s| s.bg(c(p.danger).opacity(0.18)).border_color(c(p.danger)))
-            .tooltip(crate::glass_ui::tip(tr("Move to the Trash")))
-            .child(crate::glass_ui::icon("delete-02", 14., c(p.text)))
+            .tooltip(crate::widgets::tooltip::tip(tr("Move to the Trash")))
+            .child(crate::widgets::icons::line("delete-02", 14., c(p.text)))
             .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
                 cx.stop_propagation();
                 this.skin_forget(&target, false);
@@ -853,9 +853,11 @@ impl Launcher {
             .bg(rgb(palette().field))
             .map(|d| match face {
                 Some(face) => d.child(face),
-                None if none => {
-                    d.child(crate::glass_ui::icon("cancel-01", 22., c(palette().muted)))
-                }
+                None if none => d.child(crate::widgets::icons::line(
+                    "cancel-01",
+                    22.,
+                    c(palette().muted),
+                )),
                 None => d,
             })
             .into_any_element()

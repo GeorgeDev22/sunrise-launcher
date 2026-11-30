@@ -167,7 +167,7 @@ pub(crate) fn path_line(id: &'static str, path: &std::path::Path) -> Div {
             .truncate()
             .text_color(rgb(palette().muted))
             .text_size(px(tokens::SMALL))
-            .tooltip(crate::glass_ui::tip(full))
+            .tooltip(crate::widgets::tooltip::tip(full))
             .child(crate::toast::tilde(path)),
     )
 }
@@ -554,7 +554,7 @@ impl Launcher {
                     .when(!on, |d| {
                         d.hover(move |s| s.bg(rgb(hover)).text_color(rgb(text)))
                     })
-                    .child(crate::glass_ui::icon(s.icon(), 18., ink.into()))
+                    .child(crate::widgets::icons::line(s.icon(), 18., ink.into()))
                     .child(tr(s.label()))
                     .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
                         this.settings_open(s);

@@ -105,7 +105,7 @@ pub(super) fn browse_tile(
                 .id("note")
                 .line_clamp(2)
                 .text_ellipsis()
-                .tooltip(crate::glass_ui::tip(note))
+                .tooltip(crate::widgets::tooltip::tip(note))
         }))
         .child(
             div()
@@ -206,7 +206,11 @@ pub(super) fn added_mark() -> AnyElement {
         .gap(px(5.))
         .text_size(px(tokens::LABEL))
         .text_color(c(palette().success))
-        .child(blocks::icon("check", 12., c(palette().success)))
+        .child(crate::widgets::icons::named(
+            "check",
+            12.,
+            c(palette().success),
+        ))
         .child(tr("Installed"))
         .into_any_element()
 }
@@ -220,7 +224,7 @@ pub(super) fn status(icon: &'static str, label: impl Into<SharedString>, color: 
         .gap(px(6.))
         .text_size(px(tokens::LABEL))
         .text_color(c(palette().muted))
-        .child(crate::glass_ui::icon(icon, 14., c(color)))
+        .child(crate::widgets::icons::line(icon, 14., c(color)))
         .child(label.into())
 }
 

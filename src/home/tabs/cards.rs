@@ -84,13 +84,15 @@ fn menu_row(
         .rounded(tokens::r(tokens::R_SMALL))
         .text_size(px(tokens::LABEL))
         .text_color(rgb(ink))
-        .child(crate::glass_ui::icon(entry.icon, 16., c(ink)))
+        .child(crate::widgets::icons::line(entry.icon, 16., c(ink)))
         .child(entry.label);
     match entry.off {
         Some(why) => row
             .opacity(0.45)
             .cursor_default()
-            .when(!why.is_empty(), |d| d.tooltip(crate::glass_ui::tip(why)))
+            .when(!why.is_empty(), |d| {
+                d.tooltip(crate::widgets::tooltip::tip(why))
+            })
             .into_any_element(),
         None => row
             .reach()
@@ -128,7 +130,7 @@ impl Launcher {
     pub(crate) fn close_item_menu(&mut self) -> bool {
         let was = self.ui.home.tabs.menu.take().is_some();
         if was {
-            crate::glass_ui::menus_changed();
+            crate::widgets::tooltip::menus_changed();
         }
         was
     }
@@ -329,7 +331,7 @@ impl Launcher {
         let flip = key.clone();
         let switch = switch(SharedString::from(format!("{id}-switch")), card.on)
             .when(!switchable, |d| d.opacity(0.45))
-            .tooltip(crate::glass_ui::tip(if card.on {
+            .tooltip(crate::widgets::tooltip::tip(if card.on {
                 tr("Disable")
             } else {
                 tr("Enable")

@@ -134,7 +134,7 @@ impl Launcher {
             .any(|reach| *reach == crate::multiplayer_page::Reach::Asking);
         if asking {
             let ink = Hsla::from(gpui::rgb(crate::paint::palette().text));
-            let icon = crate::glass_ui::icon("refresh", 18., ink);
+            let icon = crate::widgets::icons::line("refresh", 18., ink);
             let spinning = if crate::motion::still() {
                 icon.into_any_element()
             } else {
@@ -153,10 +153,10 @@ impl Launcher {
             };
             return icon_only("home-servers-refresh", look.disabled(true))
                 .child(spinning)
-                .tooltip(crate::glass_ui::tip(tr("Refreshing…")));
+                .tooltip(crate::widgets::tooltip::tip(tr("Refreshing…")));
         }
         icon_only("home-servers-refresh", look.icon("refresh"))
-            .tooltip(crate::glass_ui::tip(tr("Refresh")))
+            .tooltip(crate::widgets::tooltip::tip(tr("Refresh")))
             .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
                 this.refresh_servers();
                 this.refresh_hosted();

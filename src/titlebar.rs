@@ -222,7 +222,6 @@ fn linux_maximize(theme: &Theme, maximized: bool) -> gpui::Stateful<Div> {
 
 #[cfg(target_os = "linux")]
 fn linux_close(theme: &Theme) -> gpui::Stateful<Div> {
-    use crate::blocks;
     use gpui::prelude::*;
 
     let close_hover = theme.page;
@@ -231,7 +230,7 @@ fn linux_close(theme: &Theme) -> gpui::Stateful<Div> {
         .group("linux-window-close")
         .hover(move |style| style.bg(close_bg).text_color(close_hover))
         .child(
-            blocks::icon("close", 14., theme.ink_soft)
+            crate::widgets::icons::named("close", 14., theme.ink_soft)
                 .group_hover("linux-window-close", move |style| {
                     style.text_color(close_hover)
                 }),
@@ -447,8 +446,7 @@ pub fn apply_appearance(_: &Window, _: Appearance) {}
 #[cfg(target_os = "windows")]
 mod windows {
     use super::*;
-    use crate::blocks;
-    use crate::glass_ui::{color, white};
+    use crate::look::{color, white};
     use gpui::{div, prelude::*, px, Hsla, SharedString, Stateful, WindowControlArea};
 
     /// How far the bar sits in from the window's edges, where the native resize edges are.
@@ -521,7 +519,8 @@ mod windows {
                 .child(square().left(px(1.)).top(px(4.))),
             Control::Maximize => icon.child(square().left(px(2.5)).top(px(2.5))),
             Control::Close => icon.child(
-                blocks::icon("close", 14., rest).group_hover(name, move |s| s.text_color(hover)),
+                crate::widgets::icons::named("close", 14., rest)
+                    .group_hover(name, move |s| s.text_color(hover)),
             ),
         }
     }

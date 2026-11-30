@@ -52,7 +52,7 @@ fn group_button(
         .justify_center()
         .cursor_pointer()
         .rounded(crate::tokens::r(crate::tokens::R_CONTROL))
-        .tooltip(crate::glass_ui::tip_unless(busy, tip))
+        .tooltip(crate::widgets::tooltip::tip_unless(busy, tip))
         .child(mark())
         .child(
             gpui::canvas(move |at, _, _| bounds.set(at), |_, _, _, _| {})
@@ -150,7 +150,7 @@ fn group_actions(
                 .unwrap_or_else(|| tr("New profile in this group"))
                 .into(),
         },
-        move || crate::glass_ui::icon("plus-sign", 14., ink.into()).into_any_element(),
+        move || crate::widgets::icons::line("plus-sign", 14., ink.into()).into_any_element(),
         move |_, this, cx| {
             if this.profile_lock().is_none() {
                 this.close_profile_action();

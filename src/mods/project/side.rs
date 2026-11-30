@@ -50,7 +50,9 @@ fn fact_row(n: usize, fact: Fact) -> Stateful<Div> {
                 .child(crate::selectable::selectable(fact.label)),
         )
         .child(fact.value.min_w_0().truncate())
-        .when_some(fact.full, |d, full| d.tooltip(crate::glass_ui::tip(full)))
+        .when_some(fact.full, |d, full| {
+            d.tooltip(crate::widgets::tooltip::tip(full))
+        })
 }
 
 /// A page's Details: a small heading over its facts, a hairline between each two. Mod and pack
@@ -111,7 +113,7 @@ pub(in crate::mods) fn pill(icon: &'static str, text: String, ink: Hsla) -> Div 
         .text_size(px(tokens::CAPTION))
         .font_weight(FontWeight::SEMIBOLD)
         .text_color(ink)
-        .child(crate::glass_ui::icon(icon, 13., ink))
+        .child(crate::widgets::icons::line(icon, 13., ink))
         .child(div().min_w_0().child(crate::selectable::selectable(text)))
 }
 
@@ -187,7 +189,11 @@ impl Launcher {
                 .flex()
                 .items_center()
                 .gap(px(6.))
-                .child(crate::glass_ui::icon("shield-check", 15., c(p.success)))
+                .child(crate::widgets::icons::line(
+                    "shield-check",
+                    15.,
+                    c(p.success),
+                ))
                 .child(crate::selectable::selectable(tr("By Sunrise"))),
             full: None,
         });
@@ -204,7 +210,7 @@ impl Launcher {
                         .gap(px(6.))
                         .cursor_pointer()
                         .hover(|s| s.text_color(c(p.accent_ink)))
-                        .child(crate::glass_ui::icon("github", 15., c(p.muted)))
+                        .child(crate::widgets::icons::line("github", 15., c(p.muted)))
                         .child(div().min_w_0().truncate().child(vp.repository_name.clone()))
                         .on_click(cx.listener(move |_, _: &ClickEvent, _, cx| {
                             Launcher::open_url(&url, cx);

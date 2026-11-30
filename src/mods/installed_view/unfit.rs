@@ -29,7 +29,7 @@ impl Launcher {
         .when(open, |d| d.bg(c(palette().hover)))
         .hover(|s| s.bg(c(palette().hover)))
         .cursor_pointer()
-        .tooltip(crate::glass_ui::tip(trf(
+        .tooltip(crate::widgets::tooltip::tip(trf(
             "{mod} needs an update for {build}. It comes back when its author releases one.",
             &[("mod", &r.title), ("build", &unfit.on)],
         )))

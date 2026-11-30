@@ -107,11 +107,11 @@ impl Launcher {
                 .flex()
                 .items_center()
                 .justify_center()
-                .tooltip(crate::glass_ui::tip_unless(
+                .tooltip(crate::widgets::tooltip::tip_unless(
                     menu_open,
                     tr("Account options"),
                 ))
-                .child(crate::glass_ui::icon(
+                .child(crate::widgets::icons::line(
                     "more-vertical",
                     16.,
                     rgb(palette().muted).into(),

@@ -2,7 +2,7 @@
 //! Discover, Join | Host), the sidebar's nav row, and the pixel sun its selected row ends with.
 use super::focus::{c, Reach};
 use super::*;
-use crate::{glass_ui, motion, paint::palette, tokens};
+use crate::{motion, paint::palette, tokens};
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
@@ -273,15 +273,16 @@ pub(crate) fn nav_row(
             0.,
         ));
     }
-    row.child(glass_ui::icon(icon, 20., ink)).child(
-        div()
-            .flex_1()
-            .min_w_0()
-            .overflow_hidden()
-            .whitespace_nowrap()
-            .text_ellipsis()
-            .text_size(px(tokens::LABEL))
-            .text_color(ink)
-            .child(label.into()),
-    )
+    row.child(crate::widgets::icons::line(icon, 20., ink))
+        .child(
+            div()
+                .flex_1()
+                .min_w_0()
+                .overflow_hidden()
+                .whitespace_nowrap()
+                .text_ellipsis()
+                .text_size(px(tokens::LABEL))
+                .text_color(ink)
+                .child(label.into()),
+        )
 }

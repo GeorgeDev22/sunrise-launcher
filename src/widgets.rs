@@ -13,12 +13,14 @@ pub(crate) mod feedback;
 pub(crate) mod field;
 pub(crate) mod focus;
 pub(crate) mod glide;
+pub(crate) mod icons;
 pub(crate) mod label;
 pub(crate) mod menu;
 pub(crate) mod motion_bits;
 pub(crate) mod nav;
 pub(crate) mod scrolls;
 pub(crate) mod shy_switch;
+pub(crate) mod tooltip;
 use sunrise_launcher::backend::lock::recover;
 
 /// The element under the pointer, and every element whose hover is easing in or out, each on
@@ -201,7 +203,7 @@ pub(crate) fn hover_layer(id: &SharedString, color: Hsla, radius: f32, bleed: f3
             .bottom_0()
             .left(px(-bleed))
             .right(px(-bleed))
-            .rounded(px(glass_ui::rad(radius)))
+            .rounded(px(crate::look::rad(radius)))
     };
     hover_fade(id, layer, move |d, a| d.bg(color.opacity(color.a * a)))
 }

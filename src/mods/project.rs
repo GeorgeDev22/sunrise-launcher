@@ -83,7 +83,7 @@ impl Launcher {
                 .border_color(palette().rule())
                 .bg(palette().card())
                 .overflow_hidden()
-                .when(!viewing, |d| d.tooltip(crate::glass_ui::tip(label)))
+                .when(!viewing, |d| d.tooltip(crate::widgets::tooltip::tip(label)))
                 .children(photo.map(|path| {
                     gpui::img(path)
                         .size_full()
@@ -151,7 +151,7 @@ pub(super) fn back(label: impl Into<SharedString>) -> Stateful<Div> {
         .cursor_pointer()
         .hover(|s| s.bg(c(p.text).opacity(0.06)).text_color(c(p.text)))
         .child(
-            crate::blocks::icon("chevron-right", 14., c(p.muted))
+            crate::widgets::icons::named("chevron-right", 14., c(p.muted))
                 .with_transformation(gpui::Transformation::rotate(gpui::radians(
                     std::f32::consts::PI,
                 )))

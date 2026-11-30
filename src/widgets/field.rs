@@ -1,9 +1,9 @@
 //! Text entry: the input box and the search field with its key hint.
 use super::focus::c;
 use super::*;
-use crate::glass_ui::icon;
 use crate::paint::palette;
 use crate::tokens;
+use crate::widgets::icons::line as icon;
 
 /// The theme the shared text field draws with, in this look's colours.
 pub(crate) fn field_theme(mut t: crate::theme::Theme) -> crate::theme::Theme {

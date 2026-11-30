@@ -65,7 +65,12 @@ impl Launcher {
                         .gap(px(10.))
                         .opacity(0.9)
                         .child(
-                            blocks::icon("info-box", 15., rgb(palette().warning).into()).mt(px(2.)),
+                            crate::widgets::icons::named(
+                                "info-box",
+                                15.,
+                                rgb(palette().warning).into(),
+                            )
+                            .mt(px(2.)),
                         )
                         .child(
                             div()
@@ -97,7 +102,7 @@ impl Launcher {
             div().child(
                 switch("alt-reduced-graphics", reduced)
                     .seen()
-                    .tooltip(crate::glass_ui::tip(tr("Reduced graphics")))
+                    .tooltip(crate::widgets::tooltip::tip(tr("Reduced graphics")))
                     .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
                         this.appearance_change(
                             |s| {

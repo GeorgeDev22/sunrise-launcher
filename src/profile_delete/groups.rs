@@ -80,9 +80,9 @@ impl Launcher {
                     .child(
                         primary("group-name-apply", apply)
                             .when(!ready, |d| {
-                                d.opacity(0.45)
-                                    .tab_stop(false)
-                                    .tooltip(crate::glass_ui::tip(tr("Give the group a name")))
+                                d.opacity(0.45).tab_stop(false).tooltip(
+                                    crate::widgets::tooltip::tip(tr("Give the group a name")),
+                                )
                             })
                             .when(ready, |d| {
                                 d.on_click(cx.listener(|this, _, _, cx| {

@@ -433,7 +433,7 @@ impl Launcher {
             |this, _| this.create_server(),
         );
         let go = match why_not {
-            Some(why) => go.tooltip(crate::glass_ui::tip(why)),
+            Some(why) => go.tooltip(crate::widgets::tooltip::tip(why)),
             None => go,
         };
         let buttons = div()

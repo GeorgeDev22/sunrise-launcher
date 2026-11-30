@@ -91,7 +91,7 @@ impl Launcher {
                         collection.install_label(cards, to_install.len(), &is_installed);
                     let (card, ids) = (id.clone(), to_install);
                     secondary(format!("alt-collection-add-{}", n), label)
-                        .when_some(why, |d, why| d.tooltip(crate::glass_ui::tip(why)))
+                        .when_some(why, |d, why| d.tooltip(crate::widgets::tooltip::tip(why)))
                         .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
                             cx.stop_propagation();
                             this.add_v2_collection(&card, ids.clone());

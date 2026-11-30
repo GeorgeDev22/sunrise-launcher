@@ -135,7 +135,9 @@ impl Launcher {
         let reveal = path;
         let locked = self.mods_locked();
         let dim = |button: Stateful<Div>| match locked {
-            Some(why) => crate::widgets::disabled(button).tooltip(crate::glass_ui::tip(why)),
+            Some(why) => {
+                crate::widgets::disabled(button).tooltip(crate::widgets::tooltip::tip(why))
+            }
             None => button,
         };
         let toggle = dim(secondary(
@@ -189,7 +191,9 @@ impl Launcher {
         let key = item.id.clone();
         let remove = danger("home-pack-remove-confirm", tr("Remove"));
         let remove = match locked {
-            Some(why) => crate::widgets::disabled(remove).tooltip(crate::glass_ui::tip(why)),
+            Some(why) => {
+                crate::widgets::disabled(remove).tooltip(crate::widgets::tooltip::tip(why))
+            }
             None => remove.on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
                 this.home_pack_removed(kind, &key, cx);
                 cx.notify();

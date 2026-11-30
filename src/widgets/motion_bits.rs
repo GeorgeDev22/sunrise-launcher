@@ -67,7 +67,7 @@ pub(crate) fn copy_face(id: &'static str, label: &str, shown: Option<usize>) -> 
     );
     let glyph = match shown {
         Some(n) => tick(&name, n, 16., c(palette().success)),
-        None => crate::glass_ui::icon("copy-01", 16., c(palette().text)).into_any_element(),
+        None => crate::widgets::icons::line("copy-01", 16., c(palette().text)).into_any_element(),
     };
     let face = div()
         .id(id)
@@ -129,7 +129,7 @@ pub(crate) fn copy_icon(id: &'static str, text: String) -> Stateful<Div> {
     );
     let glyph = match super::copies::copied(&key) {
         Some(n) => tick(&name, n, 16., c(palette().success)),
-        None => crate::glass_ui::icon("copy-01", 16., c(palette().muted)).into_any_element(),
+        None => crate::widgets::icons::line("copy-01", 16., c(palette().muted)).into_any_element(),
     };
     let face = div()
         .id(id)
@@ -150,7 +150,7 @@ pub(crate) fn copy_icon(id: &'static str, text: String) -> Stateful<Div> {
         .seen()
         .child(fill)
         .child(glyph)
-        .tooltip(crate::glass_ui::tip(tr("Copy")))
+        .tooltip(crate::widgets::tooltip::tip(tr("Copy")))
         .on_click(move |_, window, cx| {
             cx.stop_propagation();
             crate::selectable::clipboard::copy_quietly(
@@ -172,7 +172,7 @@ fn copy_key(id: &str, text: &str) -> SharedString {
 
 /// The tick that pops in for copy `n` of `id`: a new copy is a new element, so it pops again.
 fn tick(id: &SharedString, n: usize, size: f32, color: Hsla) -> AnyElement {
-    crate::glass_ui::icon("tick-02", size, color)
+    crate::widgets::icons::line("tick-02", size, color)
         .with_animation(
             ElementId::named_usize(SharedString::from(format!("{id}-tick")), n),
             crate::motion::eased(POP),
@@ -215,7 +215,7 @@ fn turning(
 ) -> AnyElement {
     let turns = FOLDS.with_borrow_mut(|folds| turns_after(folds, id.clone(), open));
     let at = move |t: f32| gpui::Transformation::rotate(gpui::radians(turn * t));
-    let chevron = crate::glass_ui::icon(glyph, size, color);
+    let chevron = crate::widgets::icons::line(glyph, size, color);
     if turns == 0 || crate::motion::still() {
         return chevron
             .with_transformation(at(if open { 1. } else { 0. }))

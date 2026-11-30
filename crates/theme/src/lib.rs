@@ -43,8 +43,8 @@ pub mod fonts {
         include_bytes!("../fonts/BricolageGrotesqueHeading-SemiBold.ttf");
 }
 
-/// The glass look's icons: Hugeicons' free set (MIT, `icons/glass/LICENSE-hugeicons.txt`), the
-/// ones the mockup uses, 24 unit outlines stroked 1.6 in `currentColor`, by Hugeicons' name
+/// The launcher's line icons: Hugeicons' free set (MIT, `icons/line/LICENSE-hugeicons.txt`),
+/// the ones the launcher uses, 24 unit outlines stroked 1.6 in `currentColor`, by Hugeicons' name
 /// (`"folder-01"`, `"more-vertical"`…). `github` is GitHub's mark, drawn for Sunrise (filled,
 /// its cat cut out by a mask), for Settings' credit link. `sparkles` (Home's What's
 /// new), `chat` (the sidebar's Discord link), `t-shirt` (the Skins tab) and `alert-02`
@@ -53,12 +53,12 @@ pub mod fonts {
 /// `sidebar-left`, `menu-01`, `compass-01`
 /// `server-stack` and
 /// `help-circle` (the sidebar's Discover, Servers and Help).
-pub mod glass_icons {
+pub mod line_icons {
     macro_rules! icons {
         ($($name:literal),* $(,)?) => {
             /// Every icon, `(name, svg)`.
             pub const ALL: &[(&str, &[u8])] = &[
-                $(($name, include_bytes!(concat!("../icons/glass/", $name, ".svg")))),*
+                $(($name, include_bytes!(concat!("../icons/line/", $name, ".svg")))),*
             ];
         };
     }

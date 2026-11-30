@@ -139,7 +139,7 @@ impl Launcher {
         let (copy, open) = (row.entry.url.clone(), row.entry.url.clone());
         let small = |icon: &'static str| Look::new(Style::Ghost, Size::Small).icon(icon);
         let copy = icon_only(id("home-logs-link-copy"), small("copy-01"))
-            .tooltip(crate::glass_ui::tip(tr("Copy link")))
+            .tooltip(crate::widgets::tooltip::tip(tr("Copy link")))
             .on_click(move |_, _, cx| {
                 crate::selectable::clipboard::copy_to_clipboard(
                     cx,
@@ -147,15 +147,15 @@ impl Launcher {
                 )
             });
         let open = icon_only(id("home-logs-link-open"), small("arrow-up-right-01"))
-            .tooltip(crate::glass_ui::tip(tr("Open link")))
+            .tooltip(crate::widgets::tooltip::tip(tr("Open link")))
             .on_click(move |_, _, cx| cx.open_url(&open));
         let remove = match row.busy {
             true => icon_only(id("home-logs-unshare"), small("delete-02").disabled(true))
-                .tooltip(crate::glass_ui::tip(tr("Deleting…"))),
+                .tooltip(crate::widgets::tooltip::tip(tr("Deleting…"))),
             false => {
                 let gone = row.entry.id.clone();
                 icon_only(id("home-logs-unshare"), small("delete-02"))
-                    .tooltip(crate::glass_ui::tip(tr("Delete")))
+                    .tooltip(crate::widgets::tooltip::tip(tr("Delete")))
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.unshare_log(&gone, cx);
                         cx.notify();
@@ -236,7 +236,7 @@ impl Launcher {
             .gap(px(4.))
             .text_size(px(tokens::SMALL))
             .text_color(c(palette().danger))
-            .tooltip(crate::glass_ui::tip(error.to_string()))
+            .tooltip(crate::widgets::tooltip::tip(error.to_string()))
             .child(tr("Delete failed"))
             .child("·")
             .child(retry)

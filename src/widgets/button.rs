@@ -46,7 +46,7 @@ impl Look {
         }
     }
 
-    /// The same look with `name` (a glass icon, see [`crate::glass_ui::icon`]) before the label.
+    /// The same look with `name` (a line icon, see [`crate::widgets::icons::line`]) before the label.
     pub(crate) const fn icon(self, name: &'static str) -> Self {
         Self {
             icon: Some(name),
@@ -196,7 +196,7 @@ pub(crate) fn icon_button_unless(
 ) -> Stateful<Div> {
     match why {
         Some(why) => icon_only(id, Look::new(style, Size::Medium).icon(icon).disabled(true))
-            .tooltip(crate::glass_ui::tip(why)),
+            .tooltip(crate::widgets::tooltip::tip(why)),
         None => icon_button(id, icon, tooltip, style),
     }
 }
@@ -214,7 +214,7 @@ pub(crate) fn icon_button_opening(
     // No tooltip at all while it is open: one already up only goes once the element stops
     // asking for it, as GPUI keeps a shown tooltip until the pointer leaves.
     icon_only(id, Look::new(style, Size::Medium).icon(icon)).when(!open, |d| {
-        d.tooltip(crate::glass_ui::tip_unless(false, tip))
+        d.tooltip(crate::widgets::tooltip::tip_unless(false, tip))
     })
 }
 
@@ -287,7 +287,7 @@ fn make(id: ElementId, look: Look, square: bool, text: Option<SharedString>) -> 
             .tab_stop(false)
             .children(
                 look.icon
-                    .map(|name| crate::glass_ui::icon(name, size.icon(), text_ink)),
+                    .map(|name| crate::widgets::icons::line(name, size.icon(), text_ink)),
             )
             .children(text);
     }
@@ -311,7 +311,7 @@ fn make(id: ElementId, look: Look, square: bool, text: Option<SharedString>) -> 
         .child(layer)
         .children(
             look.icon
-                .map(|name| crate::glass_ui::icon(name, size.icon(), text_ink)),
+                .map(|name| crate::widgets::icons::line(name, size.icon(), text_ink)),
         )
         .children(text);
     press(el, &key, |d| d.top(px(1.)))
@@ -330,7 +330,7 @@ pub(crate) fn tab_action(
 ) -> Stateful<Div> {
     let look = Look::new(Style::Secondary, Size::Medium).icon(icon);
     if compact {
-        icon_only(id, look).tooltip(crate::glass_ui::tip(label))
+        icon_only(id, look).tooltip(crate::widgets::tooltip::tip(label))
     } else {
         button(id, label, look)
     }

@@ -137,7 +137,7 @@ impl Launcher {
                 .opacity(0.4)
                 .cursor_default()
                 .tab_stop(false)
-                .tooltip(crate::glass_ui::tip(why));
+                .tooltip(crate::widgets::tooltip::tip(why));
         }
         let dir = dir.to_path_buf();
         icon_button(id, icon, label, Style::Secondary).on_click(cx.listener(

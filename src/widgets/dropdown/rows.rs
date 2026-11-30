@@ -74,7 +74,11 @@ pub(super) fn make_row(
         .text_size(px(tokens::BODY))
         .text_color(c(p.accent_ink))
         .child(owner.noting())
-        .child(crate::glass_ui::icon("plus-sign", 16., c(p.accent_ink)))
+        .child(crate::widgets::icons::line(
+            "plus-sign",
+            16.,
+            c(p.accent_ink),
+        ))
         .child(tr(made.offer))
         // The name is typed where the filter is: it starts as a name to type over.
         .on_click(move |_, window, cx| {
