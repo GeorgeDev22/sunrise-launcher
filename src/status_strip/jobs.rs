@@ -422,9 +422,7 @@ impl Launcher {
             JobAct::CancelSwitch(true) => self.cancel_switch(),
             JobAct::CancelSwitch(false) => self.cancel_provider_switch(),
             JobAct::CancelHorizonImport => self.cancel_horizon_import(),
-            JobAct::ShowNativeBuild | JobAct::ShowModInstall => {
-                self.show_logs(crate::home::tabs::LogSource::Build)
-            }
+            JobAct::ShowNativeBuild | JobAct::ShowModInstall => self.show_build_logs(),
             JobAct::ShowSwitch(build) => self.show_switch(build),
             JobAct::ShowLauncherUpdate => self.open_sheet(crate::sheets::Sheet::LauncherUpdate),
             JobAct::ShowHorizonImport => self.open_horizon_import(),

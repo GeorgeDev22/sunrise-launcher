@@ -759,7 +759,7 @@ impl Launcher {
     pub(crate) fn launch_act(&mut self, act: &Act) {
         match act {
             Act::StopBuild => self.stop_build(),
-            Act::BuildResult => self.show_logs(crate::home::tabs::LogSource::Build),
+            Act::BuildResult => self.show_build_logs(),
             Act::Notice { text, way_out } => self.open_notice(text.clone(), way_out.clone()),
             Act::Resolve => self.open_sheet(Sheet::Resolve),
             // A build waiting to be installed signs in to install it; else to play.
