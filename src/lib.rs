@@ -6,6 +6,7 @@ pub mod backend;
 pub mod browser;
 pub mod build_import;
 pub mod carry_over;
+pub use sunrise_launcher_config as config;
 pub mod data_location;
 pub mod datapacks;
 pub mod desktop;
@@ -32,6 +33,7 @@ pub mod instances;
 pub mod java;
 pub mod jdk;
 pub mod launch;
+pub mod launcher_log;
 #[cfg(target_os = "macos")]
 mod mac_update;
 #[doc(hidden)] // Internal launcher contracts, exposed to the integration harness.

@@ -124,14 +124,13 @@ enum Cmd {
         #[arg(long)]
         trust_unsigned: bool,
     },
-    /// Prepare a version's resources from your own Minecraft install, or from Mojang
+    /// Prepare a version's resources in Sunrise's own store from the pinned Minecraft files
     Prepare {
-        /// The game folder of the official launcher, Prism Launcher, MultiMC, the Modrinth App,
-        /// ATLauncher or GDLauncher (default: the launcher's, then every launcher's default)
+        /// Additional Minecraft folder to copy hash-matching files from before downloading
         #[arg(long, conflicts_with = "download")]
         minecraft: Option<PathBuf>,
-        /// Download Minecraft from Mojang for the signed-in account that owns it, instead of
-        /// using an install
+        /// Download Minecraft from Mojang for the signed-in account that owns it (now the default
+        /// for any file not already matching by hash)
         #[arg(long)]
         download: bool,
         /// The installed version (default: the selected one)
@@ -163,7 +162,8 @@ enum Cmd {
         accept_eula: bool,
     },
     /// Show disposable storage by category as JSON, or clear a category by hand with `--clear`.
-    /// Read-only reports never block builds; `--clear` requires builds to be idle.
+    /// Read-only reports never block builds; `--clear` requires builds to be idle. A report counts
+    /// each row once and prints when done, with its progress on stderr; `--clear` needs no count first.
     ///
     /// Rust/Cargo/temp build-tool caches remain clearable. Game-accessible caches and installed-version
     /// removal retain files while any launch path lacks enforceable lifetime exclusion; an empty
@@ -456,7 +456,7 @@ fn execute(command: Cmd, as_json: bool) -> Result<i32, Error> {
         Cmd::Versions { installed: true } => builds::installed(as_json)?,
         Cmd::Versions { installed: false } => return builds::releases(as_json),
         Cmd::Install { tag } => builds::install(tag, as_json)?,
-        Cmd::Storage { clear } => storage::report(clear)?,
+        Cmd::Storage { clear } => return storage::report(clear, as_json),
         Cmd::NativeLock {
             folder,
             update_lock,
