@@ -91,7 +91,6 @@ pub(crate) enum Action {
     PlayAs(String),
     Add,
     Manage,
-    Settings,
     /// Signs this account in again, on the sign-in screen.
     SignInAgain(String),
     /// Puts the account's UUID on the clipboard (the row has already done that: this closes the
@@ -410,7 +409,6 @@ impl Launcher {
                 self.open_account_settings();
                 self.navigate(Page::Settings);
             }
-            Action::Settings => self.navigate(Page::Settings),
             Action::SignInAgain(uuid) => self.re_sign_in(&uuid),
             Action::CopyUuid(uuid) => crate::toast::copied(&uuid),
             Action::ManageSkin(uuid) => {
