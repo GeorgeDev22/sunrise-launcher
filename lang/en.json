@@ -3283,5 +3283,7 @@
   "Installing {mods}": "Installing {mods}",
   "Updating {mods}": "Updating {mods}",
   "Play queued": "Play queued",
-  "Play after install": "Play after install"
+  "Play after install": "Play after install",
+  "Install updates automatically": "Install updates automatically",
+  "A new version downloads in the background and goes in when you close the launcher. The next start runs it.": "A new version downloads in the background and goes in when you close the launcher. The next start runs it."
 }
